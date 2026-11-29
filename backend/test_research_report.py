@@ -342,3 +342,60 @@ class ReviseTests(CritiqueBase):
         r = self.draft(inv_id)
         self.assertEqual((r["review_incomplete"], r["resolutions"]), (1, []))
         self.assertIn("final_check", self.reason(inv_id))
+
+
+class FinalCheckTests(CritiqueBase):
+    """1F final check (B8.27): a fresh reader of the report and its quotes only; a critical issue goes back to
+    revising while iterations are left."""
+
+    def setUp(self):
+        super().setUp()
+        self.support = {"openai": "supported", "anthropic": "supported"}
+        self.final_answers = []
+        self.final_users = []
+
+    def ctx_handler(self, family):
+        base = super().ctx_handler(family)
+
+        def h(request):
+            if request.schema_name == "IssueSet" and "Step: final check" in request.system:
+                self.final_users.append(request.user)
+                return {"issues": self.final_answers.pop(0) if self.final_answers else []}
+            if request.schema_name == "Report" and "Issues to resolve" in request.user:
+                r = good_report()  # the revision drops the diagnostic statement
+                if "final_check" in request.user or "overreach" in request.user:
+                    r["plain_summary"][0]["text"] = "Some studies link noise to ringing."  # and fixes R1
+                return r
+            return base(request)
+        return h
+
+    async def test_the_final_reader_sees_only_the_report_and_quotes(self):
+        inv_id = self.seed()
+        await self.run_inv(inv_id, stop_at="finalizing")
+        self.assertEqual(len(self.final_users), 1)
+        user = self.final_users[0]
+        self.assertIn("Quotes:", user)
+        self.assertNotIn("Safety review", user)  # no reviewer material, no ratings
+        self.assertNotIn("weight", user)
+        r = self.draft(inv_id)
+        self.assertEqual(r["final_check"]["issues"], 0)
+        self.assertIn("finalizing", self.reason(inv_id))
+
+    async def test_a_critical_final_issue_is_revised_again_while_iterations_are_left(self):
+        inv_id = self.seed()
+        self.final_answers = [[{"statement_id": "R1", "category": "overreach", "severity": "critical"}], []]
+        await self.run_inv(inv_id, stop_at="finalizing")
+        r = self.draft(inv_id)
+        self.assertEqual(len(self.final_users), 2)
+        self.assertEqual(len(r["resolutions"]), 2)  # the critique's revision, then the final check's
+        self.assertNotIn("final_check", {i["origin"] for i in r["issues"] if i["severity"] == "critical"})
+        self.assertIn("finalizing", self.reason(inv_id))
+
+    async def test_no_iterations_left_goes_on_to_finalizing(self):
+        inv_id = self.seed()
+        self.final_answers = [[{"statement_id": "R1", "category": "overreach", "severity": "critical"}]] * 3
+        await self.run_inv(inv_id, stop_at="finalizing", profile="budget")  # one revision, already used
+        r = self.draft(inv_id)
+        self.assertEqual((len(r["resolutions"]), len(self.final_users)), (1, 1))
+        self.assertIn("final_check", {i["origin"] for i in r["issues"] if i["severity"] == "critical"})
+        self.assertIn("finalizing", self.reason(inv_id))

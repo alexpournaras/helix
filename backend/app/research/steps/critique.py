@@ -282,5 +282,66 @@ def stage(next_stage: str = "revising") -> StageDef:
     return StageDef("critique", on_enter=on_enter, on_complete=on_complete)
 
 
+# ---------- final check (B8.27) ----------
+
+FINAL_VERSION = "final_check.v1"
+
+
+def final_material(conn: sqlite3.Connection, data: dict) -> str:
+    """Only the report and the quotes it rests on: no ratings, no analysis, no reviewer notes."""
+    cited: set[int] = set()
+    lines = ["Report statements:"]
+    for path, s in iter_statements(data):
+        cited.update(s.get("claim_ids") or [])
+        refs = [f"Q{c}" for c in s.get("claim_ids") or []]
+        lines.append(f"{s['id']} [{path}; {s['kind']}{'; quotes ' + ', '.join(refs) if refs else ''}] {s['text']}")
+    lines += ["", "Quotes:", *[f"Q{cid}: {c['quote']}" for cid, c in _claims(conn, cited).items()]]
+    return llm.material("\n".join(lines), kind="final_check")
+
+
+async def run_final_check(tc) -> Any:
+    inv = tc.investigation
+    with tc.db.read() as conn:
+        rep = latest_draft(conn, inv["id"])
+        text = final_material(conn, rep["draft_data"])
+    ids = {s["id"] for _, s in iter_statements(rep["draft_data"])}
+    ctx = tc.services.with_task(task_id=tc.task["id"], step="final_check", investigation_id=inv["id"])
+    res = await ensemble.panel(ctx, "final_check", IssueSet, llm.base_system() + "\n\n" + llm.prompt(FINAL_VERSION),
+                               text, prompt_version=FINAL_VERSION, validate=critic_validator(ids))
+    issues, dropped = merge_issues(res.values, ids, "final_check")  # type: ignore[arg-type]
+
+    def commit(conn: sqlite3.Connection) -> None:
+        row = _decode(conn.execute("SELECT issues FROM reports WHERE id = ?", (rep["id"],)).fetchone())
+        kept = [x for x in row["issues"] if x["origin"] != "final_check"]
+        conn.execute("UPDATE reports SET issues = ?, final_check = ? WHERE id = ?", (
+            json.dumps(kept + issues), json.dumps({"round": review_round(rep), "issues": len(issues),
+                                                    "independence": res.independence,
+                                                    "models": [m.model.label() for m in res.ok_members]}), rep["id"]))
+        tc.db.event(inv["id"], "final_check", tc.task["key"], stage="final_check", conn=conn, data={
+            "report_id": rep["id"], "issues": len(issues), "dropped": dropped, "independence": res.independence,
+            **{x: sum(i["severity"] == x for i in issues) for x in SEVERITY}})
+    return commit
+
+
+def final_check_stage(next_stage: str = "finalizing") -> StageDef:
+    def on_enter(sc: StageContext) -> None:
+        rep = latest_draft(sc.conn, sc.id)
+        sc.queue("final_check", f"final_check:v{rep['version']}i{review_round(rep)}", {}, priority=95)
+
+    def on_complete(sc: StageContext):
+        rep = latest_draft(sc.conn, sc.id)
+        i = review_round(rep)
+        _, _, max_iterations, _ = _cfg(sc.settings)
+        if [t for t in sc.tasks("final_check", ("skipped", "failed")) if t["key"] == f"final_check:v{rep['version']}i{i}"]:
+            sc.conn.execute("UPDATE reports SET review_incomplete = 1 WHERE id = ?", (rep["id"],))
+            return next_stage
+        critical = [x for x in rep["issues"] if x["origin"] == "final_check" and x["severity"] == "critical"]
+        if critical and i < max_iterations:
+            return "revising"  # B8.27: a critical issue with iterations left is revised again
+        return next_stage
+    return StageDef("final_check", on_enter=on_enter, on_complete=on_complete)
+
+
+FINAL_STEP = StepDef("final_check", run_final_check, on_fail="skip")
 CRITIC_STEP = StepDef("critic", run_critic, on_fail="skip")
 SUPPORT_STEP = StepDef("support", run_support, on_fail="skip")

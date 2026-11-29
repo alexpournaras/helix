@@ -2,6 +2,7 @@
 fake providers; no network."""
 
 import json
+import re
 
 from research_testkit import ResearchTestCase
 
@@ -30,7 +31,7 @@ def good_report(order=("noise", "wax")):
             "confidence_uncertainty": [st("Few studies were found in the searched sources.")]}
 
 
-class SynthesisTests(ResearchTestCase):
+class ReportBase(ResearchTestCase):
     def setUp(self):
         super().setUp()
         self.answers = []
@@ -61,12 +62,12 @@ class SynthesisTests(ResearchTestCase):
             self.db.update_investigation(inv_id, conn=conn, stage="synthesis")
         return inv_id
 
-    async def run_inv(self, inv_id):
-        ctx = llm.CallContext(db=self.db, settings=S.build("quality"),
+    async def run_inv(self, inv_id, stop_at="critique", profile="quality"):
+        ctx = llm.CallContext(db=self.db, settings=S.build(profile),
                               providers={"openai": FakeProvider("openai", self.handler),
                                          "anthropic": FakeProvider("anthropic", self.handler)},
                               limiters=Limiters({}), prices=PriceTable())
-        pipeline, _ = build_pipeline(ctx)
+        pipeline, _ = build_pipeline(ctx, stop_at=stop_at)
         worker = Worker(self.db, pipeline, services=ctx, max_parallel=2)
         await worker.machine.advance(inv_id)
         await worker.run_until_idle()
@@ -74,6 +75,8 @@ class SynthesisTests(ResearchTestCase):
     def draft(self, inv_id):
         return self.db.one("SELECT * FROM reports WHERE investigation_id = ?", (inv_id,))
 
+
+class SynthesisTests(ReportBase):
     async def test_a_valid_report_is_saved_with_database_ids_in_code_order(self):
         inv_id = self.seed()
         self.answers = [good_report()]
@@ -166,3 +169,94 @@ class RegexTests(ResearchTestCase):
         self.assertEqual([(p, s["id"]) for p, s in R.iter_statements(d)],
                          [("medical_attention", "R1"), ("hypotheses.noise.summary", "R2"),
                           ("hypotheses.noise.summary", "R3")])
+
+
+class CritiqueTests(ReportBase):
+    """1F critique (B8.25): regexes, critics, the batched support check, the next stage."""
+
+    def setUp(self):
+        super().setUp()
+        self.calls = []
+        self.critic_issues = {}
+        self.support = {"openai": "supported", "anthropic": "not_supported"}
+        self.fail_critic = None
+
+    def ctx_handler(self, family):
+        def h(request):
+            self.calls.append((request.schema_name, family, request.system))
+            if request.schema_name == "Report":
+                r = good_report()
+                r["hypotheses"][1]["summary"].append(st("You have wax in the ear.", "inference", c=["C1"]))
+                return r
+            if request.schema_name == "IssueSet":
+                name = re.search(r"report review(?: \((\w+)\))?", request.system).group(1) or "combined"
+                if name == self.fail_critic:
+                    raise AssertionError("critic down")
+                return {"issues": self.critic_issues.get(name, [])}
+            if request.schema_name == "SupportBatch":
+                ids = re.findall(r"^(P\d+): ", request.user, re.M)
+                return {"items": [{"pair": i, "verdict": self.support[family], "note": ""} for i in ids]}
+            raise AssertionError(request.schema_name)
+        return h
+
+    async def run_inv(self, inv_id, stop_at=None, profile="quality"):
+        ctx = llm.CallContext(db=self.db, settings=S.build(profile),
+                              providers={"openai": FakeProvider("openai", self.ctx_handler("openai")),
+                                         "anthropic": FakeProvider("anthropic", self.ctx_handler("anthropic"))},
+                              limiters=Limiters({}), prices=PriceTable())
+        if profile != "quality":
+            self.db.update_investigation(inv_id, settings_snapshot=S.build(profile).model_dump(mode="json"))
+        pipeline, _ = build_pipeline(ctx, stop_at=stop_at)
+        worker = Worker(self.db, pipeline, services=ctx, max_parallel=2)
+        await worker.machine.advance(inv_id)
+        await worker.run_until_idle()
+
+    def reason(self, inv_id):
+        return self.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'complete'",
+                           (inv_id,))["data"]["reason"]
+
+    async def test_quality_critics_regexes_and_support_lead_to_revising(self):
+        inv_id = self.seed()
+        self.critic_issues = {"evidence": [{"statement_id": "R1", "category": "overreach", "severity": "minor"},
+                                           {"statement_id": "R1", "category": "overreach", "severity": "major"},
+                                           {"statement_id": "R99", "category": "other", "severity": "minor"}],
+                              "safety": [{"statement_id": None, "category": "missing_population_caveat",
+                                          "severity": "major"}]}
+        await self.run_inv(inv_id)
+        critics = sorted(re.search(r"\((\w+)\)", s).group(1) for n, _, s in self.calls if n == "IssueSet")
+        self.assertEqual(critics, ["evidence", "evidence", "reasoning", "safety"])  # R99: one repair
+        r = self.draft(inv_id)
+        issues = {(i["statement_id"], i["category"]): i for i in r["issues"]}
+        self.assertEqual(issues[("R1", "overreach")]["severity"], "major")  # merged, the most severe kept
+        self.assertTrue(issues[(None, "missing_population_caveat")]["safety"])
+        diag = [i for i in r["issues"] if i["category"] == "diagnostic_language"]
+        self.assertEqual([(i["origin"], i["severity"], i["safety"]) for i in diag], [("regex", "critical", True)])
+        self.assertTrue(r["support_checks"])
+        self.assertTrue(all(c["verdict"] == "not_supported" and len(c["votes"]) == 2 for c in r["support_checks"]))
+        self.assertIn("misattributed", {i["category"] for i in r["issues"] if i["origin"] == "support"})
+        self.assertEqual(r["review_incomplete"], 0)
+        self.assertIn("revising", self.reason(inv_id))
+        for kind in ("critic", "support", "critique"):
+            for e in self.db.query("SELECT data FROM events WHERE investigation_id = ? AND kind = ?", (inv_id, kind)):
+                self.assertNotIn("wax", json.dumps(e["data"]).lower())
+
+    async def test_a_failed_critic_marks_the_review_incomplete_and_the_run_goes_on(self):
+        inv_id = self.seed()
+        self.fail_critic = "reasoning"
+        self.support = {"openai": "supported", "anthropic": "supported"}
+        await self.run_inv(inv_id)
+        r = self.draft(inv_id)
+        self.assertEqual(r["review_incomplete"], 1)
+        self.assertEqual(self.db.investigation(inv_id)["status"], "complete")
+        self.assertIn("revising", self.reason(inv_id))  # the regex's critical issue is still open
+
+    async def test_budget_runs_one_combined_critic_and_one_support_call(self):
+        inv_id = self.seed()
+        self.support = {"openai": "supported", "anthropic": "supported"}
+        await self.run_inv(inv_id, profile="budget")
+        names = [n for n, _, _ in self.calls]
+        self.assertEqual((names.count("IssueSet"), names.count("SupportBatch")), (1, 1))
+        keys = [t["key"] for t in self.db.query("SELECT key FROM research_tasks WHERE investigation_id = ? AND "
+                                                "step = 'critic'", (inv_id,))]
+        self.assertEqual(keys, ["critic:v1:combined"])
+        self.assertEqual({f for n, f, _ in self.calls}, {"openai"})

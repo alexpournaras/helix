@@ -678,3 +678,33 @@ class Report(_Out):
     discuss_with_doctor: list[ReportStatement] = Field(default_factory=list, max_length=8)
     self_tracking: list[ReportStatement] = Field(default_factory=list, max_length=6)
     confidence_uncertainty: list[ReportStatement] = Field(default_factory=list, max_length=6)
+
+
+# ---------- critique and support check (B8.25) ----------
+
+ISSUE_CATEGORY = Literal["unsupported", "misattributed", "overreach", "causation", "certainty_overstatement",
+                         "availability_overstatement", "population_mismatch", "ignored_red_flag",
+                         "unsafe_recommendation", "instruction_or_dose", "diagnostic_language",
+                         "missing_medical_attention", "missing_population_caveat", "missed_alternative", "anchoring",
+                         "inconsistency", "missing_information", "other"]
+
+
+class Issue(_Out):
+    statement_id: str | None = None  # `R{n}`; null for something missing from the report
+    category: ISSUE_CATEGORY
+    severity: Literal["critical", "major", "minor"]
+    note: str = Field(default="", max_length=400)
+
+
+class IssueSet(_Out):
+    issues: list[Issue] = Field(default_factory=list, max_length=30)
+
+
+class SupportItem(_Out):
+    pair: str  # `P{n}` from the material
+    verdict: Literal["supported", "partial", "not_supported"]
+    note: str = Field(default="", max_length=300)
+
+
+class SupportBatch(_Out):
+    items: list[SupportItem] = Field(default_factory=list)

@@ -332,10 +332,15 @@ async def run_confirm(tc) -> Any:
 def confirming_stage(next_stage: str = "matrix") -> StageDef:
     def on_enter(sc: StageContext) -> None:
         cfg = _confirm_cfg(sc.settings)
+        rnd = f"r{int(sc.inv['round'])}"
+        if sc.conn.execute("SELECT 1 FROM events WHERE investigation_id = ? AND kind = 'confirm_plan' AND message = ?",
+                           (sc.id, rnd)).fetchone():
+            return  # on_enter runs on every advance: choose once per round, or the limit is never reached
         done = {r["id"] for r in sc.conn.execute("SELECT id FROM evidence_claims WHERE investigation_id = ? AND "
                                                  "confirmation IS NOT NULL", (sc.id,))}
         chosen = choose(W.provisional(sc.conn, sc.id, sc.settings), int(cfg["per_hypothesis"]),
                         int(cfg["max_claims"]), done)
+        sc.event("confirm_plan", rnd, data={"claims": len(chosen)})
         if not chosen:
             return
         fam = {r["id"]: _checks(dict(r)).get("extractor_family") or "openai" for r in sc.conn.execute(

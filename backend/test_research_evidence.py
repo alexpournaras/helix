@@ -245,3 +245,17 @@ class ConfirmTests(EvidenceBase):
                                 ("openai", quality.strongest["openai"].model)})  # the other family's strongest
         votes = self.db.query("SELECT stage FROM claim_votes WHERE claim_id = ?", (drop,))
         self.assertEqual([v["stage"] for v in votes], ["confirm"])
+
+
+class ConfirmLimitTests(EvidenceBase):
+    async def test_the_limit_holds_across_advances(self):
+        # 1R.5 live check: on_enter ran again after each finished batch and chose the next claims, until every
+        # claim was confirmed (110 claims in 24 calls, limit 30).
+        inv_id = self.seed(stage="confirming", settings={"confirm": {"per_hypothesis": 1, "max_claims": 2}})
+        for n in range(6):
+            self.add_claim(inv_id, text=f"Noise exposure raised the odds, claim {n}",
+                           links=[("noise" if n % 2 else "wax", "supports" if n < 4 else "contradicts", "moderate")])
+        await self.run_inv(inv_id, stop_at="matrix")
+        confirmed = self.db.one("SELECT COUNT(*) AS n FROM evidence_claims WHERE investigation_id = ? AND "
+                                "confirmation IS NOT NULL", (inv_id,))["n"]
+        self.assertEqual(confirmed, 2)

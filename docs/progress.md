@@ -21,7 +21,7 @@ Ticked when the task's definition of done (PLAN Part G.8) is met.
 - [x] 1A.11 X7 passed (99.2%, `seg.v2`)
 - [x] 1A.11 X9 passed (run 2: recall 80/80, attestations 163/169 = 96.4%)
 - [x] 1A.11 X3 run 2026-11-28: valid IDs 100% (pass); reconciliation 11/15 = 73% (fail, abstract vs body citations; `quality` only); one extractor alone finds 21/27 = 78% → `read.claims.v2` coverage prompt in 1R.4 (docs/spikes.md)
-- [ ] 1A.11 X6 — from the 1R.5 live check
+- [x] 1A.11 X6 run 2026-11-29: intake → gaps on `budget` in 1.39M tokens, $2.87 list price, 18 min active; 4 bugs fixed the same day; projected full case ≈ 1.75M (docs/spikes.md)
 - [x] Checkpoint after 1A (judged by the agent at your request; see decisions.md)
 
 ### 1B Clinical knowledge
@@ -52,12 +52,12 @@ Ticked when the task's definition of done (PLAN Part G.8) is met.
   - [x] 1R.1 Budget profile (default; B17.2 values and B17.3 roles with per-role output caps), stage groups, acquisition rule with protected reserves, `budget_skip` / `budget_over` events, B10 rule ignores budget skips, privacy modes, `same_model` label; eval cases on `budget`; `low` effort probed live (accepted, 243 tokens via the ledger)
   - [x] 1R.2 Grounding reuse (`knowledge_cache`, schema 2; hit = no model calls; `ok` 180 days, `gap` 30 days only after a full search; operational failures not cached) and the 2-new-complaints cap with the "not grounded: token budget" gap and `broad_case` event; doctor line + `--clear-knowledge-cache` (7 tests)
   - [x] 1R.3 Code ranking before screening (`screening.prerank`, `round_caps` 300/100) in the prefilter; one screener, batches of 20 (2 tests)
-  - [ ] 1R.4 Reading and verification in budget — code done 2026-11-28: section-priority packs, `read.assess` (one call), `read.claims.v2` coverage prompt, single-verifier mode with second opinions on triggers and a seeded 5% audit, `verification_mode`, fit/confirm limits from settings (11 tests); X3 single-extraction re-run with `read.claims.v2`: **24/27 = 89% coverage (target met)**, 91 claims vs 21, 486k tokens incl. retries (fixed: 32k output, 25 claims; docs/spikes.md). Open: the live `read` cost in 1R.5
-  - [ ] 1R.5 Budget eval (+ X6) — code done 2026-11-28: `eval.run` reports tokens per stage group vs the targets, protected reserves left, over-target groups and the audit disagreement rate; `--compare` per group (2 tests). Open: the live check to `reading` and to `gaps`, then X6
+  - [x] 1R.4 Reading and verification in budget — code done 2026-11-28; live `read` cost 2026-11-29: 667k for 12 papers (≈ 55k per paper, 2.6% over 650k): section-priority packs, `read.assess` (one call), `read.claims.v2` coverage prompt, single-verifier mode with second opinions on triggers and a seeded 5% audit, `verification_mode`, fit/confirm limits from settings (11 tests); X3 single-extraction re-run with `read.claims.v2`: **24/27 = 89% coverage (target met)**, 91 claims vs 21, 486k tokens incl. retries (fixed: 32k output, 25 claims; docs/spikes.md)
+  - [x] 1R.5 Budget eval (+ X6) — code done 2026-11-28: `eval.run` reports tokens per stage group vs the targets, protected reserves left, over-target groups and the audit disagreement rate; `--compare` per group (2 tests). Live to `gaps` 2026-11-29 (1.39M, two rounds; X6). Fixed: confirm limit per round, screening cap no longer blocks reading, `papers_read`, screening batches in identity order. Targets unchanged (decisions.md)
   - [x] 1R.6 Second round from the pool: pool check in the gaps decision, carry-over of new hypotheses and follow-up queries, round 2 queries only for new hypotheses, targeted citation chasing (`snowball:r2`), selection sized to the pool (6 tests)
   - [x] 1R.7 Safety clearance in every safety review (`panel.clearance`: emergency / unresolved / urgent / passed, with the open emergency and urgent items); `ranking_allowed()` for 1F, which withholds the ranking and leads the report with the open items (3 tests)
   - [ ] 1R.8 End-to-end quota validation (after 1F; cold and warm cache)
-- [ ] 1F Report
+- [ ] 1F Report — built 2026-11-29 with fake-model tests: ranking + outcome check (`scoring.py`), synthesis (`synthesis.v1`, B8.24 citation rules, code order, settled draft), critique (critics per `ensembles.critics`, batched support check, regexes, `review_incomplete`), revise + recheck (IDs kept, recheck scoped to changes), final check. Open: finalize (outcomes, publication gates, Markdown, record, compact level), Notes
 - [ ] 1G UI and privacy
 - [ ] 1H M1 gate
 
@@ -75,8 +75,9 @@ order is in `docs/plan-next-days.md`. Estimates below are for the `budget` profi
 | 3 | Probe `low` effort on `gpt-5.4-mini` | 243 | done 2026-11-28 (accepted) |
 | 4 | 1C.4 eval on `budget`, `--stop-at planning`: 3 cases over two days (grounding fills the cache) | ~0.65M per new complaint | after 1R.1 |
 | 5a | 1R.5 (a): `ent.tinnitus-left` on `budget` to `reading` (intake to grounding from the cache) | 192k: plan 53k (target 80k), screen 139k (target 200k; 733 candidates, 304 screened); 191 s; E1 ok | done 2026-11-28 |
-| 5b | 1R.5 (b): the same case towards `synthesis` | 1.18M: read 698k (target 650k, **over 7%**), assess 342k before `fit` (over its ~250k share), screen 139k **again** (cache miss: batches formed differently), retries 95k, audit 0 claims (to check); 850 s; reached `fitting`, then the daily ceiling stopped it (ledger worked; E1 ok) | partly done 2026-11-28; re-run with `--keep` next quota day |
-| 6 | X6 (cost and time) | none: written up from item 5 | after item 5 |
+| 5b | 1R.5 (b): the same case towards `synthesis` | 1.18M: read 698k (target 650k, **over 7%**), assess 342k before `fit` (over its ~250k share), screen 139k **again** (cache miss: batches formed differently), retries 95k, audit 0 claims (to check); 850 s; reached `fitting`, then the daily ceiling stopped it (ledger worked; E1 ok) | partly done 2026-11-28 |
+| 5c | 1R.5 (b) re-run, `--keep`, to `synthesis` | 1.39M (cache hit only 6 calls): screen 198k, read 667k (12 papers), assess 423k (confirm 290k: limit bug), plan 51k, intake_safety 45k; round 2 ran but read nothing (screening-cap bug); audit 4 claims, 0 disagreements; 1,088 s; E1 ok | done 2026-11-29 |
+| 6 | X6 (cost and time) | none: written up from item 5 | done 2026-11-29 (docs/spikes.md) |
 | 7 | 1R.8: two full cases to the report (cold and warm cache), one case day each | ≤ 2.4M each | after 1F |
 | 8 | `build_pack.py` for the tinnitus pack draft (resumes across days through the ledger) | ~2–3M (`dev_openai`) | when a day is free |
 | 9 | X1 structured output | ~0.5–1.5M | after 1F |

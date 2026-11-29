@@ -13,7 +13,7 @@ Live runs against public APIs on 2026-11-23. Only medical vocabulary was sent (n
 | X7 | Paper splitter on **240 sentences** of open-access text (6 papers, 3 systems): **238/240 (99.2%)** correct with `seg.v1`; the one error fixed in `seg.v2` | ✅ |
 | X9 | Run 1 (2026-11-26, `grounding.extract.v2` + `verify.v1`, `dev_openai`): red-flag recall **70/80 (87.5%)**; attestations not judged (see X9 below). Fixed in `extract.v3` + `verify.v2`. Run 2 (2026-11-27): recall **80/80 (100%)**; red-flag attestations supported **163/169 (96.4%)** by hand review | ✅ run 2 |
 | X3 | Run 2026-11-28 (`read.claims.v1`, dual, `dev_openai`, 16 calls, 291k tokens): valid IDs **100%** per extractor (pass); reconciliation **11/15 (73.3%)** hand pairs (fail, abstract-vs-body citations). Each extractor alone found **21 of 27 (78%)** distinct findings: the budget profile's single extraction needs a coverage prompt (see X3 below) | ✅ IDs / ❌ reconciliation |
-| X6 | **Not run.** Needs a running pipeline (the first 1D + 1E live check) | — |
+| X6 | Run 2026-11-29 (`ent.tinnitus-left`, `budget`, intake → gaps, two rounds, live): **1.39M tokens, $2.87 list price, 1,088 s active (18 min)**, 181 calls; E1 ok. Three bugs found and fixed the same day (confirm limit, screening cap blocking round-2 reading, `papers_read` always 0). Corrected projection to a finished report ~1.75M, within the 2.4M case cap (see X6 below) | ✅ (after fixes) |
 | X8b | Held-out set (83 new complaints incl. rare, paediatric, pregnancy, poisoning): **80/82 verified (98%)** correct, 1 unverified (96% overall) | ✅ |
 
 ## X4 Europe PMC (`x4_europepmc.py`)
@@ -240,3 +240,41 @@ gives `read.claims` 32k and allows 25 claims per pack (decision 2026-11-28), so 
 claims also means more verification and mapping. The 1R.5 live check measures the `read` group against its 650k
 target; if it is over, the levers are fewer claims per pack (results only, no background) before fewer papers.
 
+
+## X6 Cost and time (`eval.run --mode live`, 2026-11-29)
+
+One synthetic case (`ent.tinnitus-left`) on the `budget` profile (gpt-5.4-mini), from intake to the end of `gaps`
+(`--stop-at synthesis --keep`), grounding from the knowledge cache. The model-answer cache hit only 6 calls
+(intake, two safety calls, two grounding merges): the questions step's input changed, so everything after it ran
+fresh, which makes this close to a cold run of the research stages.
+
+| Group | Tokens | Target (B17.4) | Calls | Note |
+|---|---|---|---|---|
+| intake_safety | 45k | 150k | 11 | safety ran 3 times (brief update) |
+| grounding | 4k | 400k (0 when reused) | 5 | reused; only merges |
+| plan | 51k | 80k | 12 | one planner + consolidation, 6 + 2 hypotheses |
+| screen | 198k | 200k | 20 | round 1: 290 abstracts; round 2: 94 (404 of 400 `max_screened`) |
+| read | 667k | 650k | 76 | 12 papers read (read 356k, verify 283k, reread 28k), ≈ 55k per paper; 2.6% over |
+| assess | 423k | ~250k share | 57 | **confirm 290k (24 calls, 110 claims: bug, limit 30)**; map 50k, analysis 36k, fit 26k, gaps 22k |
+| **total** | **1.39M** | 2.4M cap | 181 | 66k of it retries/repairs; $2.87 at list price |
+
+Time (active, by stage): reading 245 s, verifying 183 s, confirming 155 s, planning 93 s, gaps 57 s, screening
+54 s, safety 52 s, questions 50 s, analysis 38 s, mapping 36 s, searching 30 s, the rest < 30 s each: 1,088 s.
+
+Verification: 138 active claims (125 supported, 13 partial), 17 rejected; the 5% audit picked 4 claims, 0
+disagreements (too few to measure; 1R.8 adds more).
+
+**Bugs found (all fixed 2026-11-29, decisions.md):**
+1. *Confirm ignored its limit:* the stage chose new claims after every finished batch, so it confirmed 110 instead of
+   30. With the limit, confirm is ≈ 3 calls (~40–80k), which brings `assess` to ≈ 200k, inside its share.
+2. *Round 2 read nothing:* gaps chose a second round (2 new hypotheses, follow-up queries); it screened 94 abstracts
+   and selected 6 papers, then `max_screened` (400 = 300 + 100, the round caps) acted as an acquisition stop and
+   blocked fetch and read. The screening cap now stops screening only.
+3. *`papers_read` was always 0* (it counted a status reads never have), so `max_total_papers` could never fire.
+4. *Screening batches depended on insertion order* (found on 1R.5 (b)): the same papers formed different batches, so a
+   re-run missed the cache. Batches now follow a paper identity.
+
+**Projection for a full case after the fixes:** 1.39M − ~0.22M (confirm) + ~0.33M (6 round-2 papers at ~55k) +
+~0.25M (report: synthesis, critic, support check, one revision, final check) ≈ **1.75M**, inside the 2.4M case cap
+with ~0.65M left; ≈ 25 min active. 1R.8 measures it end to end. No target changes: `read` is 2.6% over (12 papers
+instead of 10), `assess` was over only because of bug 1.

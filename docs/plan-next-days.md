@@ -1,6 +1,6 @@
 # Plan: 2026-11-28 to 2026-12-02
 
-Working plan for the next days (updated 2026-11-28 evening, PLAN v9). `PLAN.md` stays the source of truth; this file
+Working plan for the next days (updated 2026-11-29, PLAN v9). `PLAN.md` stays the source of truth; this file
 only orders the work. Tick items in `docs/progress.md` as usual; update this file when the plan changes.
 
 **Rules for every day**
@@ -18,9 +18,9 @@ to planning (tinnitus 169k, headache 46k tokens). Live check 1R.5 (a) to `readin
 
 | Day (UTC) | Live (OpenAI, ≤ 2.4M via the ledger) | Offline (no model calls) |
 |---|---|---|
-| **Sun 11-29** | 1R.5 (b): the tinnitus case to `gaps` (reading, verification, assessment; the cache resumes the rest), ~0.8–1.2M. X6 from its numbers. Third 1C.4 case (`digestive.abdominal-pain-pregnancy-unknown`) if room | Fixes from the live check; adjust B17.4 targets by a decision if a group is over. Start 1F: synthesis (one writer), combined critic, batched support check |
-| **Mon 11-30** | Re-runs after fixes (replay first) | 1F: revision, final check, finalization levels (full / compact / record), publication gates, ranking withheld on `unresolved` clearance |
-| **Tue 12-01** | First report on the cached tinnitus case (report stages only) | 1F finalize; tests end to end with fake models |
+| **Sun 11-29** | Done: 1R.5 (b) re-run to `gaps`, 1.39M, two rounds (X6 in `docs/spikes.md`) | Done: 4 bug fixes from the live check (confirm limit, screening cap vs reading, `papers_read`, screening batch order); 1F ranking, synthesis, critique, revise + recheck, final check (fake-model tests) |
+| **Mon 11-30** | First report on the kept tinnitus case (its data folder from 11-29: report stages only, ~0.25M); the third 1C.4 case if room | 1F finalize: outcomes, publication gates, Markdown (B8.28), record, compact level by remaining tokens; a resume option in `eval.run` for a kept data folder |
+| **Tue 12-01** | Spare (re-runs after report fixes, replay first) | 1F end-to-end tests with fake models; human checkpoint after 1F: read the report |
 | **Wed 12-02** | **1R.8 case day 1:** a new complaint from start to report (cold grounding cache) | 1G: research API (incl. the knowledge-cache clear endpoint), UI tabs |
 | **Thu 12-03** | **1R.8 case day 2:** a complaint with cached grounding (warm) | 1G |
 

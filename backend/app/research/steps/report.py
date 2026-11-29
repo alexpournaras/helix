@@ -337,3 +337,104 @@ def regex_issues(data: dict) -> list[dict]:
             out.append({"statement_id": s.get("id"), "path": path, "category": category, "severity": "critical",
                         "safety": is_safety, "origin": "regex", "note": ""})
     return out
+
+
+# ---------- revise (B8.26) ----------
+
+REVISE_VERSION = "revise.v1"
+
+
+def draft_as_report(data: dict, m: Material) -> dict:
+    """The stored draft in the writer's terms (C/K/F refs of this material, statement IDs kept)."""
+    cback = {cid: ref for ref, cid in m.claims.items()}
+    kback = {iid: ref for ref, iid in m.items.items()}
+
+    def local(s: dict) -> dict:
+        return {"id": s.get("id"), "text": s["text"], "kind": s["kind"],
+                "claim_ids": [cback[c] for c in s.get("claim_ids") or [] if c in cback],
+                "seg_ids": s.get("seg_ids") or [], "item_ids": [kback[k] for k in s.get("item_ids") or [] if k in kback],
+                "safety_flag": s.get("safety_flag")}
+    out: dict[str, Any] = {section: [local(s) for s in data.get(section) or []] for section in SECTIONS}
+    out["hypotheses"] = [{"key": h["key"], **{x: [local(s) for s in h.get(x) or []] for x in HYP_SECTIONS}}
+                         for h in data.get("hypotheses") or []]
+    return out
+
+
+def keep_ids(new: dict, old: dict) -> list[str]:
+    """Statements unchanged since the old draft (same place, same text) keep their IDs; the rest get new IDs after
+    the old ones. Returns the IDs of new or changed statements."""
+    pool: dict[tuple[str, str], list[str]] = {}
+    top = 0
+    for path, s in iter_statements(old):
+        pool.setdefault((path, s["text"]), []).append(s["id"])
+        top = max(top, int(str(s["id"]).lstrip("R") or 0))
+    changed = []
+    for path, s in iter_statements(new):
+        ids = pool.get((path, s["text"]))
+        if ids:
+            s["id"] = ids.pop(0)
+        else:
+            top += 1
+            s["id"] = f"R{top}"
+            changed.append(s["id"])
+    return changed
+
+
+async def run_revise(tc) -> Any:
+    from .critique import blocking, latest_draft
+    inv = tc.investigation
+    with tc.db.read() as conn:
+        rep = latest_draft(conn, inv["id"])
+        m = gather(conn, inv, tc.settings, level=rep["draft_data"].get("level", "full"))
+    old = rep["draft_data"]
+    open_ = blocking(rep["issues"])
+    body = "\n".join([
+        "Current draft (statement IDs in `id`):", json.dumps(draft_as_report(old, m), ensure_ascii=False), "",
+        "Issues to resolve (critical and major):",
+        *[f"- {i['statement_id'] or 'report'}: {i['category']} ({i['severity']}) {i.get('note') or ''}" for i in open_]])
+    ctx = tc.services.with_task(task_id=tc.task["id"], step="revise", investigation_id=inv["id"])
+    res = await ensemble.single(ctx, "revise", Report, llm.base_system() + "\n\n" + llm.prompt(REVISE_VERSION),
+                                m.text + "\n\n" + llm.material(body, kind="revise"), prompt_version=REVISE_VERSION,
+                                validate=validator(m))
+    data, log = settle(res.value, m)  # type: ignore[arg-type]
+    changed = keep_ids(data, old)
+    iteration = len(rep["resolutions"]) + 1
+
+    def commit(conn: sqlite3.Connection) -> None:
+        row = _decode(conn.execute("SELECT resolutions FROM reports WHERE id = ?", (rep["id"],)).fetchone())
+        resolutions = row["resolutions"] + [{"iteration": iteration, "changed": changed, "issues": [
+            {k: i.get(k) for k in ("statement_id", "category", "severity", "origin")} for i in open_]}]
+        conn.execute("UPDATE reports SET draft_data = ?, resolutions = ? WHERE id = ?",
+                     (json.dumps(data), json.dumps(resolutions), rep["id"]))
+        tc.db.event(inv["id"], "revise", tc.task["key"], stage="revising", conn=conn, data={
+            "report_id": rep["id"], "iteration": iteration, "issues": len(open_), "changed": len(changed), **log})
+    return commit
+
+
+def revising_stage(next_stage: str = "critique") -> StageDef:
+    """Review round i sends the draft here; revision i + 1 is queued once (keys follow the round, so the hook is
+    safe to run on every advance). A failed revision marks the review incomplete and goes to the final step."""
+    from .critique import _final, latest_draft, review_round
+
+    def on_enter(sc: StageContext) -> None:
+        rep = latest_draft(sc.conn, sc.id)
+        i = review_round(rep)
+        reviewed = sc.conn.execute("SELECT 1 FROM events WHERE investigation_id = ? AND kind = 'critique' AND "
+                                   "json_extract(data, '$.report_id') = ? AND json_extract(data, '$.round') = ?",
+                                   (sc.id, rep["id"], i)).fetchone()
+        if reviewed and not any(t["key"] == f"revise:v{rep['version']}i{i + 1}" for t in sc.tasks("revise")):
+            sc.queue("revise", f"revise:v{rep['version']}i{i + 1}", {}, priority=95)
+
+    def on_complete(sc: StageContext):
+        rep = latest_draft(sc.conn, sc.id)
+        i = review_round(rep)
+        failed = [t for t in sc.tasks("revise", ("skipped", "failed")) if t["key"] == f"revise:v{rep['version']}i{i + 1}"]
+        if failed:
+            sc.conn.execute("UPDATE reports SET review_incomplete = 1 WHERE id = ?", (rep["id"],))
+            sc.event("revise_failed", data={"report_id": rep["id"], "round": i + 1})
+            return _final(sc.settings)
+        return next_stage
+    return StageDef("revising", on_enter=on_enter, on_complete=on_complete)
+
+
+REVISE_STEP = StepDef("revise", run_revise, on_fail="skip")

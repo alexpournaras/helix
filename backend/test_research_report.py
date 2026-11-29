@@ -11,7 +11,7 @@ from app.research.prices import PriceTable
 from app.research.providers import FakeProvider
 from app.research.ratelimit import Limiters
 from app.research.runner import Worker
-from app.research.steps import build_pipeline
+from app.research.steps import build_pipeline, report as R
 
 import test_research_gaps as GT
 
@@ -171,7 +171,7 @@ class RegexTests(ResearchTestCase):
                           ("hypotheses.noise.summary", "R3")])
 
 
-class CritiqueTests(ReportBase):
+class CritiqueBase(ReportBase):
     """1F critique (B8.25): regexes, critics, the batched support check, the next stage."""
 
     def setUp(self):
@@ -199,7 +199,7 @@ class CritiqueTests(ReportBase):
             raise AssertionError(request.schema_name)
         return h
 
-    async def run_inv(self, inv_id, stop_at=None, profile="quality"):
+    async def run_inv(self, inv_id, stop_at="revising", profile="quality"):
         ctx = llm.CallContext(db=self.db, settings=S.build(profile),
                               providers={"openai": FakeProvider("openai", self.ctx_handler("openai")),
                                          "anthropic": FakeProvider("anthropic", self.ctx_handler("anthropic"))},
@@ -215,6 +215,9 @@ class CritiqueTests(ReportBase):
         return self.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'complete'",
                            (inv_id,))["data"]["reason"]
 
+
+
+class CritiqueTests(CritiqueBase):
     async def test_quality_critics_regexes_and_support_lead_to_revising(self):
         inv_id = self.seed()
         self.critic_issues = {"evidence": [{"statement_id": "R1", "category": "overreach", "severity": "minor"},
@@ -258,5 +261,84 @@ class CritiqueTests(ReportBase):
         self.assertEqual((names.count("IssueSet"), names.count("SupportBatch")), (1, 1))
         keys = [t["key"] for t in self.db.query("SELECT key FROM research_tasks WHERE investigation_id = ? AND "
                                                 "step = 'critic'", (inv_id,))]
-        self.assertEqual(keys, ["critic:v1:combined"])
+        self.assertEqual(keys, ["critic:v1i0:combined"])
         self.assertEqual({f for n, f, _ in self.calls}, {"openai"})
+
+
+class ReviseTests(CritiqueBase):
+    """1F revise and recheck (B8.26): IDs kept, the recheck scoped to what changed, the iteration limit."""
+
+    def ctx_handler(self, family):
+        base = super().ctx_handler(family)
+
+        def h(request):
+            if request.schema_name == "Report" and "Issues to resolve" in request.user:
+                self.calls.append(("Revise", family, request.user))
+                r = good_report()
+                if self.fix:
+                    r["hypotheses"][1]["summary"].append(st("Wax is one possible explanation.", "inference", c=["C1"]))
+                else:
+                    r["hypotheses"][1]["summary"].append(st("You have wax in the ear.", "inference", c=["C1"]))
+                return r
+            return base(request)
+        return h
+
+    def setUp(self):
+        super().setUp()
+        self.fix = True
+        self.support = {"openai": "supported", "anthropic": "supported"}
+
+    async def test_a_revision_resolves_the_issue_keeps_ids_and_rechecks_only_the_change(self):
+        inv_id = self.seed()
+        await self.run_inv(inv_id, stop_at="final_check")
+        r = self.draft(inv_id)
+        self.assertEqual(len(r["resolutions"]), 1)
+        res = r["resolutions"][0]
+        self.assertEqual(len(res["changed"]), 1)  # only the fixed statement got a new ID
+        self.assertIn("diagnostic_language", [i["category"] for i in res["issues"]])
+        ids = [s["id"] for _, s in R.iter_statements(r["draft_data"])]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertIn(res["changed"][0], ids)
+        self.assertNotIn("diagnostic_language", [i["category"] for i in r["issues"]])
+        critics = [n for n, _, _ in self.calls if n == "IssueSet"]
+        self.assertEqual(len(critics), 6)  # three critics, then three on the changed section
+        recheck = [t["payload"] for t in self.db.query("SELECT payload FROM research_tasks WHERE investigation_id = ? "
+                                                         "AND step = 'support' AND key LIKE 'support:v1i1:%'", (inv_id,))]
+        pairs = [p for t in recheck for p in t["pairs"]]
+        self.assertTrue(pairs)
+        self.assertEqual({sid for sid, _ in pairs}, {res["changed"][0]})  # only the changed statement
+        self.assertIn("final_check", self.reason(inv_id))
+
+    async def test_iterations_stop_at_the_limit(self):
+        inv_id = self.seed()
+        self.fix = False  # the revision keeps the diagnostic statement
+        await self.run_inv(inv_id, stop_at="final_check")
+        r = self.draft(inv_id)
+        self.assertEqual(len(r["resolutions"]), 3)  # quality: review.max_iterations 3
+        self.assertIn("diagnostic_language", [i["category"] for i in r["issues"]])
+        self.assertEqual(r["resolutions"][1]["changed"], [])  # same text: same IDs, nothing to recheck
+        self.assertIn("final_check", self.reason(inv_id))
+
+    async def test_budget_revises_once(self):
+        inv_id = self.seed()
+        self.fix = False
+        await self.run_inv(inv_id, stop_at="final_check", profile="budget")
+        self.assertEqual(len(self.draft(inv_id)["resolutions"]), 1)
+
+    async def test_a_failed_revision_marks_the_review_incomplete(self):
+        inv_id = self.seed()
+        base = self.ctx_handler
+
+        def broken(family):
+            h = base(family)
+
+            def inner(request):
+                if request.schema_name == "Report" and "Issues to resolve" in request.user:
+                    raise AssertionError("writer down")
+                return h(request)
+            return inner
+        self.ctx_handler = broken
+        await self.run_inv(inv_id, stop_at="final_check")
+        r = self.draft(inv_id)
+        self.assertEqual((r["review_incomplete"], r["resolutions"]), (1, []))
+        self.assertIn("final_check", self.reason(inv_id))

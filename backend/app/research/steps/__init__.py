@@ -11,7 +11,7 @@ from typing import Any, Callable
 from ..pipeline import Complete, Pipeline, StageDef
 from . import assess, brief_update, critique, evidence, gaps, grounding, intake, plan, queries, questions, read, report, safety, screen, search, verification
 
-NOT_BUILT = {"revising": "1F", "final_check": "1F", "finalizing": "1F"}
+NOT_BUILT = {"final_check": "1F", "finalizing": "1F"}
 
 
 def not_built(name: str) -> StageDef:
@@ -37,7 +37,8 @@ def build_pipeline(ctx: Any = None, *, stop_at: str | None = None) -> tuple[Pipe
               "mapping": evidence.mapping_stage(), "grouping": evidence.grouping_stage(),
               "confirming": evidence.confirming_stage(), "matrix": assess.matrix_stage(),
               "fitting": assess.fitting_stage(), "analyzing": assess.analyzing_stage(), "gaps": gaps.stage(),
-              "synthesis": report.stage(), "critique": critique.stage()}
+              "synthesis": report.stage(), "critique": critique.stage(),
+              "revising": report.revising_stage()}
     stages.update({name: not_built(name) for name in NOT_BUILT})
     if stop_at is not None:
         stages[stop_at] = stop_stage(stop_at)
@@ -49,7 +50,7 @@ def build_pipeline(ctx: Any = None, *, stop_at: str | None = None) -> tuple[Pipe
              "verify": verification.VERIFY_STEP, "reread": verification.REREAD_STEP,
              "map": evidence.MAP_STEP, "group": evidence.GROUP_STEP, "confirm": evidence.CONFIRM_STEP, "matrix": assess.MATRIX_STEP, "fit": assess.FIT_STEP,
              "analysis": assess.ANALYSIS_STEP, "gaps": gaps.STEP, "synthesis": report.SYNTHESIS_STEP,
-             "critic": critique.CRITIC_STEP, "support": critique.SUPPORT_STEP,
+             "critic": critique.CRITIC_STEP, "support": critique.SUPPORT_STEP, "revise": report.REVISE_STEP,
              "snowball": search.SNOWBALL_STEP}
     resolvers: dict[str, Callable] = {
         "problem_rewrite": lambda case, inv: intake.rewrite(case.rewrite) if getattr(case, "rewrite", None) else None,

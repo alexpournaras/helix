@@ -59,13 +59,15 @@ def _claims(conn: sqlite3.Connection, ids: set[int]) -> dict[int, dict]:
         f"SELECT * FROM evidence_claims WHERE id IN ({','.join('?' * len(ids))})", sorted(ids))}
 
 
-def report_material(conn: sqlite3.Connection, data: dict) -> str:
-    """The draft as the critics see it: every statement with its ID, section, kind and citations, then the cited
-    claims and the safety flags."""
+def report_material(conn: sqlite3.Connection, data: dict, paths: list[str] | None = None) -> str:
+    """The draft as the critics see it: every statement (or those under `paths`, a recheck) with its ID, section,
+    kind and citations, then the cited claims and the safety flags."""
     cited: set[int] = set()
     lines = [f"Hypotheses are {'ranked' if data.get('ranked') else 'considered, not ranked'}; outcome check: "
              f"{data.get('outcome_check')}.", "", "Report statements:"]
     for path, s in iter_statements(data):
+        if paths is not None and path not in paths:
+            continue
         cited.update(s.get("claim_ids") or [])
         refs = [f"claim {c}" for c in s.get("claim_ids") or []] + list(s.get("seg_ids") or []) + \
                [f"item {k}" for k in s.get("item_ids") or []] + ([s["safety_flag"]] if s.get("safety_flag") else [])
@@ -121,7 +123,7 @@ async def run_critic(tc) -> Any:
     name = tc.payload["critic"]
     with tc.db.read() as conn:
         rep = _decode(conn.execute("SELECT * FROM reports WHERE id = ?", (tc.payload["report_id"],)).fetchone())
-        text = report_material(conn, rep["draft_data"])
+        text = report_material(conn, rep["draft_data"], tc.payload.get("paths"))
     ids = {s["id"] for _, s in iter_statements(rep["draft_data"])}
     ctx = tc.services.with_task(task_id=tc.task["id"], step="critic", investigation_id=inv["id"])
     version = critic_version(name)
@@ -212,42 +214,70 @@ def _cfg(settings: dict | None) -> tuple[list[str], int, int, bool]:
             int(review.get("max_iterations") or 0), bool(ens.get("final_check", True)))
 
 
+def review_round(rep: dict) -> int:
+    """0 for the first review of a draft, then the number of revisions made."""
+    return len(rep.get("resolutions") or [])
+
+
+def _final(settings: dict | None) -> str:
+    return "final_check" if _cfg(settings)[3] else "finalizing"
+
+
 def stage(next_stage: str = "revising") -> StageDef:
+    """Round 0 reviews the whole draft. A recheck (round i > 0, after revision i) runs the support check on the
+    changed statements and the critics on the sections that hold them; issues on untouched sections are kept."""
     def on_enter(sc: StageContext) -> None:
         rep = latest_draft(sc.conn, sc.id)
         if rep is None:
             raise RuntimeError("critique needs a report draft")
         critics, batch, _, _ = _cfg(sc.settings)
-        v = rep["version"]
-        if sc.conn.execute("SELECT 1 FROM research_tasks WHERE investigation_id = ? AND step = 'critic' AND key LIKE ?",
-                           (sc.id, f"critic:v{v}:%")).fetchone():
-            return  # on_enter runs on every advance: set up this draft's review once
-        issues = regex_issues(rep["draft_data"])
-        sc.conn.execute("UPDATE reports SET issues = ?, support_checks = '[]' WHERE id = ?",
-                        (json.dumps(issues), rep["id"]))
-        for name in critics:
-            sc.queue("critic", f"critic:v{v}:{name}", {"report_id": rep["id"], "critic": name}, priority=95)
-        pairs = support_pairs(rep["draft_data"])
+        v, i = rep["version"], review_round(rep)
+        tag = f"v{v}i{i}"
+        if sc.conn.execute("SELECT 1 FROM events WHERE investigation_id = ? AND kind = 'regex' AND message = ?",
+                           (sc.id, tag)).fetchone():
+            return  # on_enter runs on every advance: set up each review round once
+        data = rep["draft_data"]
+        where = {s["id"]: path for path, s in iter_statements(data)}
+        if i == 0:
+            changed, paths = set(where), None
+            kept_issues, kept_checks = [], []
+        else:
+            changed = set(rep["resolutions"][-1]["changed"])
+            paths = sorted({where[x] for x in changed if x in where})
+            kept_issues = [x for x in rep["issues"] if x["origin"] not in ("regex", "support") and
+                           x["statement_id"] in where and where[x["statement_id"]] not in paths]
+            kept_checks = [c for c in rep["support_checks"] if c["statement_id"] in where and
+                           c["statement_id"] not in changed]
+        issues = regex_issues(data) + kept_issues
+        sc.conn.execute("UPDATE reports SET issues = ?, support_checks = ? WHERE id = ?",
+                        (json.dumps(issues), json.dumps(kept_checks), rep["id"]))
+        if paths is None or paths:
+            for name in critics:
+                sc.queue("critic", f"critic:{tag}:{name}", {"report_id": rep["id"], "critic": name, "paths": paths},
+                         priority=95)
+        pairs = [p for p in support_pairs(data) if p[0] in changed]
         for k, start in enumerate(range(0, len(pairs), batch), 1):
-            sc.queue("support", f"support:v{v}:b{k}", {"report_id": rep["id"], "pairs": pairs[start:start + batch]},
+            sc.queue("support", f"support:{tag}:b{k}", {"report_id": rep["id"], "pairs": pairs[start:start + batch]},
                      priority=95)
-        sc.event("regex", data={"report_id": rep["id"], "issues": len(issues)})
+        sc.event("regex", tag, data={"report_id": rep["id"], "round": i, "issues": len(issues),
+                                     "changed": len(changed), "pairs": len(pairs)})
 
     def on_complete(sc: StageContext):
         rep = latest_draft(sc.conn, sc.id)
-        _, _, max_iterations, final_check = _cfg(sc.settings)
-        issues = rep["issues"] + support_issues(rep["support_checks"])
-        mine = f":v{rep['version']}:"
+        _, _, max_iterations, _ = _cfg(sc.settings)
+        i = review_round(rep)
+        issues = [x for x in rep["issues"] if x["origin"] != "support"] + support_issues(rep["support_checks"])
+        mine = f":v{rep['version']}i{i}:"
         incomplete = any(mine in t["key"] for step in ("critic", "support")
                          for t in sc.tasks(step, ("skipped", "failed")))
         sc.conn.execute("UPDATE reports SET issues = ?, review_incomplete = ? WHERE id = ?",
                         (json.dumps(issues), int(incomplete or rep["review_incomplete"]), rep["id"]))
         open_ = blocking(issues)
-        sc.event("critique", data={"report_id": rep["id"], "issues": len(issues), "blocking": len(open_),
-                                   "safety": sum(bool(i["safety"]) for i in issues), "review_incomplete": incomplete})
-        if open_ and max_iterations > 0:
+        sc.event("critique", data={"report_id": rep["id"], "round": i, "issues": len(issues), "blocking": len(open_),
+                                   "safety": sum(bool(x["safety"]) for x in issues), "review_incomplete": incomplete})
+        if open_ and i < max_iterations:
             return next_stage
-        return "final_check" if final_check else "finalizing"
+        return _final(sc.settings)
     # No skip_check_steps: a failed review task marks the report review_incomplete instead (B8.26).
     return StageDef("critique", on_enter=on_enter, on_complete=on_complete)
 

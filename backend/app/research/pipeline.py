@@ -65,6 +65,8 @@ class StageContext:
         """Queue a task unless its key exists. Acquisition steps are not started after an acquisition stop."""
         if self.guards.acquisition_stop and step in budgets.ACQUISITION_STEPS:
             return False
+        if self.guards.screening_stop and step in budgets.SCREENING_STEPS:
+            return False
         added = self.db.queue_task(self.conn, self.id, step, key, payload, priority=priority, max_attempts=max_attempts)
         if added:
             self.queued += 1

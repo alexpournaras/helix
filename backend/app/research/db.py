@@ -970,8 +970,8 @@ class ResearchDB:
             "SUM(CASE WHEN s.decision IS NOT NULL THEN 1 ELSE 0 END) AS screened "
             "FROM candidates c LEFT JOIN screenings s ON s.candidate_id = c.id WHERE c.investigation_id = ?",
             (investigation_id,))
-        reads = self.one("SELECT COUNT(*) AS n FROM paper_reads WHERE investigation_id = ? AND status = 'done'",
-                         (investigation_id,))
+        reads = self.one("SELECT COUNT(*) AS n FROM paper_reads WHERE investigation_id = ? AND status = 'read' AND "
+                         "purpose IN ('research', 'both')", (investigation_id,))
         inv = self.investigation(investigation_id) or {}
         active = float(inv.get("active_seconds") or 0)
         since_t = parse_time(inv.get("active_since"))

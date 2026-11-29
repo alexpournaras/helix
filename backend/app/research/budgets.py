@@ -13,6 +13,9 @@ from dataclasses import dataclass
 from .db import ResearchDB
 
 ACQUISITION_STEPS = frozenset({"search", "seed", "snowball", "screen", "fetch", "read", "ground", "queries"})
+# Steps that find and screen new candidates: the screening cap stops these only, so papers already selected are
+# still fetched and read (1R.5 live check: round 2 selected 6 papers and read none).
+SCREENING_STEPS = frozenset({"search", "seed", "snowball", "screen", "queries"})
 
 
 @dataclass
@@ -20,6 +23,7 @@ class GuardState:
     acquisition_stop: str | None
     hard_stop: str | None
     usage: dict
+    screening_stop: str | None = None
 
 
 def evaluate(db: ResearchDB, investigation: dict, guards: dict) -> GuardState:
@@ -32,8 +36,9 @@ def evaluate(db: ResearchDB, investigation: dict, guards: dict) -> GuardState:
     if papers_cap and usage["papers_read"] >= papers_cap:
         acq = f"max_total_papers ({papers_cap}) reached"
     screened_cap = guards.get("max_screened")
-    if not acq and screened_cap and usage["screened"] >= screened_cap:
-        acq = f"max_screened ({screened_cap}) reached"
+    screening = None
+    if screened_cap and usage["screened"] >= screened_cap:
+        screening = f"max_screened ({screened_cap}) reached"
 
     checks = (
         ("max_wall_minutes", usage["active_seconds"] / 60.0, "minutes"),
@@ -48,7 +53,7 @@ def evaluate(db: ResearchDB, investigation: dict, guards: dict) -> GuardState:
             hard = hard or f"{key} ({cap} {unit}) reached"
         if value >= cap * (1 - reserve):
             acq = acq or f"{key} reserve reached ({value:.0f} of {cap} {unit})"
-    return GuardState(acquisition_stop=acq, hard_stop=hard, usage=usage)
+    return GuardState(acquisition_stop=acq, hard_stop=hard, usage=usage, screening_stop=screening)
 
 
 # ---------- case budget (PLAN B17.4, `budget` profile) ----------

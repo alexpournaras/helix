@@ -154,3 +154,47 @@ class RoleOutputCapTests(ResearchTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GuardFixTests(ResearchTestCase):
+    """1R.5 live check (2026-11-29): the screening cap stopped round 2 from reading its selected papers, and
+    `papers_read` was always 0 (it counted a status reads never have)."""
+
+    def inv(self, guards):
+        return self.db.create_investigation("Synthetic case.", profile="budget", synthetic=True,
+                                            settings_snapshot={"guards": guards})
+
+    def test_papers_read_counts_research_reads(self):
+        iid = self.inv({})
+        with self.db.tx() as conn:
+            for n, purpose in enumerate(("research", "both", "grounding"), 1):
+                cid = self.db.insert(conn, "candidates", {"investigation_id": iid, "round_found": 1,
+                                                          "source": "pubmed", "source_id": str(n), "status": "read"})
+                self.db.insert(conn, "paper_reads", {"investigation_id": iid, "candidate_id": cid, "round": 1,
+                                                     "scope": "full", "status": "read", "purpose": purpose})
+        self.assertEqual(self.db.usage(iid)["papers_read"], 2)
+
+    def test_the_screening_cap_stops_screening_not_reading(self):
+        iid = self.inv({"max_screened": 1})
+        with self.db.tx() as conn:
+            cid = self.db.insert(conn, "candidates", {"investigation_id": iid, "round_found": 1, "source": "pubmed",
+                                                      "source_id": "1", "status": "screened"})
+            self.db.insert(conn, "screenings", {"candidate_id": cid, "decision": "include"})
+        g = budgets.evaluate(self.db, self.db.investigation(iid), {"max_screened": 1})
+        self.assertIsNone(g.acquisition_stop)
+        self.assertIn("max_screened", g.screening_stop)
+        from app.research.pipeline import StageContext
+        with self.db.tx() as conn:
+            sc = StageContext(self.db, conn, self.db.investigation(iid), {}, g)
+            self.assertEqual([sc.queue(step, f"{step}:1") for step in ("search", "screen", "queries", "fetch", "read")],
+                             [False, False, False, True, True])
+
+    def test_the_paper_cap_still_stops_reading(self):
+        iid = self.inv({"max_total_papers": 1})
+        with self.db.tx() as conn:
+            cid = self.db.insert(conn, "candidates", {"investigation_id": iid, "round_found": 1, "source": "pubmed",
+                                                      "source_id": "1", "status": "read"})
+            self.db.insert(conn, "paper_reads", {"investigation_id": iid, "candidate_id": cid, "round": 1,
+                                                 "scope": "full", "status": "read", "purpose": "research"})
+        g = budgets.evaluate(self.db, self.db.investigation(iid), {"max_total_papers": 1})
+        self.assertIn("max_total_papers", g.acquisition_stop)

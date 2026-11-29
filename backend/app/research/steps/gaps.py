@@ -295,7 +295,7 @@ def carry_over(db, conn: sqlite3.Connection, investigation_id: int, nxt: int, me
 
 def stage(next_stage: str = "synthesis") -> StageDef:
     def on_enter(sc: StageContext) -> None:
-        sc.queue("gaps", f"gaps:r{int(sc.inv['round'])}", {"acquisition_stopped": bool(sc.guards.acquisition_stop)},
+        sc.queue("gaps", f"gaps:r{int(sc.inv['round'])}", {"acquisition_stopped": bool(sc.guards.acquisition_stop or sc.guards.screening_stop)},
                  priority=95)
 
     def on_complete(sc: StageContext):

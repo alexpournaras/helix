@@ -70,7 +70,7 @@ def report_material(conn: sqlite3.Connection, data: dict, paths: list[str] | Non
             continue
         cited.update(s.get("claim_ids") or [])
         refs = [f"claim {c}" for c in s.get("claim_ids") or []] + list(s.get("seg_ids") or []) + \
-               [f"item {k}" for k in s.get("item_ids") or []] + ([s["safety_flag"]] if s.get("safety_flag") else [])
+               [f"item {k}" for k in s.get("item_ids") or []] + list(s.get("flag_ids") or [])
         lines.append(f"{s['id']} [{path}; {s['kind']}; cites {', '.join(refs) or 'nothing'}] {s['text']}")
     lines += ["", "Cited claims:"]
     for cid, c in _claims(conn, cited).items():

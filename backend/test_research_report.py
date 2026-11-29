@@ -18,7 +18,7 @@ import test_research_gaps as GT
 
 def st(text, kind="caveat", **ids):
     return {"text": text, "kind": kind, "claim_ids": ids.get("c", []), "seg_ids": ids.get("u", []),
-            "item_ids": ids.get("k", []), "safety_flag": ids.get("f")}
+            "item_ids": ids.get("k", []), "flag_ids": [ids["f"]] if ids.get("f") else []}
 
 
 def good_report(order=("noise", "wax")):
@@ -92,7 +92,7 @@ class SynthesisTests(ReportBase):
         self.assertEqual(d["outcome_check"], "findings")
         claims = set(self.claims)
         self.assertTrue(set(d["plain_summary"][0]["claim_ids"]) <= claims)
-        self.assertEqual(d["medical_attention"][0]["safety_flag"], "F0")
+        self.assertEqual(d["medical_attention"][0]["flag_ids"], ["F0"])
         h = self.db.one("SELECT rank_key FROM hypotheses WHERE id = ?", (self.h["noise"],))
         self.assertIsNotNone(h["rank_key"])
         ev = self.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'synthesis'", (inv_id,))["data"]
@@ -399,3 +399,21 @@ class FinalCheckTests(CritiqueBase):
         self.assertEqual((len(r["resolutions"]), len(self.final_users)), (1, 1))
         self.assertIn("final_check", {i["origin"] for i in r["issues"] if i["severity"] == "critical"})
         self.assertIn("finalizing", self.reason(inv_id))
+
+
+class RoutingTests(ReportBase):
+    async def test_mixed_ids_are_routed_and_long_sections_trimmed(self):
+        # 1F live check: the writer put several F flags in claim_ids and wrote eight evidence_for statements.
+        inv_id = self.seed()
+        r = good_report()
+        r["medical_attention"] = [st("Raise the one-sided ringing.", "recommendation", c=["F0", "F1"])]
+        r["hypotheses"][0]["evidence_for"] = [st(f"Finding {n} on noise.", "evidence", c=["C1"]) for n in range(8)]
+        self.answers = [r]
+        await self.run_inv(inv_id, stop_at="critique")
+        self.assertEqual(len(self.users), 1)  # no repair needed
+        d = self.draft(inv_id)["draft_data"]
+        self.assertEqual((d["medical_attention"][0]["flag_ids"], d["medical_attention"][0]["claim_ids"]),
+                         (["F0", "F1"], []))
+        self.assertEqual(len(d["hypotheses"][0]["evidence_for"]), 3)
+        ev = self.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'synthesis'", (inv_id,))["data"]
+        self.assertEqual(ev["trimmed"], 5)

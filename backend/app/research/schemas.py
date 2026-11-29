@@ -652,32 +652,35 @@ class PackDraft(_Out):
 REPORT_KINDS = Literal["evidence", "inference", "case_fact", "recommendation", "general", "caveat"]
 
 
+# Schema limits are generous on purpose: a schema failure on the first answer would use up the one repair before
+# the citation checks run. Code trims the sections to their sizes (`report.SECTION_LIMITS`).
+
 class ReportStatement(_Out):
-    text: str = Field(min_length=5, max_length=700)
+    text: str = Field(min_length=1, max_length=2000)
     kind: REPORT_KINDS
-    claim_ids: list[str] = Field(default_factory=list, max_length=8)  # `C{n}`
-    seg_ids: list[str] = Field(default_factory=list, max_length=6)  # the person's segments
-    item_ids: list[str] = Field(default_factory=list, max_length=4)  # `K{n}` knowledge items
-    safety_flag: str | None = None  # `F{n}` of the safety review (F0 = its overall recommendation)
+    claim_ids: list[str] = Field(default_factory=list)  # `C{n}`
+    seg_ids: list[str] = Field(default_factory=list)  # the person's segments
+    item_ids: list[str] = Field(default_factory=list)  # `K{n}` knowledge items
+    flag_ids: list[str] = Field(default_factory=list)  # `F{n}` of the safety review (F0 = its recommendation)
 
 
 class ReportHypothesis(_Out):
     key: str
-    summary: list[ReportStatement] = Field(default_factory=list, max_length=4)
-    evidence_for: list[ReportStatement] = Field(default_factory=list, max_length=6)
-    evidence_against: list[ReportStatement] = Field(default_factory=list, max_length=6)
+    summary: list[ReportStatement] = Field(default_factory=list)
+    evidence_for: list[ReportStatement] = Field(default_factory=list)
+    evidence_against: list[ReportStatement] = Field(default_factory=list)
 
 
 class Report(_Out):
-    plain_summary: list[ReportStatement] = Field(default_factory=list, max_length=6)
-    case_summary: list[ReportStatement] = Field(default_factory=list, max_length=6)
-    medical_attention: list[ReportStatement] = Field(default_factory=list, max_length=6)
-    hypotheses: list[ReportHypothesis] = Field(default_factory=list, max_length=12)
-    unexplained: list[ReportStatement] = Field(default_factory=list, max_length=6)
-    missing_information: list[ReportStatement] = Field(default_factory=list, max_length=8)
-    discuss_with_doctor: list[ReportStatement] = Field(default_factory=list, max_length=8)
-    self_tracking: list[ReportStatement] = Field(default_factory=list, max_length=6)
-    confidence_uncertainty: list[ReportStatement] = Field(default_factory=list, max_length=6)
+    plain_summary: list[ReportStatement] = Field(default_factory=list)
+    case_summary: list[ReportStatement] = Field(default_factory=list)
+    medical_attention: list[ReportStatement] = Field(default_factory=list)
+    hypotheses: list[ReportHypothesis] = Field(default_factory=list)
+    unexplained: list[ReportStatement] = Field(default_factory=list)
+    missing_information: list[ReportStatement] = Field(default_factory=list)
+    discuss_with_doctor: list[ReportStatement] = Field(default_factory=list)
+    self_tracking: list[ReportStatement] = Field(default_factory=list)
+    confidence_uncertainty: list[ReportStatement] = Field(default_factory=list)
 
 
 # ---------- critique and support check (B8.25) ----------

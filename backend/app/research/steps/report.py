@@ -29,7 +29,7 @@ from ..schemas import Report, ReportStatement
 from . import safety
 from .assess import fit_limit, hypothesis_block
 
-SYNTHESIS_VERSION = "synthesis.v1"
+SYNTHESIS_VERSION = "synthesis.v2"
 SECTIONS = ("plain_summary", "case_summary", "medical_attention", "unexplained", "missing_information",
             "discuss_with_doctor", "self_tracking", "confidence_uncertainty")
 HYP_SECTIONS = ("summary", "evidence_for", "evidence_against")
@@ -38,6 +38,11 @@ ITEM_KINDS = ("red_flag", "differential", "evaluation", "management_topic", "his
 MAX_CLAIMS = 80
 MAX_ITEMS = 40
 COMPACT_PER_DIRECTION = 3
+# B8.24 sizes (plain summary <= 6); the rest keep the report inside the writer's 32k output (1F live check).
+SECTION_LIMITS = {"plain_summary": 6, "case_summary": 5, "medical_attention": 5, "unexplained": 4,
+                  "missing_information": 5, "discuss_with_doctor": 6, "self_tracking": 4, "confidence_uncertainty": 4,
+                  "summary": 2, "evidence_for": 3, "evidence_against": 3}
+MAX_TEXT = 700
 
 
 @dataclass
@@ -158,17 +163,36 @@ def gather(conn: sqlite3.Connection, inv: dict, settings: dict | None, *, level:
 
 # ---------- checks (B8.24) ----------
 
+def route_ids(s: ReportStatement) -> None:
+    """Put every cited ID in the list its prefix says (C claims, K items, F flags, the rest segments): models mix
+    them, e.g. several flags in `claim_ids` (1F live check)."""
+    ids = list(dict.fromkeys(s.claim_ids + s.item_ids + s.flag_ids + s.seg_ids))
+    s.claim_ids = [x for x in ids if re.fullmatch(r"C\d+", x)]
+    s.item_ids = [x for x in ids if re.fullmatch(r"K\d+", x)]
+    s.flag_ids = [x for x in ids if re.fullmatch(r"F\d+", x)]
+    s.seg_ids = [x for x in ids if x not in s.claim_ids + s.item_ids + s.flag_ids]
+
+
+def route_all(r: Report) -> None:
+    for section in SECTIONS:
+        for s in getattr(r, section):
+            route_ids(s)
+    for h in r.hypotheses:
+        for section in HYP_SECTIONS:
+            for s in getattr(h, section):
+                route_ids(s)
+
+
 def statement_problem(s: ReportStatement, section: str, m: Material) -> str | None:
     bad = ([c for c in s.claim_ids if c not in m.claims] + [x for x in s.seg_ids if x not in m.segs] +
-           [k for k in s.item_ids if k not in m.items] + ([s.safety_flag] if s.safety_flag and
-                                                          s.safety_flag not in m.flags else []))
+           [k for k in s.item_ids if k not in m.items] + [f for f in s.flag_ids if f not in m.flags])
     if bad:
         return f"unknown IDs {', '.join(bad)}"
     if s.kind in ("evidence", "inference") and not s.claim_ids:
         return f"a {s.kind} statement must cite a claim"
     if s.kind == "case_fact" and not s.seg_ids:
         return "a case_fact statement must cite the person's segments"
-    if s.kind == "recommendation" and not (s.claim_ids or s.item_ids or s.safety_flag):
+    if s.kind == "recommendation" and not (s.claim_ids or s.item_ids or s.flag_ids):
         return "a recommendation must cite a claim, a knowledge item or a safety flag"
     if s.kind == "general":
         if section not in GENERAL_OK:
@@ -203,6 +227,7 @@ def validator(m: Material):
 
     def check(r: Report) -> None:
         seen["n"] += 1
+        route_all(r)
         if seen["n"] == 1 and (found := problems(r, m)):
             raise ValueError("; ".join(found[:20]))
     return check
@@ -210,20 +235,25 @@ def validator(m: Material):
 
 def _stored(s: ReportStatement, m: Material) -> dict:
     return {"text": s.text, "kind": s.kind, "claim_ids": [m.claims[c] for c in s.claim_ids],
-            "seg_ids": list(s.seg_ids), "item_ids": [m.items[k] for k in s.item_ids], "safety_flag": s.safety_flag}
+            "seg_ids": list(s.seg_ids), "item_ids": [m.items[k] for k in s.item_ids], "flag_ids": list(s.flag_ids)}
 
 
 def settle(r: Report, m: Material) -> tuple[dict, dict]:
     """The report with database IDs, every rule met: failing statements dropped, hypotheses in code order."""
-    log = {"dropped": 0, "unknown_hypotheses": 0, "missing_hypotheses": 0, "medical_attention_fallback": False}
+    log = {"dropped": 0, "trimmed": 0, "unknown_hypotheses": 0, "missing_hypotheses": 0,
+           "medical_attention_fallback": False}
+
+    route_all(r)
 
     def keep(statements, section):
         out = []
         for s in statements:
             if statement_problem(s, section, m):
                 log["dropped"] += 1
+            elif len(out) >= SECTION_LIMITS.get(section, 99):
+                log["trimmed"] += 1
             else:
-                out.append(_stored(s, m))
+                out.append({**_stored(s, m), "text": s.text[:MAX_TEXT]})
         return out
     data: dict[str, Any] = {section: keep(getattr(r, section), section) for section in SECTIONS}
     given = {}
@@ -238,7 +268,7 @@ def settle(r: Report, m: Material) -> tuple[dict, dict]:
             log["missing_hypotheses"] += 1
             given[key] = {"key": key, "summary": [{"text": "This explanation was considered; the report draft gave no "
                                                    "summary for it.", "kind": "caveat", "claim_ids": [], "seg_ids": [],
-                                                   "item_ids": [], "safety_flag": None}],
+                                                   "item_ids": [], "flag_ids": []}],
                           "evidence_for": [], "evidence_against": []}
         data["hypotheses"].append(given[key])
     if not data["medical_attention"]:
@@ -246,7 +276,7 @@ def settle(r: Report, m: Material) -> tuple[dict, dict]:
         f0 = m.flags["F0"]
         data["medical_attention"] = [{"text": f0["reason"] or "Discuss these symptoms with a qualified clinician.",
                                       "kind": "recommendation", "claim_ids": [], "seg_ids": [], "item_ids": [],
-                                      "safety_flag": "F0"}]
+                                      "flag_ids": ["F0"]}]
     data.update({"ranked": m.ranked, "outcome_check": m.outcome, "level": m.level, "order": m.order,
                  "safety_flags": m.flags})
     for n, (_, statement) in enumerate(iter_statements(data), 1):
@@ -341,7 +371,7 @@ def regex_issues(data: dict) -> list[dict]:
 
 # ---------- revise (B8.26) ----------
 
-REVISE_VERSION = "revise.v1"
+REVISE_VERSION = "revise.v2"
 
 
 def draft_as_report(data: dict, m: Material) -> dict:
@@ -353,7 +383,7 @@ def draft_as_report(data: dict, m: Material) -> dict:
         return {"id": s.get("id"), "text": s["text"], "kind": s["kind"],
                 "claim_ids": [cback[c] for c in s.get("claim_ids") or [] if c in cback],
                 "seg_ids": s.get("seg_ids") or [], "item_ids": [kback[k] for k in s.get("item_ids") or [] if k in kback],
-                "safety_flag": s.get("safety_flag")}
+                "flag_ids": s.get("flag_ids") or []}
     out: dict[str, Any] = {section: [local(s) for s in data.get(section) or []] for section in SECTIONS}
     out["hypotheses"] = [{"key": h["key"], **{x: [local(s) for s in h.get(x) or []] for x in HYP_SECTIONS}}
                          for h in data.get("hypotheses") or []]

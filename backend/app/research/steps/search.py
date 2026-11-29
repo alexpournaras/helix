@@ -290,6 +290,7 @@ async def run_prefilter(tc) -> Any:
     rnd = int(inv["round"])
     f = _filters(tc.settings)
     cap = int((((tc.settings or {}).get("guards") or {}).get("max_screened")) or 6000)
+    from .screen import identity
     scfg = (tc.settings or {}).get("screening") or {}
     pops = list(inv.get("special_populations") or [])
     this_year = datetime.now(timezone.utc).year
@@ -314,13 +315,13 @@ async def run_prefilter(tc) -> Any:
                 passing.append(r)
         if scfg.get("prerank"):
             passing.sort(key=lambda r: (r.get("found_via") not in SEED_VIA, -prerank_score(r, this_year, pops),
-                                        r["first_rank"] if r["first_rank"] is not None else 10 ** 6, r["id"]))
+                                        r["first_rank"] if r["first_rank"] is not None else 10 ** 6, identity(r)))
             caps = scfg.get("round_caps") or []
             if caps:
                 room = min(room, int(caps[min(rnd, len(caps)) - 1]))
         else:
             # Round-robin by rank: every query's first hit, then every second hit… (seeds and grounding rank 0).
-            passing.sort(key=lambda r: (r["first_rank"] if r["first_rank"] is not None else 10 ** 6, r["id"]))
+            passing.sort(key=lambda r: (r["first_rank"] if r["first_rank"] is not None else 10 ** 6, identity(r)))
         for i, r in enumerate(passing):
             status = "to_screen" if i < room else "capped"
             conn.execute("UPDATE candidates SET status = ? WHERE id = ?", (status, r["id"]))

@@ -239,6 +239,27 @@ class BudgetScreeningTests(SearchBase):
         self.assertEqual((len(self.a.requests), len(self.b.requests)), (2, 0))  # 3 papers, batches of 2, one model
         self.assertEqual({v["family"] for p in screened for v in c[p]["votes"]}, {"openai"})
 
+    async def test_screening_batches_do_not_depend_on_insertion_order(self):
+        # Concurrent searches insert candidates in any order; the batches (and so the model-answer cache keys) must
+        # be the same for the same papers (1R.5 live check: screening was paid twice after a cache miss).
+        rows = [{"source": "europepmc", "source_id": f"MED:{n}", "pmid": str(n), "doi": f"10.1/S{n}",
+                 "title": f"Study {n} of tinnitus", "abstract": f"Abstract {n}.", "year": 2022, "language": "eng",
+                 "pub_types": ["Journal Article"], "found_via": "search", "first_rank": 1 + n % 2, "status": "new"}
+                for n in range(1, 8)]
+        prompts = []
+        for order in (rows, list(reversed(rows))):
+            self.models.users = []
+            inv_id = self.seed(pack=False, queries=(), stage="prefiltering", settings={
+                "screening": {"prerank": True, "round_caps": [5], "batch_size": 2},
+                "ensembles": {"dual_screening": False}})
+            with self.db.tx() as conn:
+                for r in order:
+                    self.db.insert(conn, "candidates", {"investigation_id": inv_id, "round_found": 1, **r})
+            await self.run_inv(inv_id, stop_at="selecting")
+            prompts.append(sorted(self.models.users))
+        self.assertEqual(len(prompts[0]), 3)
+        self.assertEqual(prompts[1], [])  # the same batches: every answer comes from the cache
+
     def test_prerank_is_deterministic(self):
         row = {"pub_types": ["Randomized Controlled Trial"], "year": 2024, "cited_by": 40, "full_text_likely": True,
                "query_ids": [1, 2], "found_via": "search", "title": "Trial in pregnancy", "abstract": ""}

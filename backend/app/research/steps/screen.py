@@ -59,9 +59,23 @@ def batch_key(ids: list[int], attempt: int = 0) -> str:
     return f"screen:b{digest}" + (f":r{attempt}" if attempt else "")
 
 
+def identity(row) -> str:
+    """A key for a paper that doesn't depend on insertion order (row ids follow whichever search finished first):
+    DOI, else PMID, else the normalized title, else source and source id."""
+    if row["doi"]:
+        return "doi:" + str(row["doi"]).lower()
+    if row["pmid"]:
+        return "pmid:" + str(row["pmid"])
+    if row["title_norm"]:
+        return "title:" + str(row["title_norm"])
+    return f"{row['source']}:{row['source_id']}"
+
+
 def to_screen(conn: sqlite3.Connection, investigation_id: int) -> list[int]:
-    return [r["id"] for r in conn.execute("SELECT id FROM candidates WHERE investigation_id = ? AND purpose = 'research' "
-                                          "AND status = 'to_screen' ORDER BY id", (investigation_id,))]
+    """In identity order, so the same papers form the same batches and the model-answer cache is hit (1R.5)."""
+    rows = conn.execute("SELECT id, doi, pmid, title_norm, source, source_id FROM candidates WHERE investigation_id = ? "
+                        "AND purpose = 'research' AND status = 'to_screen'", (investigation_id,)).fetchall()
+    return [r["id"] for r in sorted(rows, key=identity)]
 
 
 def queue_batches(sc: StageContext, ids: list[int], attempt: int = 0) -> None:

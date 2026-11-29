@@ -246,3 +246,19 @@ class BudgetReportTests(ResearchTestCase):
         old = {"cases": [{"id": "a", "status": "complete", "budget": {"groups": {"read": 100}}}]}
         new = {"cases": [{"id": "a", "status": "complete", "budget": {"groups": {"read": 80, "screen": 5}}}]}
         self.assertEqual(ev.compare(old, new), ["a: tokens read 100 → 80", "a: tokens screen 0 → 5"])
+
+
+
+class ResumeTests(ResearchTestCase):
+    def test_reopen_makes_the_one_investigation_active_at_the_stage(self):
+        from eval import run as R
+        iid = self.db.create_investigation("Synthetic case.", profile="budget", synthetic=True, settings_snapshot={})
+        self.db.update_investigation(iid, status="complete", stage="synthesis", outcome="incomplete",
+                                     stop_reason="x")
+        self.assertEqual(R.reopen(self.db, "synthesis"), iid)
+        inv = self.db.investigation(iid)
+        self.assertEqual((inv["status"], inv["stage"], inv["outcome"], inv["stop_reason"]),
+                         ("active", "synthesis", None, None))
+        self.db.create_investigation("Synthetic case.", profile="budget", synthetic=True, settings_snapshot={})
+        with self.assertRaises(ValueError):
+            R.reopen(self.db, "synthesis")

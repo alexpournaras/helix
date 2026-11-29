@@ -308,9 +308,13 @@ DEFAULT_TIMEOUT = 3600.0  # per case; grounding on local models takes a while
 
 async def run_case(case: EvalCase, *, mode: Mode, factory: Callable, recordings: Path,
                    timeout: float = DEFAULT_TIMEOUT, keep: bool = False, cache: ResearchDB | None = None,
-                   settings: dict | None = None) -> dict:
-    """`settings`: the command line's overlay, applied over the case's own `settings`."""
+                   settings: dict | None = None, resume: Path | None = None, resume_stage: str = "synthesis") -> dict:
+    """`settings`: the command line's overlay, applied over the case's own `settings`. `resume`: a data folder kept
+    by an earlier run (`--keep`); it is copied (the original stays as it was) and its investigation is reopened at
+    `resume_stage`, so only the later stages run (e.g. the report stages on a case that reached synthesis)."""
     tmp = Path(tempfile.mkdtemp(prefix=f"helix-eval-{case.id}-"))
+    if resume is not None:
+        shutil.copytree(resume, tmp, dirs_exist_ok=True)
     overlay = S.deep_merge(check_overlay(case.settings), check_overlay(settings or {}))
     worker = None
     try:
@@ -326,9 +330,12 @@ async def run_case(case: EvalCase, *, mode: Mode, factory: Callable, recordings:
         started = datetime.now(timezone.utc)
         with transport.use_transport(_transport(mode, recordings)):
             worker = Worker(db, pipeline, services=ctx, max_parallel=8)
-            inv_id = db.create_investigation(case.problem_text, profile=case.profile,
-                                             settings_snapshot=ctx.settings.model_dump(mode="json"), synthetic=True,
-                                             title=case.id)
+            if resume is not None:
+                inv_id = reopen(db, resume_stage)
+            else:
+                inv_id = db.create_investigation(case.problem_text, profile=case.profile,
+                                                 settings_snapshot=ctx.settings.model_dump(mode="json"),
+                                                 synthetic=True, title=case.id)
             await worker.machine.advance(inv_id)
             waits: list[str] = []
             timed_out = False
@@ -374,6 +381,18 @@ async def run_case(case: EvalCase, *, mode: Mode, factory: Callable, recordings:
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+def reopen(db: ResearchDB, stage: str) -> int:
+    """The kept folder's one investigation, active again at `stage` (outcome, error and stop reason cleared)."""
+    rows = db.query("SELECT id FROM investigations ORDER BY id")
+    if len(rows) != 1:
+        raise ValueError(f"A resumed data folder must hold one investigation, not {len(rows)}.")
+    inv_id = rows[0]["id"]
+    from app.research.db import now
+    db.update_investigation(inv_id, status="active", stage=stage, outcome=None, error=None, stop_reason=None,
+                            waiting_for=None, active_since=now())
+    return inv_id
+
+
 def budget_report(db: ResearchDB, inv: dict) -> dict:
     """Tokens per stage group against the B17.4 targets, the protected reserves left, and the random-audit
     disagreement rate (1R.5). Provider tokens only (cache hits count nothing)."""
@@ -404,7 +423,7 @@ def budget_report(db: ResearchDB, inv: dict) -> dict:
 async def run(cases: list[EvalCase], *, mode: Mode, factory: Callable, name: str,
               recordings_root: Path = RECORDINGS_DIR, results_dir: Path = RESULTS_DIR,
               timeout: float = DEFAULT_TIMEOUT, keep: bool = False, cache: ResearchDB | None = None,
-              settings: dict | None = None) -> dict:
+              settings: dict | None = None, resume: Path | None = None, resume_stage: str = "synthesis") -> dict:
     """Runs the cases one by one; the results file is rewritten after each case, so a crash keeps the rest.
     `settings`: an overlay over every case's profile and own `settings` (`--settings FILE`, `--set k=v`).
     `cache`: a shared model-answer cache (live runs use eval/results/llm_cache.sqlite3 unless disabled)."""
@@ -414,7 +433,8 @@ async def run(cases: list[EvalCase], *, mode: Mode, factory: Callable, name: str
     for i, c in enumerate(cases, 1):
         print(f"[{i}/{len(cases)}] {c.id} …", flush=True)
         results.append(await run_case(c, mode=mode, factory=factory, recordings=recordings, timeout=timeout,
-                                      keep=keep, cache=cache, settings=settings))
+                                      keep=keep, cache=cache, settings=settings, resume=resume,
+                                      resume_stage=resume_stage))
         print(f"[{i}/{len(cases)}] {c.id}: {results[-1]['status']} in {results[-1].get('seconds', 0)} s", flush=True)
         report = {"name": name, "mode": mode, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                   "cases": results, "summary": {
@@ -467,14 +487,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                         help="one setting over the profile, e.g. guards.max_tokens=2000000 (repeatable)")
     parser.add_argument("--profile", help="run every case on this profile instead of its own (e.g. dev_ollama)")
+    parser.add_argument("--resume", help="a data folder kept by --keep: copy it and go on from --resume-stage (one case)")
+    parser.add_argument("--resume-stage", default="synthesis", help="the stage a resumed run starts at")
     args = parser.parse_args(argv)
     overlay = overlay_from(args.settings, args.set)
     cases = with_profile(load_cases(Path(args.cases), args.case), args.profile)
     if not cases:
         print("No cases found.")
         return 1
+    if args.resume and len(cases) != 1:
+        print("--resume needs exactly one case (--case).")
+        return 1
     report = asyncio.run(run(cases, mode=args.mode, factory=stopping(load_factory(args.pipeline), args.stop_at), name=args.name,
                              timeout=args.timeout, keep=args.keep, settings=overlay,
+                             resume=Path(args.resume) if args.resume else None, resume_stage=args.resume_stage,
                              cache=shared_cache() if args.mode == "live" and not args.no_shared_cache else None))
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")

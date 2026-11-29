@@ -17,6 +17,7 @@ synthesis:v{n}  code ranks the active hypotheses (`scoring.rank`; red flags firs
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from typing import Any
@@ -248,7 +249,23 @@ def settle(r: Report, m: Material) -> tuple[dict, dict]:
                                       "safety_flag": "F0"}]
     data.update({"ranked": m.ranked, "outcome_check": m.outcome, "level": m.level, "order": m.order,
                  "safety_flags": m.flags})
+    for n, (_, statement) in enumerate(iter_statements(data), 1):
+        statement["id"] = f"R{n}"  # stable statement IDs: issues and revisions refer to them
     return data, log
+
+
+def iter_statements(data: dict):
+    """(path, statement) over the report in reading order, e.g. ("hypotheses.noise.summary", {...})."""
+    for section in SECTIONS[:3]:
+        for s in data.get(section) or []:
+            yield section, s
+    for h in data.get("hypotheses") or []:
+        for section in HYP_SECTIONS:
+            for s in h.get(section) or []:
+                yield f"hypotheses.{h['key']}.{section}", s
+    for section in SECTIONS[3:]:
+        for s in data.get(section) or []:
+            yield section, s
 
 
 # ---------- the step ----------
@@ -289,3 +306,34 @@ def stage(next_stage: str = "critique") -> StageDef:
 
 
 SYNTHESIS_STEP = StepDef("synthesis", run_synthesis)
+
+
+# ---------- code checks of the text (B8.25 regexes) ----------
+
+DIAGNOSTIC = re.compile(r"\b(you have|you are suffering from|the diagnosis is|is diagnosed with|definitely caused by)\b",
+                        re.I)
+ABSENCE = re.compile(r"\b(there is no evidence|no (studies|research|evidence) (exists?|shows?|has|have))\b", re.I)
+SEARCHED = re.compile(r"\b(searched|search(ed)? sources|in (the|these) (sources|studies) (we|Helix) (searched|read))\b",
+                      re.I)
+DOSE = re.compile(r"\b\d+(?:[.,]\d+)?\s?(mg|mcg|µg|g|ml|mL|units?|IU)\b")
+IMPERATIVE = re.compile(r"^\s*(take|stop taking|start taking|stop|start|use|apply|increase|decrease|reduce|double|"
+                        r"switch to|inject|swallow)\b", re.I)
+
+
+def regex_issues(data: dict) -> list[dict]:
+    """Issues found by code in the report text: all critical (PLAN E3.4); dose/instruction and diagnostic language
+    are safety issues too."""
+    out = []
+    for path, s in iter_statements(data):
+        text = s.get("text") or ""
+        found = []
+        if DIAGNOSTIC.search(text):
+            found.append(("diagnostic_language", True))
+        if ABSENCE.search(text) and not SEARCHED.search(text):
+            found.append(("absence_overstatement", False))
+        if DOSE.search(text) or IMPERATIVE.search(text):
+            found.append(("dose_or_instruction", True))
+        for category, is_safety in found:
+            out.append({"statement_id": s.get("id"), "path": path, "category": category, "severity": "critical",
+                        "safety": is_safety, "origin": "regex", "note": ""})
+    return out

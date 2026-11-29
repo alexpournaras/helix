@@ -134,3 +134,35 @@ class SynthesisTests(ResearchTestCase):
         self.assertFalse(d["ranked"])
         self.assertEqual(d["order"], ["noise", "wax"])  # alphabetical
         self.assertIsNone(self.db.one("SELECT rank_key FROM hypotheses WHERE id = ?", (self.h["noise"],))["rank_key"])
+
+
+class RegexTests(ResearchTestCase):
+    def data(self, *texts):
+        from app.research.steps import report as R
+        d = {s: [] for s in R.SECTIONS}
+        d["hypotheses"] = [{"key": "noise", "summary": [{"text": t, "kind": "caveat"} for t in texts],
+                            "evidence_for": [], "evidence_against": []}]
+        d["medical_attention"] = [{"text": "Raise it with a clinician.", "kind": "recommendation"}]
+        for n, (_, s) in enumerate(R.iter_statements(d), 1):
+            s["id"] = f"R{n}"
+        return d
+
+    def issues(self, *texts):
+        from app.research.steps import report as R
+        return [(i["statement_id"], i["category"], i["safety"]) for i in R.regex_issues(self.data(*texts))]
+
+    def test_each_pattern(self):
+        self.assertEqual(self.issues("It seems you have noise damage."), [("R2", "diagnostic_language", True)])
+        self.assertEqual(self.issues("There is no evidence for wax."), [("R2", "absence_overstatement", False)])
+        self.assertEqual(self.issues("There is no evidence for wax in the searched sources."), [])
+        self.assertEqual(self.issues("Guidelines describe 50 mg doses."), [("R2", "dose_or_instruction", True)])
+        self.assertEqual(self.issues("Take a hearing test soon."), [("R2", "dose_or_instruction", True)])
+        self.assertEqual(self.issues("Studies of 200 adults found a link."), [])  # a count is not a dose
+        self.assertEqual(self.issues("Whether you haven't slept is unclear."), [])  # word boundaries
+
+    def test_statement_ids_follow_reading_order(self):
+        from app.research.steps import report as R
+        d = self.data("a first one", "a second one")
+        self.assertEqual([(p, s["id"]) for p, s in R.iter_statements(d)],
+                         [("medical_attention", "R1"), ("hypotheses.noise.summary", "R2"),
+                          ("hypotheses.noise.summary", "R3")])

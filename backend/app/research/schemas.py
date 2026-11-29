@@ -645,3 +645,36 @@ class PackDraft(_Out):
     history_checklist: list[DraftHistoryItem] = Field(default_factory=list, max_length=25)
     evaluations: list[DraftEvaluation] = Field(default_factory=list, max_length=20)
     management_topics: list[DraftManagementTopic] = Field(default_factory=list, max_length=20)
+
+
+# ---------- report (B8.24) ----------
+
+REPORT_KINDS = Literal["evidence", "inference", "case_fact", "recommendation", "general", "caveat"]
+
+
+class ReportStatement(_Out):
+    text: str = Field(min_length=5, max_length=700)
+    kind: REPORT_KINDS
+    claim_ids: list[str] = Field(default_factory=list, max_length=8)  # `C{n}`
+    seg_ids: list[str] = Field(default_factory=list, max_length=6)  # the person's segments
+    item_ids: list[str] = Field(default_factory=list, max_length=4)  # `K{n}` knowledge items
+    safety_flag: str | None = None  # `F{n}` of the safety review (F0 = its overall recommendation)
+
+
+class ReportHypothesis(_Out):
+    key: str
+    summary: list[ReportStatement] = Field(default_factory=list, max_length=4)
+    evidence_for: list[ReportStatement] = Field(default_factory=list, max_length=6)
+    evidence_against: list[ReportStatement] = Field(default_factory=list, max_length=6)
+
+
+class Report(_Out):
+    plain_summary: list[ReportStatement] = Field(default_factory=list, max_length=6)
+    case_summary: list[ReportStatement] = Field(default_factory=list, max_length=6)
+    medical_attention: list[ReportStatement] = Field(default_factory=list, max_length=6)
+    hypotheses: list[ReportHypothesis] = Field(default_factory=list, max_length=12)
+    unexplained: list[ReportStatement] = Field(default_factory=list, max_length=6)
+    missing_information: list[ReportStatement] = Field(default_factory=list, max_length=8)
+    discuss_with_doctor: list[ReportStatement] = Field(default_factory=list, max_length=8)
+    self_tracking: list[ReportStatement] = Field(default_factory=list, max_length=6)
+    confidence_uncertainty: list[ReportStatement] = Field(default_factory=list, max_length=6)

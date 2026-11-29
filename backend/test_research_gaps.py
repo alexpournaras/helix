@@ -149,7 +149,7 @@ class GapsFlowTests(ResearchTestCase):
                               providers={"openai": FakeProvider("openai", self.handler("openai")),
                                          "anthropic": FakeProvider("anthropic", self.handler("anthropic"))},
                               limiters=Limiters({}), prices=PriceTable())
-        pipeline, _ = build_pipeline(ctx)
+        pipeline, _ = build_pipeline(ctx, stop_at="synthesis")
         worker = Worker(self.db, pipeline, services=ctx, max_parallel=2)
         await worker.machine.advance(inv_id)
         await worker.run_until_idle()
@@ -174,6 +174,6 @@ class GapsFlowTests(ResearchTestCase):
         inv = self.db.investigation(inv_id)
         reason = self.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'complete'",
                              (inv_id,))["data"]["reason"]
-        self.assertIn("1F", reason)  # synthesis is next
+        self.assertIn("synthesis", reason)  # synthesis is next
         ev = self.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'gaps'", (inv_id,))
         self.assertNotIn("Jaw", json.dumps(ev["data"]))  # counts only

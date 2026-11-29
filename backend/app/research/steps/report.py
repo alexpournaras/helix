@@ -1,0 +1,291 @@
+"""synthesis (PLAN B8.23, B8.24): ranking and the outcome check (code), then one writer drafts the report.
+
+synthesis:v{n}  code ranks the active hypotheses (`scoring.rank`; red flags first) unless the ranking is withheld
+                (`safety_clearance: unresolved`, B17.5 item 11, or the outcome check says `insufficient_evidence`):
+                then they are "considered", red flags first, then alphabetical. The writer (`synthesis`) sees the
+                brief, the safety review (`F0` = its recommendation, `F{n}` its flags), the knowledge items (`K{n}`),
+                the hypotheses in that order with ratings, fit and analysis, the claims (`C{n}`: the heaviest per
+                hypothesis, `fit.max_claims`; compact level ≤ 3 per hypothesis and direction), gaps and grounding
+                gaps. Code checks (B8.24): IDs exist; a statement cites what its kind needs; `general` only in
+                discuss_with_doctor, self_tracking, missing_information; the hypothesis keys and order are exactly
+                the code's; medical_attention is not empty. The first answer is strict (one repair); after that
+                failing statements are dropped, the hypotheses are put in the code's order (unknown keys dropped,
+                missing ones listed with a caveat) and an empty medical_attention gets the safety review's
+                recommendation (`F0`). The draft is saved as `reports.draft_data` (kind `full`, status `draft`).
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from dataclasses import dataclass, field
+from typing import Any
+
+from .. import ensemble, llm, scoring, weights as W
+from ..db import _decode
+from ..pipeline import StageContext, StageDef, StepDef
+from ..schemas import Report, ReportStatement
+from . import safety
+from .assess import fit_limit, hypothesis_block
+
+SYNTHESIS_VERSION = "synthesis.v1"
+SECTIONS = ("plain_summary", "case_summary", "medical_attention", "unexplained", "missing_information",
+            "discuss_with_doctor", "self_tracking", "confidence_uncertainty")
+HYP_SECTIONS = ("summary", "evidence_for", "evidence_against")
+GENERAL_OK = {"discuss_with_doctor", "self_tracking", "missing_information"}
+ITEM_KINDS = ("red_flag", "differential", "evaluation", "management_topic", "history_item")
+MAX_CLAIMS = 80
+MAX_ITEMS = 40
+COMPACT_PER_DIRECTION = 3
+
+
+@dataclass
+class Material:
+    text: str
+    claims: dict[str, int] = field(default_factory=dict)  # C{n} → claim id
+    items: dict[str, int] = field(default_factory=dict)  # K{n} → knowledge item id
+    flags: dict[str, dict] = field(default_factory=dict)  # F{n} → safety flag (F0 = the recommendation)
+    segs: set[str] = field(default_factory=set)
+    order: list[str] = field(default_factory=list)  # hypothesis keys in the code's order
+    ranked: bool = True
+    outcome: str = "findings"
+    level: str = "full"
+
+
+def hypothesis_order(hyps: list[dict], ranked: bool) -> list[dict]:
+    if ranked:
+        return scoring.rank(hyps)
+    return sorted(hyps, key=lambda h: (h.get("kind") != "red_flag", h["key"]))
+
+
+def pick_claims(prov: list[dict], hyp_ids: list[int], *, per_hypothesis: int, compact: bool) -> list[int]:
+    """Claim ids for the writer, heaviest first per hypothesis, each claim once, at most MAX_CLAIMS."""
+    out: list[int] = []
+    for hid in hyp_ids:
+        mine = sorted((p for p in prov if p["hypothesis_id"] == hid), key=lambda p: (-p["weight"], p["claim_id"]))
+        if compact:
+            mine = [p for d in ("supports", "contradicts")
+                    for p in [q for q in mine if q["direction"] == d][:COMPACT_PER_DIRECTION]]
+        else:
+            mine = mine[:per_hypothesis]
+        for p in mine:
+            if p["claim_id"] not in out:
+                out.append(p["claim_id"])
+    return out[:MAX_CLAIMS]
+
+
+def gather(conn: sqlite3.Connection, inv: dict, settings: dict | None, *, level: str = "full") -> Material:
+    iid, rnd = inv["id"], int(inv["round"])
+    hyps = [_decode(r) for r in conn.execute("SELECT * FROM hypotheses WHERE investigation_id = ? AND status = 'active' "
+                                             "ORDER BY id", (iid,))]
+    outcome = scoring.outcome_check(hyps)
+    ranked = safety.ranking_allowed(conn, iid) and outcome == "findings"
+    hyps = hypothesis_order(hyps, ranked)
+    found = safety.current_brief(conn, iid)
+    segs = safety.segments(conn, iid)
+    review = conn.execute("SELECT * FROM safety_reviews WHERE investigation_id = ? ORDER BY id DESC LIMIT 1",
+                          (iid,)).fetchone()
+    review = _decode(review) if review else None
+    clearance = safety.latest_clearance(conn, iid)
+    prov = W.provisional(conn, iid, settings)
+    claim_ids = pick_claims(prov, [h["id"] for h in hyps], per_hypothesis=fit_limit(settings),
+                            compact=level == "compact")
+    claims = {r["id"]: _decode(r) for r in conn.execute(
+        f"SELECT * FROM evidence_claims WHERE id IN ({','.join('?' * len(claim_ids))})", claim_ids)} if claim_ids else {}
+    crefs = {f"C{n}": cid for n, cid in enumerate(claim_ids, 1)}
+    back = {cid: ref for ref, cid in crefs.items()}
+    items = [_decode(r) for r in conn.execute(
+        f"SELECT * FROM knowledge_items WHERE investigation_id = ? AND version = ? AND status = 'active' AND kind IN "
+        f"({','.join('?' * len(ITEM_KINDS))}) AND trust IN ('curated', 'verified', 'partial') ORDER BY kind, id "
+        f"LIMIT {MAX_ITEMS}", (iid, int(inv["knowledge_version"] or 0), *ITEM_KINDS))]
+    krefs = {f"K{n}": it["id"] for n, it in enumerate(items, 1)}
+    flags: dict[str, dict] = {"F0": {"flag": "safety review", "level": (review or {}).get("level") or "routine",
+                                     "reason": (review or {}).get("recommendation") or ""}}
+    for n, f in enumerate(((review or {}).get("panel") or {}).get("flags") or [], 1):
+        flags[f"F{n}"] = {"flag": f.get("flag", ""), "reason": f.get("reason", ""), "seg_ids": f.get("seg_ids", [])}
+    fits: dict[int, list[str]] = {}
+    for r in conn.execute("SELECT hypothesis_id, feature_key, fit FROM feature_fit WHERE investigation_id = ? AND "
+                          "round = ?", (iid, rnd)):
+        fits.setdefault(r["hypothesis_id"], []).append(f"{r['feature_key']}: {r['fit']}")
+    analyses = {r["hypothesis_id"]: _decode(r)["data"] for r in conn.execute(
+        "SELECT hypothesis_id, data FROM hypothesis_analyses WHERE investigation_id = ? AND round = ?", (iid, rnd))}
+    gaps = conn.execute("SELECT computed, panel FROM gap_reports WHERE investigation_id = ? ORDER BY round DESC LIMIT 1",
+                        (iid,)).fetchone()
+    gaps = _decode(gaps) if gaps else {}
+    brief = found[1] if found else None
+
+    lines = ["Case brief: " + (brief.model_dump_json(exclude_none=True) if brief else "(none)"),
+             "", "Person's segments:", *[f"{s['seg_id']}: {safety.person_text(s)}" for s in segs],
+             "", f"Special populations: {', '.join(inv.get('special_populations') or []) or 'none'}",
+             "", f"Safety review (level {flags['F0']['level']}; clearance {clearance['state']}):",
+             *[f"{k}: {v['flag']}: {v['reason']}" for k, v in flags.items()]]
+    if clearance.get("open_emergency") or clearance.get("open_urgent"):
+        lines.append("Still unanswered rule-outs: " + json.dumps(
+            {"emergency": clearance.get("open_emergency"), "urgent": clearance.get("open_urgent")}, ensure_ascii=False))
+    lines += ["", "Knowledge items:", *([f"K{n}: [{it['kind']}, {it['trust']}] {it['text']}"
+                                         for n, it in enumerate(items, 1)] or ["(none)"])]
+    lines += ["", f"Hypotheses ({'ranked, best first' if ranked else 'considered, not ranked'}; outcome check: "
+              f"{outcome}):"]
+    for h in hyps:
+        a = analyses.get(h["id"]) or {}
+        lines.append(json.dumps({**hypothesis_block(h), "case_fit": h.get("case_fit"), "fit": fits.get(h["id"], []),
+                                 "analysis": [s["text"] for s in a.get("statements", [])],
+                                 "strongest_support": [back[c] for c in a.get("strongest_support", []) if c in back],
+                                 "strongest_contra": [back[c] for c in a.get("strongest_contra", []) if c in back]},
+                                ensure_ascii=False))
+    lines += ["", "Claims:"]
+    links = {(p["claim_id"], p["hypothesis_id"]): p["direction"] for p in prov}
+    keys = {h["id"]: h["key"] for h in hyps}
+    for ref, cid in crefs.items():
+        c = claims[cid]
+        on = [f"{keys[hid]} {d}" for (x, hid), d in links.items() if x == cid and hid in keys]
+        lines.append(f"{ref}: [{', '.join(on)}; {c.get('verification')}; design {c.get('design') or 'unknown'}; "
+                     f"population {c.get('population') or 'not stated'}] {c['claim']}")
+    if not crefs:
+        lines.append("(none found in the searched sources)")
+    comp, merged = gaps.get("computed") or {}, ((gaps.get("panel") or {}).get("merged") or {})
+    lines += ["", "Gaps: " + json.dumps({"grounding_gaps": comp.get("grounding_gaps", []),
+                                         "features_unknown_everywhere": comp.get("features_unknown_everywhere", []),
+                                         "uncovered_features": comp.get("uncovered_features", []),
+                                         "missing_information": [m.get("text") for m in
+                                                                 merged.get("missing_information", [])]},
+                                        ensure_ascii=False)]
+    return Material(text=llm.material("\n".join(lines), kind="synthesis"), claims=crefs, items=krefs, flags=flags,
+                    segs={s["seg_id"] for s in segs}, order=[h["key"] for h in hyps], ranked=ranked, outcome=outcome,
+                    level=level)
+
+
+# ---------- checks (B8.24) ----------
+
+def statement_problem(s: ReportStatement, section: str, m: Material) -> str | None:
+    bad = ([c for c in s.claim_ids if c not in m.claims] + [x for x in s.seg_ids if x not in m.segs] +
+           [k for k in s.item_ids if k not in m.items] + ([s.safety_flag] if s.safety_flag and
+                                                          s.safety_flag not in m.flags else []))
+    if bad:
+        return f"unknown IDs {', '.join(bad)}"
+    if s.kind in ("evidence", "inference") and not s.claim_ids:
+        return f"a {s.kind} statement must cite a claim"
+    if s.kind == "case_fact" and not s.seg_ids:
+        return "a case_fact statement must cite the person's segments"
+    if s.kind == "recommendation" and not (s.claim_ids or s.item_ids or s.safety_flag):
+        return "a recommendation must cite a claim, a knowledge item or a safety flag"
+    if s.kind == "general":
+        if section not in GENERAL_OK:
+            return "general statements belong only in discuss_with_doctor, self_tracking or missing_information"
+        if not s.item_ids:
+            return "a general statement must cite a knowledge item"
+    return None
+
+
+def problems(r: Report, m: Material) -> list[str]:
+    out = []
+    for section in SECTIONS:
+        for i, s in enumerate(getattr(r, section)):
+            if p := statement_problem(s, section, m):
+                out.append(f"{section}[{i + 1}]: {p}")
+    keys = [h.key for h in r.hypotheses]
+    if keys != m.order:
+        out.append(f"hypotheses must be exactly these keys in this order: {', '.join(m.order)}")
+    for h in r.hypotheses:
+        for section in HYP_SECTIONS:
+            for i, s in enumerate(getattr(h, section)):
+                if p := statement_problem(s, section, m):
+                    out.append(f"hypotheses[{h.key}].{section}[{i + 1}]: {p}")
+    if not r.medical_attention:
+        out.append("medical_attention must not be empty")
+    return out
+
+
+def validator(m: Material):
+    """Strict on the first answer (one repair), lenient after: code then settles what still fails."""
+    seen = {"n": 0}
+
+    def check(r: Report) -> None:
+        seen["n"] += 1
+        if seen["n"] == 1 and (found := problems(r, m)):
+            raise ValueError("; ".join(found[:20]))
+    return check
+
+
+def _stored(s: ReportStatement, m: Material) -> dict:
+    return {"text": s.text, "kind": s.kind, "claim_ids": [m.claims[c] for c in s.claim_ids],
+            "seg_ids": list(s.seg_ids), "item_ids": [m.items[k] for k in s.item_ids], "safety_flag": s.safety_flag}
+
+
+def settle(r: Report, m: Material) -> tuple[dict, dict]:
+    """The report with database IDs, every rule met: failing statements dropped, hypotheses in code order."""
+    log = {"dropped": 0, "unknown_hypotheses": 0, "missing_hypotheses": 0, "medical_attention_fallback": False}
+
+    def keep(statements, section):
+        out = []
+        for s in statements:
+            if statement_problem(s, section, m):
+                log["dropped"] += 1
+            else:
+                out.append(_stored(s, m))
+        return out
+    data: dict[str, Any] = {section: keep(getattr(r, section), section) for section in SECTIONS}
+    given = {}
+    for h in r.hypotheses:
+        if h.key not in m.order or h.key in given:
+            log["unknown_hypotheses"] += 1
+            continue
+        given[h.key] = {"key": h.key, **{s: keep(getattr(h, s), s) for s in HYP_SECTIONS}}
+    data["hypotheses"] = []
+    for key in m.order:
+        if key not in given:
+            log["missing_hypotheses"] += 1
+            given[key] = {"key": key, "summary": [{"text": "This explanation was considered; the report draft gave no "
+                                                   "summary for it.", "kind": "caveat", "claim_ids": [], "seg_ids": [],
+                                                   "item_ids": [], "safety_flag": None}],
+                          "evidence_for": [], "evidence_against": []}
+        data["hypotheses"].append(given[key])
+    if not data["medical_attention"]:
+        log["medical_attention_fallback"] = True
+        f0 = m.flags["F0"]
+        data["medical_attention"] = [{"text": f0["reason"] or "Discuss these symptoms with a qualified clinician.",
+                                      "kind": "recommendation", "claim_ids": [], "seg_ids": [], "item_ids": [],
+                                      "safety_flag": "F0"}]
+    data.update({"ranked": m.ranked, "outcome_check": m.outcome, "level": m.level, "order": m.order,
+                 "safety_flags": m.flags})
+    return data, log
+
+
+# ---------- the step ----------
+
+async def run_synthesis(tc) -> Any:
+    inv = tc.investigation
+    level = (tc.payload or {}).get("level", "full")
+    with tc.db.read() as conn:
+        m = gather(conn, inv, tc.settings, level=level)
+    ctx = tc.services.with_task(task_id=tc.task["id"], step="synthesis", investigation_id=inv["id"])
+    res = await ensemble.single(ctx, "synthesis", Report, llm.base_system() + "\n\n" + llm.prompt(SYNTHESIS_VERSION),
+                                m.text, prompt_version=SYNTHESIS_VERSION, validate=validator(m))
+    data, log = settle(res.value, m)  # type: ignore[arg-type]
+    rnd = int(inv["round"])
+
+    def commit(conn: sqlite3.Connection) -> None:
+        version = int(conn.execute("SELECT COALESCE(MAX(version), 0) AS v FROM reports WHERE investigation_id = ?",
+                                   (inv["id"],)).fetchone()["v"]) + 1
+        rid = tc.db.insert(conn, "reports", {"investigation_id": inv["id"], "version": version, "kind": "full",
+                                             "status": "draft", "draft_data": data})
+        for i, key in enumerate(m.order, 1):
+            h = conn.execute("SELECT * FROM hypotheses WHERE investigation_id = ? AND key = ?",
+                             (inv["id"], key)).fetchone()
+            conn.execute("UPDATE hypotheses SET rank_key = ? WHERE id = ?",
+                         (scoring.rank_key(_decode(h)) if m.ranked else None, h["id"]))
+        tc.db.event(inv["id"], "synthesis", f"r{rnd}", stage="synthesis", conn=conn, data={
+            "report_id": rid, "version": version, "level": level, "ranked": m.ranked, "outcome_check": m.outcome,
+            "hypotheses": len(m.order), "claims_shown": len(m.claims), "items_shown": len(m.items),
+            "statements": sum(len(data[s]) for s in SECTIONS) +
+                          sum(len(h[s]) for h in data["hypotheses"] for s in HYP_SECTIONS), **log})
+    return commit
+
+
+def stage(next_stage: str = "critique") -> StageDef:
+    def on_enter(sc: StageContext) -> None:
+        sc.queue("synthesis", f"synthesis:r{int(sc.inv['round'])}", {"level": "full"}, priority=95)
+    return StageDef("synthesis", on_enter=on_enter, on_complete=lambda sc: next_stage)
+
+
+SYNTHESIS_STEP = StepDef("synthesis", run_synthesis)

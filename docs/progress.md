@@ -37,11 +37,11 @@ only. Day-by-day order: `docs/plan-next-days.md`.
 | X1 structured output | ~0.5–1.5M | 1A.0 |
 | Full investigations, one per system (≥ 5, one case day each) | ≤ 2.4M each | 1H |
 
-## Blocked (needs an Anthropic key)
+## Later: Claude (Anthropic)
 
-The `quality` profile's paths can't run live on OpenAI alone: three critics, dual screening, dual extraction with the
-whole-paper pass, the appraisal panel, cross-family verification and final check, and the Anthropic adapter. Not
-needed for M1 on `budget`; they stay unproven until a key and a budget for it exist.
+We use OpenAI only for now; Claude comes later in the project. Until then the `quality` profile's Claude paths are
+not tested live: three critics, dual screening, dual extraction with the whole-paper pass, the appraisal panel,
+cross-family verification and final check, and the Anthropic adapter. M1 runs on `budget` (OpenAI only).
 
 ## Done
 

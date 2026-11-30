@@ -31,3 +31,6 @@ Thumbs.db
 backend/eval/spikes/results/
 backend/eval/recordings/
 backend/eval/results/
+
+# local copies of synthetic reports to read (not committed)
+reports/

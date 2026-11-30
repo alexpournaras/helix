@@ -401,7 +401,9 @@ def _budget() -> dict:
                                "read": 650000},
                    "protected": {"finalization": 650000, "retry": 150000},
                    # Reservation per acquisition task, checked before it starts (B17.4 acquisition rule).
-                   "task_estimates": {"ground": 400000, "screen": 15000, "read": 80000}},
+                   "task_estimates": {"ground": 400000, "screen": 15000, "read": 80000},
+                   # Tokens the report stages need, by finalization level (B17.4; 1F live check: full 330–415k).
+                   "report_estimates": {"full": 400000, "compact": 150000}},
     }
 
 

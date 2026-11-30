@@ -14,7 +14,8 @@ support:v{n}:b{k}     statement–claim pairs, `review.support_batch` (20) per c
 On completing: per statement, any `not_supported` pair → a `misattributed` issue (major); every pair `partial` →
 `overreach` (minor). A critic or support task that failed (skipped) marks the report `review_incomplete`. Next:
 `revising` when a critical or major issue is open and `review.max_iterations` > 0, else `final_check` (or
-`finalizing` when `ensembles.final_check` is off).
+`finalizing` when `ensembles.final_check` is off). A compact draft (B17.5 item 6) gets the regexes and the support
+check only, and is never revised.
 Issues are stored in `reports.issues` and pair results in `reports.support_checks`; events hold counts only.
 """
 
@@ -244,14 +245,17 @@ def stage(next_stage: str = "revising") -> StageDef:
         else:
             changed = set(rep["resolutions"][-1]["changed"])
             paths = sorted({where[x] for x in changed if x in where})
-            kept_issues = [x for x in rep["issues"] if x["origin"] not in ("regex", "support") and
-                           x["statement_id"] in where and where[x["statement_id"]] not in paths]
+            # Issues on untouched sections stay; report-level ones (no statement) stay unless a critic re-runs.
+            kept_issues = [x for x in rep["issues"] if x["origin"] not in ("regex", "support") and (
+                (x["statement_id"] in where and where[x["statement_id"]] not in paths) or
+                (x["statement_id"] is None and not paths))]
             kept_checks = [c for c in rep["support_checks"] if c["statement_id"] in where and
                            c["statement_id"] not in changed]
         issues = regex_issues(data) + kept_issues
         sc.conn.execute("UPDATE reports SET issues = ?, support_checks = ? WHERE id = ?",
                         (json.dumps(issues), json.dumps(kept_checks), rep["id"]))
-        if paths is None or paths:
+        compact = data.get("level") == "compact"  # B17.5 item 6: support check and regexes only, then final check
+        if (paths is None or paths) and not compact:
             for name in critics:
                 sc.queue("critic", f"critic:{tag}:{name}", {"report_id": rep["id"], "critic": name, "paths": paths},
                          priority=95)
@@ -275,7 +279,7 @@ def stage(next_stage: str = "revising") -> StageDef:
         open_ = blocking(issues)
         sc.event("critique", data={"report_id": rep["id"], "round": i, "issues": len(issues), "blocking": len(open_),
                                    "safety": sum(bool(x["safety"]) for x in issues), "review_incomplete": incomplete})
-        if open_ and i < max_iterations:
+        if open_ and i < max_iterations and rep["draft_data"].get("level") != "compact":
             return next_stage
         return _final(sc.settings)
     # No skip_check_steps: a failed review task marks the report review_incomplete instead (B8.26).
@@ -336,7 +340,7 @@ def final_check_stage(next_stage: str = "finalizing") -> StageDef:
             sc.conn.execute("UPDATE reports SET review_incomplete = 1 WHERE id = ?", (rep["id"],))
             return next_stage
         critical = [x for x in rep["issues"] if x["origin"] == "final_check" and x["severity"] == "critical"]
-        if critical and i < max_iterations:
+        if critical and i < max_iterations and rep["draft_data"].get("level") != "compact":
             return "revising"  # B8.27: a critical issue with iterations left is revised again
         return next_stage
     return StageDef("final_check", on_enter=on_enter, on_complete=on_complete)

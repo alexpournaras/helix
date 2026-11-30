@@ -124,6 +124,22 @@ def over_targets(usage: dict, budget: dict) -> list[str]:
     return over
 
 
+def report_level(db: ResearchDB, investigation_id: int, settings: dict) -> str:
+    """B17.4 finalization levels: `full` when the case's remaining tokens cover `budget.report_estimates.full`,
+    else `compact` when they cover `compact`, else `record` (code only). Without a case budget: `full`."""
+    budget = settings.get("budget") or {}
+    est = budget.get("report_estimates") or {}
+    cap = (settings.get("guards") or {}).get("max_tokens")
+    if not cap or not est:
+        return "full"
+    left = int(cap) - group_usage(db, investigation_id)["total"]
+    if left >= int(est.get("full") or 0):
+        return "full"
+    if left >= int(est.get("compact") or 0):
+        return "compact"
+    return "record"
+
+
 def pool_left(db: ResearchDB, investigation_id: int, settings: dict) -> int | None:
     """Tokens the case can still spend on acquisition (B17.4 pool): cap − used − protected reserves unspent.
     None without a case budget (the round-2 rule doesn't apply)."""

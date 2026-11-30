@@ -22,7 +22,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from typing import Any
 
-from .. import ensemble, llm, scoring, weights as W
+from .. import budgets, ensemble, llm, scoring, weights as W
 from ..db import _decode
 from ..pipeline import StageContext, StageDef, StepDef
 from ..schemas import Report, ReportStatement
@@ -330,9 +330,23 @@ async def run_synthesis(tc) -> Any:
 
 
 def stage(next_stage: str = "critique") -> StageDef:
+    """The level is chosen once per round from the tokens left (B17.4): `full`, `compact`, or `record`, which
+    skips the writer and goes straight to finalizing."""
+    def key(sc: StageContext) -> str:
+        return f"synthesis:r{int(sc.inv['round'])}"
+
     def on_enter(sc: StageContext) -> None:
-        sc.queue("synthesis", f"synthesis:r{int(sc.inv['round'])}", {"level": "full"}, priority=95)
-    return StageDef("synthesis", on_enter=on_enter, on_complete=lambda sc: next_stage)
+        if sc.conn.execute("SELECT 1 FROM events WHERE investigation_id = ? AND kind = 'report_level' AND message = ?",
+                           (sc.id, key(sc))).fetchone():
+            return
+        level = budgets.report_level(sc.db, sc.id, sc.settings)
+        sc.event("report_level", key(sc), data={"level": level})
+        if level != "record":
+            sc.queue("synthesis", key(sc), {"level": level}, priority=95)
+
+    def on_complete(sc: StageContext):
+        return next_stage if any(t["key"] == key(sc) for t in sc.tasks("synthesis")) else "finalizing"
+    return StageDef("synthesis", on_enter=on_enter, on_complete=on_complete)
 
 
 SYNTHESIS_STEP = StepDef("synthesis", run_synthesis)

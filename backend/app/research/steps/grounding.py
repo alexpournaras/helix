@@ -484,6 +484,21 @@ def cache_key(complaint: dict, population: str, settings: dict) -> tuple[str, st
     return digest, complaint_key, versions
 
 
+def alternative_keys(complaint: dict, population: str, settings: dict) -> list[str]:
+    """Cache keys for each of the complaint's verified descriptors, the first one's first: a complaint matches a
+    cached grounding through any of them. (11-30 live: a brief update listed the same rash's descriptors in another
+    order, the first-descriptor key missed, and the cap refused the complaint as a third new grounding.)"""
+    mesh = complaint.get("mesh") or []
+    if not mesh:
+        return [cache_key(complaint, population, settings)[0]]
+    keys = []
+    for i in range(len(mesh)):
+        k = cache_key({**complaint, "mesh": [mesh[i], *mesh[:i], *mesh[i + 1:]]}, population, settings)[0]
+        if k not in keys:
+            keys.append(k)
+    return keys
+
+
 def cache_store(tc):
     """Eval runs share one cache file across cases (`services.cache`); otherwise the research database."""
     return getattr(tc.services, "cache", None) or tc.db
@@ -583,8 +598,12 @@ async def run(tc) -> Any:
     reuse = _reuse(tc.settings)
     ckey, complaint_key, versions = cache_key(complaint, population, tc.settings)
     if reuse["enabled"]:
-        hit = await asyncio.to_thread(cache_store(tc).knowledge_cache_get, ckey, reuse["max_age_days"],
-                                      reuse["gap_max_age_days"])
+        hit = None
+        for k in alternative_keys(complaint, population, tc.settings):  # the first descriptor's key first
+            hit = await asyncio.to_thread(cache_store(tc).knowledge_cache_get, k, reuse["max_age_days"],
+                                          reuse["gap_max_age_days"])
+            if hit is not None:
+                break
         if hit is not None:
             queries, cands, reads, items = await from_cache(tc, hit)
             gap = hit["gap_reason"] if hit["status"] == "gap" else None

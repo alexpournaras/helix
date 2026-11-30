@@ -121,6 +121,18 @@ class ReuseTests(GroundingBase):
             "SELECT * FROM grounding_runs WHERE investigation_id = ? AND gap_reason = ?", (inv, G.BUDGET_GAP))]
         self.assertEqual(gaps, [])
 
+    async def test_a_complaint_matches_through_any_of_its_descriptors(self):
+        # 11-30 live: the brief update listed the rash's descriptors in another order; the first-descriptor key
+        # missed, and the cap then refused the same complaint as a third new grounding.
+        await self.run_inv(self.seed(complaints=(TINNITUS,)))
+        other = {"ui": "D000001", "name": "Other heading", "tree_numbers": ["C23.888"], "systems": ["general"]}
+        reordered = dict(TINNITUS, key="ringing", mesh=[other, *TINNITUS["mesh"]])
+        inv = self.seed(complaints=(reordered,))
+        await self.run_inv(inv)
+        run = self.db.one("SELECT * FROM grounding_runs WHERE investigation_id = ?", (inv,))
+        self.assertIsNotNone(run["reused_from"])
+        self.assertEqual(len(self.grounding_calls()), 0)
+
     async def test_cache_holds_no_case_text_and_survives_deletion(self):
         inv = self.seed()
         await self.run_inv(inv)

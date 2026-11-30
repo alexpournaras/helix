@@ -378,7 +378,8 @@ class FinalCheckTests(CritiqueBase):
         self.assertEqual(len(self.final_users), 1)
         user = self.final_users[0]
         self.assertIn("Quotes:", user)
-        self.assertNotIn("Safety review", user)  # no reviewer material, no ratings
+        self.assertNotIn("Cited claims:", user)  # not the critics' material, no ratings
+        self.assertNotIn("F1:", user)  # only the safety findings a statement cites (final_check.v3)
         self.assertNotIn("weight", user)
         r = self.draft(inv_id)
         self.assertEqual(r["final_check"]["issues"], 0)
@@ -545,10 +546,17 @@ class FinalMaterialTests(ReportBase):
                                  "seg_ids": ["U2"], "item_ids": [], "flag_ids": []}]
         data["discuss_with_doctor"] = [{"id": "R2", "text": "Guidelines describe an ear examination.", "kind": "general",
                                         "claim_ids": [], "seg_ids": [], "item_ids": [k], "flag_ids": []}]
+        data["medical_attention"] = [{"id": "R3", "text": "See a clinician routinely.", "kind": "recommendation",
+                                      "claim_ids": [], "seg_ids": [], "item_ids": [], "flag_ids": ["F0", "F1"]}]
+        data["safety_flags"] = {"F0": {"flag": "safety review", "level": "routine", "reason": "Routine review."},
+                                "F1": {"flag": "one-sided ringing", "reason": "review", "seg_ids": ["U2"]}}
         with self.db.read() as conn:
             text = C.final_material(conn, data, inv_id)
         self.assertIn(f"R2 [discuss_with_doctor; general; cites K{k}]", text)
         self.assertIn(f"K{k}: [curated, evaluation] Ear examination (otoscopy)", text)
+        self.assertIn("R3 [medical_attention; recommendation; cites F0, F1]", text)  # v2 left the safety review out
+        self.assertIn("F0: safety review (level routine): Routine review.", text)
+        self.assertIn("F1: one-sided ringing: review", text)
         self.assertIn("The person's own words:", text)
         self.assertRegex(text, r"\nU2: \S")
         with self.db.read() as conn:

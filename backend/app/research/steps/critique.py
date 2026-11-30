@@ -383,27 +383,34 @@ def stage(next_stage: str = "revising") -> StageDef:
 
 # ---------- final check (B8.27) ----------
 
-FINAL_VERSION = "final_check.v2"
+FINAL_VERSION = "final_check.v3"
 
 
 def final_material(conn: sqlite3.Connection, data: dict, investigation_id: int | None = None) -> str:
-    """Only the report and what it cites (paper quotes, knowledge items, the person's own words): no ratings, no
-    analysis, no reviewer notes. (final_check.v1 showed the quotes only, so statements resting on knowledge items
-    were flagged unsupported: 1F live check.)"""
+    """Only the report and what it cites (paper quotes, knowledge items, the safety review's findings, the person's
+    own words): no ratings, no analysis, no reviewer notes. (v1 showed the quotes only and v2 left out the safety
+    review, so statements resting on them were flagged unsupported: 1F live checks.)"""
     cited: set[int] = set()
     items: set[int] = set()
     segs: set[str] = set()
+    flags: set[str] = set()
     lines = ["Report statements:"]
     for path, s in iter_statements(data):
         cited.update(s.get("claim_ids") or [])
         items.update(s.get("item_ids") or [])
         segs.update(s.get("seg_ids") or [])
+        flags.update(s.get("flag_ids") or [])
         refs = ([f"Q{c}" for c in s.get("claim_ids") or []] + [f"K{k}" for k in s.get("item_ids") or []] +
-                list(s.get("seg_ids") or []))
+                list(s.get("flag_ids") or []) + list(s.get("seg_ids") or []))
         lines.append(f"{s['id']} [{path}; {s['kind']}{'; cites ' + ', '.join(refs) if refs else ''}] {s['text']}")
     lines += ["", "Quotes:", *[f"Q{cid}: {c['quote']}" for cid, c in _claims(conn, cited).items()]]
     lines += ["", "Knowledge items:", *[f"K{k}: [{it['origin']}, {it['kind']}] {it['text']}"
                                         for k, it in _items(conn, items).items()]]
+    known = data.get("safety_flags") or {}
+    if flags:
+        lines += ["", "Safety review of the case:", *[
+            f"{f}: {known[f].get('flag')}" + (f" (level {known[f]['level']})" if known[f].get("level") else "") +
+            f": {known[f].get('reason') or ''}" for f in sorted(flags, key=lambda x: int(x[1:] or 0)) if f in known]]
     if investigation_id is not None and segs:
         lines += ["", "The person's own words:", *[f"{x['seg_id']}: {person_text(x)}"
                                                     for x in segments(conn, investigation_id) if x["seg_id"] in segs]]

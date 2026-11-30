@@ -1757,7 +1757,7 @@ Guideline knowledge depends on the complaint and the population, not on the pers
 # Part D: Build plan
 
 **Conventions:**
-- All work on the `development` branch, one commit per task named by its ID (decision 2026-11-25); tests in `backend/test_research_*.py` with synthetic fixtures.
+- All work on the `development` branch, one commit per task named by its ID (decision 2026-11-25); tests in `backend/tests/test_research_*.py` with synthetic fixtures (`backend/tests/fixtures/`).
 - `npm test` and `npm run build` pass on every PR.
 - Tests use the no-network guard, patched keys and a temporary data folder.
 - Live runs use synthetic cases only, within the day's token limit (B17.8). Real cases only on provider projects without data sharing (B16.3; see the open question in the Premise).

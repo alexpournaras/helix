@@ -13,15 +13,15 @@ data-sharing quota). Synthetic cases only on that project; real cases need `priv
 |---|---|
 | `npm run setup` | Install Node and Python dependencies |
 | `npm run dev` | API on :8000, web on :5173 |
-| `npm test` | All backend tests (`backend/test_*.py`, unittest) |
+| `npm test` | All backend tests (`backend/tests/test_*.py`, unittest) |
 | `npm run build` | Build the frontend |
 | `npm run research:doctor` | Research health check (keys, models, privacy, DB) |
 
-A single test module: `cd backend && .venv/Scripts/python -m unittest test_research_db -v`.
+A single test module: `cd backend && .venv/Scripts/python -m unittest tests.test_research_db -v`.
 
 ## Conventions
 
-- Research code lives in `backend/app/research/` (layout: PLAN B2). Tests are `backend/test_research_*.py`
+- Research code lives in `backend/app/research/` (layout: PLAN B2). Tests are `backend/tests/test_research_*.py`
   and use `research_testkit.ResearchTestCase` (temp data folder, fake keys, no-network guard).
 - **No real network calls in tests.** Use `httpx.MockTransport`, the fake provider, or recorded replays.
   Live checks only through `eval/run.py --mode live`.

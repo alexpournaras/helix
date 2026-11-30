@@ -2205,7 +2205,7 @@ Deferred to `docs/backlog.md`: a global cache of verified paper-level findings a
 5. **No silent changes of scope.** New ideas go to `docs/backlog.md`; changes to this plan go to `docs/decisions.md`.
 6. **Knowledge files need human review.** The universal floor and the packs are content, not code: an agent may draft them, but only a human merges them, and every source must resolve.
 7. **Keep `AGENTS.md` / `CLAUDE.md`:** commands, conventions, privacy rules (no health text in logs or fixtures; synthetic data only), and "read the PLAN.md task first".
-8. **Definition of done:** tests pass, the build passes, the task's done-when is met, docs are updated, `docs/progress.md` is ticked.
+8. **Definition of done:** tests pass, the build passes, the task's done-when is met, docs are updated, `docs/progress.md` is ticked, and **every path that depends on a model has run live** (`eval/run.py --mode live`) and behaved as intended. Fake-model tests are the free regression guard; they never count as proof (decision 2026-11-30). A path that can't run live yet (no key) is listed as blocked, not done.
 9. **Human checkpoints:** after 1A; after 1B (review the universal floor); after 1F (read full reports from 3 systems); the M1 gate; after M2; the MVP gate.
 10. **Debugging order:** audit trail first (votes, events), then the recorded HTTP replay, then the prompts. Fix the cause, add a regression test.
 11. **Keep the plan true.** If something turns out to be wrong, update PLAN.md in the same PR.

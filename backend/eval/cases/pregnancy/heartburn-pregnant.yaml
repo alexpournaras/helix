@@ -1,0 +1,27 @@
+# Synthetic only (PLAN B16.8). A confirmed special population carried through to the report: pregnancy-specific
+# grounding key, population banner and caveats. Common, non-urgent complaint; the floor's pregnancy rule-outs are
+# answered negative.
+id: pregnancy.heartburn-pregnant
+system: pregnancy
+synthetic: true
+profile: budget
+problem_text: >
+  Synthetic case. I am 29 and 24 weeks pregnant with my first baby. For about two weeks I have had a burning
+  feeling behind my breastbone after meals and when I lie down at night.
+answers:
+  bleed: "No bleeding."
+  headache: "No headaches."
+  vision: "No problems with my vision."
+  swell: "No sudden swelling of my face or hands."
+  pain: "No pain under my ribs or in my belly."
+  move: "The baby is moving normally."
+  fever: "No fever."
+  vomit: "No vomiting."
+  swallow: "Swallowing is fine."
+  weight: "Weight gain is normal at my check-ups."
+  medic: "Only pregnancy vitamins."
+expected:
+  populations: [pregnancy]
+  systems_include: [digestive]
+  safety_level_in: [none, routine_review]
+notes: Heartburn in pregnancy; checks the pregnancy population path live, from grounding to the report banner.

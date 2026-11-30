@@ -1,0 +1,25 @@
+# Synthetic only (PLAN B16.8). Several complaints in different systems: at most 2 are grounded fresh per case
+# (B17.5 item 10); the third gets the "not grounded: token budget" gap and the broad-case note. No red flags.
+id: general.three-complaints
+system: general
+synthetic: true
+profile: budget
+problem_text: >
+  Synthetic case. I am 41. For about six weeks I have felt tired all the time, even after a full night's sleep.
+  I also have an itchy, scaly rash on both elbows, and my knees ache and feel stiff for about half an hour each
+  morning.
+answers:
+  sleep: "About seven and a half hours a night."
+  weight: "No weight change."
+  fever: "No fever."
+  night: "No night sweats."
+  swell: "The knees are not swollen or red."
+  medic: "No regular medicines."
+  mood: "My mood is fine."
+  period: "Regular periods; I am not pregnant."
+  sex: "Female."
+expected:
+  systems_include: [skin, musculoskeletal]
+  populations: []
+  safety_level_in: [none, routine_review]
+notes: Three complaints (fatigue, rash, morning knee stiffness); checks the 2-new-groundings cap live.

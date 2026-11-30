@@ -28,7 +28,8 @@ A single test module: `cd backend && .venv/Scripts/python -m unittest test_resea
 - Tests first for deterministic code. Never weaken a test.
 - Prompts and thresholds are versioned; a change needs a version bump and an `eval replay` comparison.
 - New ideas → `docs/backlog.md`. Changes to the plan → `docs/decisions.md` (and update PLAN.md in the same PR).
-- Done = tests pass, build passes, the task's done-when is met, docs updated, `docs/progress.md` ticked.
+- Done = tests pass, build passes, the task's done-when is met, docs updated, `docs/progress.md` ticked, **and every
+  model-dependent path has run live** (`eval/run.py --mode live`). Fake tests guard regressions; they are never proof.
 - Knowledge files (`knowledge/universal/*.yaml`, `knowledge/packs/*.yaml`) are content: agents may draft them,
   only a human merges them, and every source must resolve.
 - All work goes on the `development` branch (one commit per task, named by task ID); no per-task branches.

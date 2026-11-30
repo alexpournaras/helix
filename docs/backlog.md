@@ -44,3 +44,4 @@ Deferred from PLAN v9; none is needed for the M1 gate.
 
 - **Flaky test (2026-11-30):** `npm test` failed once (1 failure, name not captured) right after the 11-30 docs commit and passed in 3 reruns. Next time it fails, save the full output to find the test; likely timing in an async worker test.
 - **Compact reports and unsupported majors (2026-11-30):** a compact report is never revised, so a final-check `unsupported` major (4 genuine ones in the live compact run) only reaches Known limitations. Option: treat it like a support-check `not_supported` and replace the statement with a caveat. Decide at the M1 report review.
+- **Claim sentence-ID limit (X1, 2026-11-30):** 2 of 10 ClaimSet answers cited 5 sentence IDs where the schema allows 4, costing a repair each (~8k tokens). Raise the limit to 6, or make the limit provider-enforced; decide with an eval comparison.

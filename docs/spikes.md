@@ -303,3 +303,22 @@ Spot check: the 9 `partial` notes name real overreach (an inferred "less typical
 The multi-claim statements now `supported` are backed jointly. No citation was marked unrelated on this draft. The
 first live attempt failed validation: the model put each statement's text in `statement` (also after the repair; 17k
 tokens); the prompt now says "label, not text" and code maps a copied text back to its label.
+
+## X1 Structured output with the step schemas (`x1_structured.py`, 2026-11-30)
+
+PLAN 1A.0 names the `quality` models; M1 runs on OpenAI only, so X1 ran on the model Helix uses, gpt-5.4-mini at each
+role's `budget` effort (Claude: later). Five step schemas, 10 live runs each on real step inputs rebuilt from the kept
+eval data folders (synthetic cases), model-answer cache off, step validators off (schema validity only). 790k tokens.
+
+| Schema (role, effort) | Valid | First try | Median time | Max output | Tokens |
+|---|---|---|---|---|---|
+| IntakeResult (intake, medium) | 10/10 | 10/10 | 6 s | 4.4k | 65k |
+| ClaimSet (read.claims, medium) | 10/10 | **8/10** | 28 s | 10.1k | 161k |
+| ClaimVoteBatch (verify, medium) | 10/10 | 10/10 | 5 s | 2.8k | 66k |
+| KnowledgeExtraction (grounding.extract, medium) | 10/10 | 10/10 | 8 s | 3.0k | 104k |
+| Report (synthesis, high; 5 full, 5 compact) | 10/10 | 10/10 | 91 s | 37.7k | 394k |
+
+**Pass** (10/10 valid each). The two ClaimSet repairs: a claim cited 5 sentence IDs where the schema allows 4; the
+limit reaches the model as a note, not as a provider-enforced constraint (backlog). No truncation with the 48k report
+cap (largest output 37.7k). The first summary printed by the script double-counted calls (4 parallel runs per schema
+each counted their neighbours'); the table above is recounted per call from the database and matches the ledger.

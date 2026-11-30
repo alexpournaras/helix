@@ -10,7 +10,6 @@ live**. Fake-model tests guard regressions but are never proof.
 - [ ] 1R.6 Second round: round-2 reading, citation chasing and the re-fit live *21
 - [ ] 1R.8 End-to-end quota validation: two full cases to the report, cold and warm grounding cache *3
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
-- [ ] 1A.0 X1 structured-output spike (now possible: the step schemas exist) *5
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] 1G UI and privacy (research API incl. the knowledge-cache clear endpoint, UI tabs, Notes bridge)
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
@@ -26,7 +25,6 @@ only. The order is decided day by day.
 | 1R.8 case day 1: `pregnancy.heartburn-pregnant` from start to report (new complaint, cold cache) | ≤ 2.4M | 1R.8, 1F, maybe 1R.6 |
 | 1R.8 case day 2: a complaint with cached grounding (warm) | ≤ 2.4M | 1R.8 |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
-| X1 structured output | ~0.5–1.5M | 1A.0 |
 | Full investigations, one per system (≥ 5, one case day each) | ≤ 2.4M each | 1H |
 
 ## Later: Claude (Anthropic)
@@ -39,6 +37,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 
 ### 1A Foundations
 - [x] 1A.0 X4, X5, X8 (+ X8b held-out 98%) *7
+- [x] 1A.0 X1 structured output on gpt-5.4-mini: 50/50 valid, 48 on the first try (Claude: later) *5
 - [x] 1A.1 Database, migrations, task queue, usage, ID formats
 - [x] 1A.2 Settings and profiles
 - [x] 1A.3 Strict schema
@@ -102,6 +101,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 11-30 | Compact report level on the kept tinnitus case | 103k | `findings`, compact *17 |
 | 11-30 | `general.three-complaints` to planning | 260k | cap works; rename bug found and fixed *20 |
 | 11-30 | `general.three-complaints` re-run with the fix | 81k | renamed complaints reuse; all 3 grounded *20 |
+| 11-30 | X1 structured output, 5 schemas × 10 runs | 790k | 50/50 valid *5 |
 
 ## Notes
 
@@ -115,7 +115,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
    wall time, finalization level, outcome. Both must end with a full or compact checked report within 2.4M and zero
    ledger violations.
 4. `build_pack.py` built 2026-11-27 with fake-model tests.
-5. Probe-level structured output already works on gpt-5.4-mini and qwen3-coder (decisions.md).
+5. Live 11-30, five step schemas × 10 runs, 790k tokens: every answer valid; two ClaimSet answers needed a repair
+   (5 sentence IDs where 4 are allowed). docs/spikes.md X1.
 6. 10 cases exist (cardiovascular, digestive, ENT ×2, general ×3, mental health, neurology, pregnancy): every case runs to the
    first safety review (`--stop-at grounding`, ~50k each).
 7. X4 Europe PMC 10/10, X5 PubMed 199/199, X8 MeSH 48/50, X8b 98% (docs/spikes.md).

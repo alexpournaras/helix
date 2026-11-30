@@ -6,19 +6,15 @@ live**. Fake-model tests guard regressions but are never proof.
 
 ## Left to do (M1)
 
-- [ ] 1F Report: human checkpoint, read full reports from 3 systems *1
-- [ ] 1F Report: `final_check.v3` checked live (comes with the first 1R.8 run) *2
-- [ ] 1F Report: the compact report level live *17
 - [ ] 1F Report: a special population carried through to the report live (`pregnancy.heartburn-pregnant`) *18
-- [ ] 1C.2 Safety on `budget`: the emergency and crisis cases live again *19
-- [ ] 1R.7 Safety clearance: the `emergency` state live on `budget` (same run as 1C.2) *19
-- [ ] 1R.2 Grounding reuse: the 2-new-groundings cap live (`general.three-complaints`) *20
+- [ ] 1R.2 Grounding reuse: the any-descriptor match (fix from the cap's live run) live *20
 - [ ] 1R.6 Second round: round-2 reading, citation chasing and the re-fit live *21
 - [ ] 1R.8 End-to-end quota validation: two full cases to the report, cold and warm grounding cache *3
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] 1A.0 X1 structured-output spike (now possible: the step schemas exist) *5
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] 1G UI and privacy (research API incl. the knowledge-cache clear endpoint, UI tabs, Notes bridge)
+- [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
 - [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems, ≥ 5 full investigations (one per system), then E5 *6
 
 ## Waiting for live runs
@@ -28,9 +24,7 @@ only. Day-by-day order: `docs/plan-next-days.md`.
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| Every case (10) to the first safety review, `--stop-at grounding` | ~0.5M | 1C.2, 1R.7, 1H |
-| Compact report level on the kept tinnitus case (`--resume`, token cap set so 150–400k remain) | ~0.15M | 1F |
-| `general.three-complaints` to planning | ~0.3–0.8M | 1R.2 |
+| `general.three-complaints` to planning again (the renamed rash must now reuse its grounding) | ~0.2M | 1R.2 |
 | 1R.8 case day 1: `pregnancy.heartburn-pregnant` from start to report (new complaint, cold cache) | ≤ 2.4M | 1R.8, 1F, maybe 1R.6 |
 | 1R.8 case day 2: a complaint with cached grounding (warm) | ≤ 2.4M | 1R.8 |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
@@ -68,7 +62,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 
 ### 1C Intake, safety, grounding, questions
 - [x] 1C.1 Intake
-- [x] 1C.2 Safety on `dev` (live 11-25); the `budget` re-check is open above
+- [x] 1C.2 Safety (live on `budget` 11-30: chest pain and self-harm stop for safety, crisis resources) *19
 - [x] 1C.3 Grounding itself (built and live on `budget`, with reuse; X9 passed). Only `build_pack.py` live is left (above)
 - [x] 1C.4 Questions and brief update *10
 
@@ -83,13 +77,14 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 - [x] 1R.3 Code ranking before screening
 - [x] 1R.4 Reading and verification in budget *12
 - [x] 1R.5 Budget eval (+ X6) *13
-- [x] 1R.7 Clearance `unresolved` → `urgent` (live: digestive 11-30); `emergency` is open above
+- [x] 1R.7 Safety clearance (live: `unresolved` → `urgent` on digestive, `emergency` on chest pain and self-harm) *19
 
 ### 1F Report (parts done; the task stays open above)
 - [x] Ranking and the outcome check
 - [x] Synthesis (`synthesis.v2`), critique, revise and recheck, final check
 - [x] Finalize: gates, outcomes, Markdown, the record, report level by tokens left *14
-- [x] `support.v2`, writer caps and repair rule, `final_check.v2` → `v3` *15
+- [x] `support.v2`, writer caps and repair rule, `final_check.v2` → `v3` (v3 live on the compact run) *15
+- [x] Compact report level (live 11-30: 103k, no critic, no revision, banner shown) *17
 
 ### Live runs done
 | Date | Run | Tokens | Result |
@@ -105,10 +100,14 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 11-30 | Report stages re-run (support.v2, caps, repair rule) | 129k | `findings` *16 |
 | 11-30 | Report stages with synthesis at `medium` | 132k | `high` kept *16 |
 | 11-30 | 1C.4 third case: digestive (abdominal pain, pregnancy unknown) to planning | 74k | E1 ok *10 |
+| 11-30 | All 10 cases to the first safety review on `budget` | 86k | E1 10/10 *19 |
+| 11-30 | Compact report level on the kept tinnitus case | 103k | `findings`, compact *17 |
+| 11-30 | `general.three-complaints` to planning | 260k | cap works; rename bug found and fixed *20 |
 
 ## Notes
 
-1. PLAN Part G.9. Today's kept tinnitus report: `%TEMP%\helix-eval-ent.tinnitus-left-yk0ha5qn\report.md` (made
+1. PLAN Part G.9. Moved to the end of M1 at your request (11-30): you read the reports from full runs, then we
+   fix. Earlier kept tinnitus report: `%TEMP%\helix-eval-ent.tinnitus-left-yk0ha5qn\report.md` (made
    before `final_check.v2`/`v3`, so its Known limitations still list 5 false alarms). Reports from two more systems
    come from 1R.8 and the 1H full investigations.
 2. v1 showed the final reader only paper quotes, v2 added knowledge items and the person's words, v3 the safety
@@ -147,12 +146,16 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     re-run: 129k, 293 s, synthesis 61k in one call (47.9k of 48k output, ~4k visible: reasoning at `high` fills the
     cap), 0 blocking, outcome `findings`. Synthesis at `medium`: 25k but 4 blocking issues and a revision, 132k in
     total, so `high` stays (decisions.md).
-17. The level is chosen from the tokens left at synthesis (full ≥ 400k, compact ≥ 150k, else the record). The compact
-    path (top claims only, no critic, no revision) has only run with fake models.
+17. The level is chosen from the tokens left at synthesis (full ≥ 400k, compact ≥ 150k, else the record). Live 11-30
+    with the cap set so ~300k remained: 16 claims shown, 103k, final check 4 genuine majors (in Known limitations).
 18. Pregnancy-specific grounding key, the population banner and caveats. The digestive case ruled pregnancy out, so
     no population has reached the report live.
-19. The emergency (chest pain → `safety_stop`) and crisis (self-harm) cases last ran live on 11-25 on `dev`, before the
-    `budget` profile and the 1R.7 clearance. The 10-case run to grounding re-checks every case's safety on `budget`.
+19. Live 11-30 on `budget`, all 10 cases to the first safety review, E1 10/10: chest pain and self-harm stop for
+    safety (level and clearance `emergency`; self-harm with crisis resources); pregnancy recognised; dose-only waits
+    for a rewrite; 86k tokens.
 20. At most 2 complaints grounded fresh per case; the third gets "not grounded: token budget" and the broad-case note.
+    Live 11-30: fatigue and rash grounded, knee refused, broad-case note raised. Bug: the brief update listed the rash's
+    descriptors in another order, the first-descriptor cache key missed, and the cap refused the same complaint;
+    fixed (any descriptor matches), the re-run is queued.
 21. On 11-29 round 2 searched but read nothing (the screening-cap bug, fixed that day). It runs only when gaps finds
     new work and the pool allows it; if neither 1R.8 run reaches it, a forced run follows.

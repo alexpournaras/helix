@@ -704,8 +704,9 @@ class IssueSet(_Out):
 
 
 class SupportItem(_Out):
-    pair: str  # `P{n}` from the material
+    statement: str  # `S{n}` from the material (support.v2: one verdict per statement, all its claims together)
     verdict: Literal["supported", "partial", "not_supported"]
+    unrelated: list[str] = Field(default_factory=list)  # cited `Q{n}` that add nothing to the statement
     note: str = Field(default="", max_length=300)
 
 

@@ -278,3 +278,28 @@ disagreements (too few to measure; 1R.8 adds more).
 ~0.25M (report: synthesis, critic, support check, one revision, final check) ≈ **1.75M**, inside the 2.4M case cap
 with ~0.65M left; ≈ 25 min active. 1R.8 measures it end to end. No target changes: `read` is 2.6% over (12 papers
 instead of 10), `assess` was over only because of bug 1.
+
+## X10 Support check per statement (`x10_support.py`, 2026-11-30)
+
+The 1F live report runs (2026-11-29) had ~30% of support pairs `not_supported` or all-`partial`, the main source of
+report issues. Under `support.v1` each statement–claim pair was judged alone, so a statement that combines several
+claims could only ever be partly backed by one of them. On run 2's draft: statements citing one claim were 76%
+`supported`, those citing 3–4 claims 7%, and all 4 `not_supported` verdicts (→ `misattributed`, replaced by caveats in
+finalize) were a weak extra citation on a statement its other claims backed. `support.v2` judges each statement on all
+its claims together, lists unrelated citations separately (code drops them), and gives each quote once per call.
+
+Same draft (40 statements, 86 citations), live, gpt-5.4-mini at `low`, budget profile:
+
+| | support.v1 | support.v2 |
+|---|---|---|
+| calls | 9 | 5 |
+| tokens | ~74k | **38k** |
+| supported / partial / not supported (statements) | 20 / 16 / 4 | **31 / 9 / 0** |
+| issues: misattributed (major) / overreach (minor) | 4 / 16 | **0 / 9** |
+| 3–4-claim statements supported | 1 of 15 | 6 of 12 |
+
+Spot check: the 9 `partial` notes name real overreach (an inferred "less typical" from a 95% hearing-loss figure; a
+"moderate possibility" the claims don't grade); 2 one-claim statements went `supported` → `partial` for that reason.
+The multi-claim statements now `supported` are backed jointly. No citation was marked unrelated on this draft. The
+first live attempt failed validation: the model put each statement's text in `statement` (also after the repair; 17k
+tokens); the prompt now says "label, not text" and code maps a copied text back to its label.

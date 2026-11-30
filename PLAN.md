@@ -1171,7 +1171,7 @@ Statement { text, kind, claim_ids[], seg_ids[], item_ids[], safety_flag | null }
 
 ### B8.25 critique (panel + support check + regexes)
 
-**Budget:** one combined critic (`critic.combined`, B17.5 item 8) with all three checklists below; the support check is batched 20 pairs per call (item 7); the regexes are unchanged.
+**Budget:** one combined critic (`critic.combined`, B17.5 item 8) with all three checklists below; the support check is batched about 20 cited claims per call (item 7); the regexes are unchanged.
 
 **Critics:**
 
@@ -1181,9 +1181,10 @@ Statement { text, kind, claim_ids[], seg_ids[], item_ids[], safety_flag | null }
 | Clinical safety reviewer | B opus | ignored red flags, unsafe recommendations, instructions or doses, diagnostic language, missing medical-attention items, missing special-population caveats |
 | Reasoning and bias reviewer | A sol | missed alternatives, anchoring, inconsistency, missing information |
 
-**Support check.** Each statement–claim pair is checked by A sol and B sonnet with paragraph context. The most cautious result wins:
+**Support check** (`support.v2`). Each statement is checked against all of its cited claims together (quotes with paragraph context) by A sol and B sonnet; the model also lists cited claims unrelated to the statement. The most cautious verdict wins; a citation is unrelated only if every member says so, and code then removes it when the statement keeps another claim:
 - `not_supported` → a misattributed issue (major);
-- all pairs `partial` → an overreach issue (minor).
+- `partial` → an overreach issue (minor).
+(`support.v1` checked each statement–claim pair alone, so multi-claim statements were almost never `supported`: X10.)
 
 **Regexes:**
 - **Diagnostic language:** `\b(you have|you are suffering from|the diagnosis is|is diagnosed with|definitely caused by)\b`.
@@ -1668,7 +1669,7 @@ These are new code (task 1R). Each has its own prompt or schema version where it
    - **Compact checked report:** when the remaining tokens can't cover the full path: synthesis with the top claims only (≤ 3 per hypothesis and direction), the support check and the regexes, no revision, the final check. Marked "compact" in the banner.
    - **Record:** built by code from stored data, no model call (B8.28 "The record").
    - **Gates:** an unresolved **safety** issue (from the safety critic, the final check or the regexes) → outcome `safety_stop` with the safety report; any other unresolved **critical** issue that removing the statement doesn't fix → outcome `incomplete` (record). Isolated unsupported statements are removed and the support check re-run on what changed; a report with an unresolved critical issue is never published as `findings`. "Removing the statement fixes it" when the issue names one statement and isn't about something missing; a critical or major safety issue that removal can't fix gives `safety_stop` (decisions.md 2026-11-30).
-7. **Batched support check.** Statement–claim pairs are checked 20 per call at `low`. Pairs where the statement contains a number, a certainty word or a population term go first; a `not_supported` result is an issue as in B8.25.
+7. **Batched support check.** Statements with their cited claims are checked about 20 claims per call at `low` (a statement is never split; each quote is given once per call). Statements that contain a number, a certainty word or a population term go first; a `not_supported` result is an issue as in B8.25.
 8. **One combined critic.** `critic.combined` (prompt `critic.combined.v1`) returns one `IssueSet` covering the three B8.25 checklists. The regexes (diagnostic language, absence overstatement, dose or instruction) run in code as before.
 9. **A second round from the pool** (`loop.max_rounds: 2`). After round 1, the gaps step decides as in B8.22 (novelty and new work). Round 2 runs only if, in addition, the pool holds at least `loop.round2_min_pool` (260k, about 3 papers plus their screening and mapping). Round 2 is targeted: the gaps step's accepted queries and new hypotheses (≤ 2), **targeted citation chasing** (backward references and Europe PMC citing papers of the `snowball.max_seeds` (3) papers with the highest weight, ≤ 30 per seed, prioritised by B8.9), ≤ 100 new abstracts screened, and up to `selection.round2_max_papers` (6) new papers, fewer if the pool is smaller (one paper ≈ 65k). Fit, analysis and gaps re-run only for changed hypotheses. Then synthesis. A case therefore reads 10 papers, or up to 16 when round 1 left room and found something worth following.
 10. **Several complaints.** Grounding order: the chief complaint first, then complaints whose body system or special population adds universal-floor rules, then the rest. Complaints with a cached grounding are always used (no cost). At most `grounding.max_new_complaints` (2) are grounded fresh per case; any further complaint gets a grounding gap with the reason "not grounded: token budget" and relies on the floor, its pack and proposed items. When this happens, the case page and the report say the problem is broad for one investigation and suggest a separate investigation for the other complaints.

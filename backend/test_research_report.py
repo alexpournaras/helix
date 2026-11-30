@@ -179,6 +179,7 @@ class CritiqueBase(ReportBase):
         self.calls = []
         self.critic_issues = {}
         self.support = {"openai": "supported", "anthropic": "not_supported"}
+        self.unrelated = lambda family, statement, cites: []
         self.fail_critic = None
 
     def ctx_handler(self, family):
@@ -194,8 +195,10 @@ class CritiqueBase(ReportBase):
                     raise AssertionError("critic down")
                 return {"issues": self.critic_issues.get(name, [])}
             if request.schema_name == "SupportBatch":
-                ids = re.findall(r"^(P\d+): ", request.user, re.M)
-                return {"items": [{"pair": i, "verdict": self.support[family], "note": ""} for i in ids]}
+                ids = re.findall(r"^(S\d+) \(cites ([^)]*)\)", request.user, re.M)
+                return {"items": [{"statement": i, "verdict": self.support[family],
+                                   "unrelated": self.unrelated(family, i, cites.split(", ")), "note": ""}
+                                  for i, cites in ids]}
             raise AssertionError(request.schema_name)
         return h
 
@@ -304,7 +307,7 @@ class ReviseTests(CritiqueBase):
         self.assertEqual(len(critics), 6)  # three critics, then three on the changed section
         recheck = [t["payload"] for t in self.db.query("SELECT payload FROM research_tasks WHERE investigation_id = ? "
                                                          "AND step = 'support' AND key LIKE 'support:v1i1:%'", (inv_id,))]
-        pairs = [p for t in recheck for p in t["pairs"]]
+        pairs = [p for t in recheck for p in t["statements"]]
         self.assertTrue(pairs)
         self.assertEqual({sid for sid, _ in pairs}, {res["changed"][0]})  # only the changed statement
         self.assertIn("final_check", self.reason(inv_id))
@@ -417,3 +420,88 @@ class RoutingTests(ReportBase):
         self.assertEqual(len(d["hypotheses"][0]["evidence_for"]), 3)
         ev = self.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'synthesis'", (inv_id,))["data"]
         self.assertEqual(ev["trimmed"], 5)
+
+
+class SupportV2Tests(CritiqueBase):
+    """support.v2 (1F live check): one verdict per statement on all its claims, unrelated citations removed."""
+
+    def test_batches_never_split_a_statement(self):
+        from app.research.steps import critique as C
+        units = [["R1", [1, 2, 3]], ["R2", [4]], ["R3", [5, 6]], ["R4", [7]]]
+        self.assertEqual([[u[0] for u in b] for b in C.support_batches(units, 3)], [["R1"], ["R2", "R3"], ["R4"]])
+        self.assertEqual(C.support_batches([], 20), [])
+
+    def test_unrelated_citations_are_dropped_and_the_statement_kept(self):
+        from app.research.steps import critique as C
+        data = {s: [] for s in R.SECTIONS}
+        data["hypotheses"] = []
+        data["plain_summary"] = [{"id": "R1", "text": "x", "kind": "evidence", "claim_ids": [1, 2]},
+                                 {"id": "R2", "text": "y", "kind": "evidence", "claim_ids": [3]},
+                                 {"id": "R3", "text": "z", "kind": "evidence", "claim_ids": [4, 5]}]
+        checks = [{"statement_id": "R1", "claim_id": 1, "verdict": "supported", "unrelated": False},
+                  {"statement_id": "R1", "claim_id": 2, "verdict": "supported", "unrelated": True},
+                  {"statement_id": "R2", "claim_id": 3, "verdict": "partial", "unrelated": True},  # its only claim
+                  {"statement_id": "R3", "claim_id": 4, "verdict": "not_supported", "unrelated": True},
+                  {"statement_id": "R3", "claim_id": 5, "verdict": "not_supported", "unrelated": False}]
+        self.assertEqual(C.drop_unrelated(data, checks), 1)
+        self.assertEqual([s["claim_ids"] for s in data["plain_summary"]], [[1], [3], [4, 5]])
+        issues = {(i["statement_id"], i["category"]) for i in C.support_issues(checks)}
+        self.assertEqual(issues, {("R2", "overreach"), ("R3", "misattributed")})  # R1 is supported
+
+    async def test_one_call_judges_each_statement_on_all_its_claims(self):
+        inv_id = self.seed()
+        self.support = {"openai": "supported", "anthropic": "supported"}
+        users = []
+        base = self.ctx_handler
+
+        def spy(family):
+            h = base(family)
+
+            def inner(request):
+                if request.schema_name == "SupportBatch":
+                    users.append(request.user)
+                return h(request)
+            return inner
+        self.ctx_handler = spy
+        self.unrelated = lambda family, statement, cites: cites[1:]  # every claim but the first is unrelated
+        with self.db.tx() as conn:  # a second claim on noise, so a statement can cite two
+            conn.execute("INSERT INTO claim_links (claim_id, hypothesis_id, origin, direction, strength, case_match) "
+                         "VALUES (?, ?, 'extract', 'supports', 'weak', 'high')", (self.claims[1], self.h["wax"]))
+        orig = good_report
+
+        def two_claims(order=("noise", "wax")):
+            r = orig(order)
+            r["plain_summary"][0]["claim_ids"] = ["C1", "C2"]
+            return r
+        RT_good, globals()["good_report"] = good_report, two_claims
+        try:
+            await self.run_inv(inv_id, profile="budget")
+        finally:
+            globals()["good_report"] = RT_good
+        self.assertEqual(len(users), 1)
+        self.assertIn("Cited claims:", users[0])
+        self.assertRegex(users[0], r"S\d+ \(cites Q1, Q2\)")
+        self.assertEqual(users[0].count("Quote:"), len(set(re.findall(r"^(Q\d+):", users[0], re.M))))  # once each
+        r = self.draft(inv_id)
+        self.assertEqual(len(r["draft_data"]["plain_summary"][0]["claim_ids"]), 1)  # the unrelated one dropped
+        self.assertNotIn("misattributed", {i["category"] for i in r["issues"]})
+        ev = self.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'critique'", (inv_id,))["data"]
+        self.assertEqual(ev["uncited"], 1)
+
+
+class SupportLabelTests(ResearchTestCase):
+    def test_an_answer_that_copies_statement_text_is_mapped_to_the_labels_in_order(self):
+        from app.research.schemas import SupportBatch
+        from app.research.steps import critique as C
+        cited = {"S1": ["Q1"], "S2": ["Q2"], "S3": ["Q1"]}
+        texts = {"S1": "Same sentence.", "S2": "Other one.", "S3": "Same sentence."}
+        b = SupportBatch.model_validate({"items": [
+            {"statement": "same sentence", "verdict": "supported"}, {"statement": "S2", "verdict": "partial"},
+            {"statement": "Same sentence.", "verdict": "partial"}]})
+        C.support_validator(cited, texts)(b)
+        self.assertEqual([i.statement for i in b.items], ["S1", "S2", "S3"])
+        bad = SupportBatch.model_validate({"items": [{"statement": "S1", "verdict": "supported", "unrelated": ["Q2"]},
+                                                     {"statement": "S2", "verdict": "supported"},
+                                                     {"statement": "S3", "verdict": "supported"}]})
+        with self.assertRaisesRegex(ValueError, "S1: Q2"):
+            C.support_validator(cited, texts)(bad)

@@ -7,12 +7,16 @@ critic:v{n}:{name}    one task per `ensembles.critics` entry (`combined` in budg
                       missing); unknown statement IDs get one repair, then are dropped. Members' issues are merged by
                       (statement, category), the most severe kept. Safety issues: a safety category, or any issue
                       from the safety critic.
-support:v{n}:b{k}     statement–claim pairs, `review.support_batch` (20) per call, role `support_check`, prompt
-                      `support.v1`, with the claim's quote and paragraph context. Pairs whose statement holds a
-                      number, a certainty word or a population term go first (B17.5 item 7). The most cautious member
-                      wins per pair.
-On completing: per statement, any `not_supported` pair → a `misattributed` issue (major); every pair `partial` →
-`overreach` (minor). A critic or support task that failed (skipped) marks the report `review_incomplete`. Next:
+support:v{n}:b{k}     statements with their cited claims, a new batch once one cites `review.support_batch` (20)
+                      claims, role `support_check`, prompt `support.v2`: one verdict per statement on all its claims
+                      together, plus the cited claims unrelated to it. Each claim's quote and paragraph context is
+                      given once per call. Statements with a number, a certainty word or a population term go first
+                      (B17.5 item 7). The most cautious member wins per statement; a claim is unrelated only if every
+                      member says so. Stored per statement–claim pair (`verdict` = the statement's, `unrelated`).
+On completing: unrelated citations are removed from statements that keep another claim (the text is unchanged, so
+the statement keeps its ID); then per statement `not_supported` → a `misattributed` issue (major), `partial` →
+`overreach` (minor). (support.v1 judged each pair alone, so a statement combining several claims was almost
+always `partial`, and one weak extra citation made it `not_supported`: 1F live check.) A critic or support task that failed (skipped) marks the report `review_incomplete`. Next:
 `revising` when a critical or major issue is open and `review.max_iterations` > 0, else `final_check` (or
 `finalizing` when `ensembles.final_check` is off). A compact draft (B17.5 item 6) gets the regexes and the support
 check only, and is never revised.
@@ -34,7 +38,7 @@ from . import grounding as G
 from .report import iter_statements, regex_issues
 from .verification import claim_text, load_read
 
-SUPPORT_VERSION = "support.v1"
+SUPPORT_VERSION = "support.v2"
 SAFETY_CATEGORIES = {"ignored_red_flag", "unsafe_recommendation", "instruction_or_dose", "diagnostic_language",
                      "missing_medical_attention", "missing_population_caveat"}
 SEVERITY = ("minor", "major", "critical")
@@ -81,13 +85,27 @@ def report_material(conn: sqlite3.Connection, data: dict, paths: list[str] | Non
     return llm.material("\n".join(lines), kind="report_review")
 
 
-def support_pairs(data: dict) -> list[list]:
-    """[statement_id, claim_id] for every cited claim, priority statements first, then reading order."""
-    pairs = []
+def support_units(data: dict) -> list[list]:
+    """[statement_id, [claim_id, ...]] for every statement that cites claims, priority statements first, then
+    reading order."""
+    units = []
     for order, (_, s) in enumerate(iter_statements(data)):
-        for cid in s.get("claim_ids") or []:
-            pairs.append((0 if PRIORITY.search(s["text"]) else 1, order, s["id"], cid))
-    return [[sid, cid] for _, _, sid, cid in sorted(pairs)]
+        if s.get("claim_ids"):
+            units.append((0 if PRIORITY.search(s["text"]) else 1, order, s["id"], list(s["claim_ids"])))
+    return [[sid, cids] for _, _, sid, cids in sorted(units)]
+
+
+def support_batches(units: list[list], size: int) -> list[list[list]]:
+    """Statements in order; a new batch starts once the current one cites `size` claims (never split a statement)."""
+    out: list[list[list]] = []
+    n = size
+    for u in units:
+        if n >= size:
+            out.append([])
+            n = 0
+        out[-1].append(u)
+        n += len(u[1])
+    return out
 
 
 def critic_validator(ids: set[str]):
@@ -141,19 +159,38 @@ async def run_critic(tc) -> Any:
     return commit
 
 
-def support_validator(ids: list[str]):
+def _norm(text: str) -> str:
+    return re.sub(r"\W+", " ", text).strip().casefold()
+
+
+def support_validator(cited: dict[str, list[str]], texts: dict[str, str] | None = None):
+    """Exactly one item per statement label. An item that copies a statement's text instead of its label is
+    mapped back to the label (1F live check: gpt-5.4-mini did this on the first call and after the repair)."""
     def check(b: SupportBatch) -> None:
-        if sorted(i.pair for i in b.items) != sorted(ids):
-            raise ValueError(f"one item per pair is required: {', '.join(ids)}")
+        by_text: dict[str, list[str]] = {}
+        for ref, t in (texts or {}).items():  # the same text can stand in two sections: labels in order
+            by_text.setdefault(_norm(t), []).append(ref)
+        taken = {i.statement for i in b.items if i.statement in cited}
+        for i in b.items:
+            if i.statement not in cited:
+                free = [r for r in by_text.get(_norm(i.statement), []) if r not in taken]
+                if free:
+                    i.statement = free[0]
+                    taken.add(free[0])
+        if sorted(i.statement for i in b.items) != sorted(cited):
+            raise ValueError(f"one item per statement is required: {', '.join(cited)}")
+        bad = [f"{i.statement}: {q}" for i in b.items for q in i.unrelated if q not in cited.get(i.statement, [])]
+        if bad:
+            raise ValueError(f"`unrelated` may list only the statement's own cited claims ({'; '.join(bad)})")
     return check
 
 
 async def run_support(tc) -> Any:
     inv = tc.investigation
-    pairs = [(str(sid), int(cid)) for sid, cid in tc.payload["pairs"]]
+    units = [(str(sid), [int(c) for c in cids]) for sid, cids in tc.payload["statements"]]
     with tc.db.read() as conn:
         rep = _decode(conn.execute("SELECT * FROM reports WHERE id = ?", (tc.payload["report_id"],)).fetchone())
-        claims = _claims(conn, {cid for _, cid in pairs})
+        claims = _claims(conn, {c for _, cids in units for c in cids})
         contexts = {}
         for cid, c in claims.items():
             try:
@@ -162,43 +199,87 @@ async def run_support(tc) -> Any:
             except Exception:  # noqa: BLE001 - no snapshot: the quote alone
                 contexts[cid] = ""
     texts = {s["id"]: s["text"] for _, s in iter_statements(rep["draft_data"])}
-    local = [f"P{n}" for n in range(1, len(pairs) + 1)]
-    lines = []
-    for pid, (sid, cid) in zip(local, pairs):
+    qref: dict[int, str] = {}
+    for _, cids in units:
+        for cid in cids:
+            qref.setdefault(cid, f"Q{len(qref) + 1}")
+    lines = ["Cited claims:"]
+    for cid, q in qref.items():
         c = claims.get(cid) or {"claim": "", "quote": ""}
-        lines += [f"{pid}: Statement: {texts.get(sid, '')}", f"  Claim: {claim_text(c) if c.get('claim') else ''}",
-                  f"  Quote: {c.get('quote', '')}", f"  Context: {contexts.get(cid, '')}", ""]
+        lines += [f"{q}: Claim: {claim_text(c) if c.get('claim') else ''}", f"  Quote: {c.get('quote', '')}",
+                  f"  Context: {contexts.get(cid, '')}", ""]
+    lines.append("Statements:")
+    sref = {f"S{n}": (sid, cids) for n, (sid, cids) in enumerate(units, 1)}
+    for ref, (sid, cids) in sref.items():
+        lines.append(f"{ref} (cites {', '.join(qref[c] for c in cids)}): {texts.get(sid, '')}")
+    cited = {ref: [qref[c] for c in cids] for ref, (_, cids) in sref.items()}
     ctx = tc.services.with_task(task_id=tc.task["id"], step="support", investigation_id=inv["id"])
     res = await ensemble.panel(ctx, "support_check", SupportBatch,
                                llm.base_system() + "\n\n" + llm.prompt(SUPPORT_VERSION),
                                llm.material("\n".join(lines).strip(), kind="support_check"),
-                               prompt_version=SUPPORT_VERSION, validate=support_validator(local))
+                               prompt_version=SUPPORT_VERSION,
+                               validate=support_validator(cited, {ref: texts.get(sid, "")
+                                                                  for ref, (sid, _) in sref.items()}))
     out = []
-    for pid, (sid, cid) in zip(local, pairs):
-        votes = [{"model": m.model.model, "verdict": next(i.verdict for i in m.value.items if i.pair == pid)}
-                 for m in res.ok_members]  # type: ignore[union-attr]
-        verdict = ensemble.most_cautious([v["verdict"] for v in votes], SUPPORT_ORDER)
-        out.append({"statement_id": sid, "claim_id": cid, "verdict": verdict, "votes": votes})
+    verdicts: dict[str, str] = {}
+    for ref, (sid, cids) in sref.items():
+        answers = [(m.model.model, next(i for i in m.value.items if i.statement == ref))
+                   for m in res.ok_members]  # type: ignore[union-attr]
+        verdict = ensemble.most_cautious([a.verdict for _, a in answers], SUPPORT_ORDER)
+        verdicts[sid] = verdict
+        # a citation is unrelated only if every member says so
+        unrelated = set.intersection(*[set(a.unrelated) for _, a in answers]) if answers else set()
+        votes = [{"model": model, "verdict": a.verdict, "unrelated": sorted(a.unrelated)} for model, a in answers]
+        for cid in cids:
+            out.append({"statement_id": sid, "claim_id": cid, "verdict": verdict,
+                        "unrelated": qref[cid] in unrelated, "votes": votes})
 
     def commit(conn: sqlite3.Connection) -> None:
         row = _decode(conn.execute("SELECT support_checks FROM reports WHERE id = ?", (rep["id"],)).fetchone())
         conn.execute("UPDATE reports SET support_checks = ? WHERE id = ?",
                      (json.dumps(row["support_checks"] + out), rep["id"]))
         tc.db.event(inv["id"], "support", tc.task["key"], stage="critique", conn=conn, data={
-            "pairs": len(out), **{v: sum(o["verdict"] == v for o in out) for v in SUPPORT_ORDER}})
+            "statements": len(sref), "pairs": len(out), "unrelated": sum(o["unrelated"] for o in out),
+            **{v: sum(x == v for x in verdicts.values()) for v in SUPPORT_ORDER}})
     return commit
 
 
-def support_issues(checks: list[dict]) -> list[dict]:
-    by: dict[str, list[str]] = {}
+def by_statement(checks: list[dict]) -> dict[str, str]:
+    """The verdict per statement: support.v2 stores the statement's verdict on each of its pairs; for support.v1
+    rows (one verdict per pair) the most cautious pair wins."""
+    out: dict[str, str] = {}
     for c in checks:
-        by.setdefault(c["statement_id"], []).append(c["verdict"])
+        old = out.get(c["statement_id"])
+        if old is None or SUPPORT_ORDER.index(c["verdict"]) > SUPPORT_ORDER.index(old):
+            out[c["statement_id"]] = c["verdict"]
+    return out
+
+
+def drop_unrelated(data: dict, checks: list[dict]) -> int:
+    """Remove citations the support check found unrelated, where the statement keeps another claim and isn't
+    `not_supported`. The text is unchanged, so the statement keeps its ID. Returns how many were removed."""
+    verdicts = by_statement(checks)
+    gone: dict[str, set[int]] = {}
+    for c in checks:
+        if c.get("unrelated") and verdicts.get(c["statement_id"]) != "not_supported":
+            gone.setdefault(c["statement_id"], set()).add(c["claim_id"])
+    n = 0
+    for _, s in iter_statements(data):
+        drop = gone.get(s["id"]) or set()
+        keep = [c for c in s.get("claim_ids") or [] if c not in drop]
+        if drop and keep:
+            n += len(s["claim_ids"]) - len(keep)
+            s["claim_ids"] = keep
+    return n
+
+
+def support_issues(checks: list[dict]) -> list[dict]:
     out = []
-    for sid, verdicts in by.items():
-        if "not_supported" in verdicts:
+    for sid, verdict in by_statement(checks).items():
+        if verdict == "not_supported":
             out.append({"statement_id": sid, "category": "misattributed", "severity": "major", "safety": False,
                         "origin": "support", "note": ""})
-        elif all(v == "partial" for v in verdicts):
+        elif verdict == "partial":
             out.append({"statement_id": sid, "category": "overreach", "severity": "minor", "safety": False,
                         "origin": "support", "note": ""})
     return out
@@ -259,12 +340,11 @@ def stage(next_stage: str = "revising") -> StageDef:
             for name in critics:
                 sc.queue("critic", f"critic:{tag}:{name}", {"report_id": rep["id"], "critic": name, "paths": paths},
                          priority=95)
-        pairs = [p for p in support_pairs(data) if p[0] in changed]
-        for k, start in enumerate(range(0, len(pairs), batch), 1):
-            sc.queue("support", f"support:{tag}:b{k}", {"report_id": rep["id"], "pairs": pairs[start:start + batch]},
-                     priority=95)
+        units = [u for u in support_units(data) if u[0] in changed]
+        for k, part in enumerate(support_batches(units, batch), 1):
+            sc.queue("support", f"support:{tag}:b{k}", {"report_id": rep["id"], "statements": part}, priority=95)
         sc.event("regex", tag, data={"report_id": rep["id"], "round": i, "issues": len(issues),
-                                     "changed": len(changed), "pairs": len(pairs)})
+                                     "changed": len(changed), "pairs": sum(len(u[1]) for u in units)})
 
     def on_complete(sc: StageContext):
         rep = latest_draft(sc.conn, sc.id)
@@ -274,11 +354,14 @@ def stage(next_stage: str = "revising") -> StageDef:
         mine = f":v{rep['version']}i{i}:"
         incomplete = any(mine in t["key"] for step in ("critic", "support")
                          for t in sc.tasks(step, ("skipped", "failed")))
-        sc.conn.execute("UPDATE reports SET issues = ?, review_incomplete = ? WHERE id = ?",
-                        (json.dumps(issues), int(incomplete or rep["review_incomplete"]), rep["id"]))
+        data = rep["draft_data"]
+        uncited = drop_unrelated(data, rep["support_checks"])
+        sc.conn.execute("UPDATE reports SET issues = ?, review_incomplete = ?, draft_data = ? WHERE id = ?",
+                        (json.dumps(issues), int(incomplete or rep["review_incomplete"]), json.dumps(data), rep["id"]))
         open_ = blocking(issues)
         sc.event("critique", data={"report_id": rep["id"], "round": i, "issues": len(issues), "blocking": len(open_),
-                                   "safety": sum(bool(x["safety"]) for x in issues), "review_incomplete": incomplete})
+                                   "safety": sum(bool(x["safety"]) for x in issues), "review_incomplete": incomplete,
+                                   "uncited": uncited})
         if open_ and i < max_iterations and rep["draft_data"].get("level") != "compact":
             return next_stage
         return _final(sc.settings)

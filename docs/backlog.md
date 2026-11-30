@@ -41,3 +41,5 @@ Deferred from PLAN v9; none is needed for the M1 gate.
   in place of the character estimate.
 - Side-by-side comparison of `quality`, `budget` and an adaptive profile on a frozen corpus (one `quality` case is
   about 16 quota days).
+
+- **Flaky test (2026-11-30):** `npm test` failed once (1 failure, name not captured) right after the 11-30 docs commit and passed in 3 reruns. Next time it fails, save the full output to find the test; likely timing in an async worker test.

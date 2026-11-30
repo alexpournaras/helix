@@ -202,34 +202,49 @@ def statement_problem(s: ReportStatement, section: str, m: Material) -> str | No
     return None
 
 
-def problems(r: Report, m: Material) -> list[str]:
-    out = []
+def problem_parts(r: Report, m: Material) -> tuple[list[str], list[str]]:
+    """(structural problems, statement problems)."""
+    structural, statements = [], []
     for section in SECTIONS:
         for i, s in enumerate(getattr(r, section)):
             if p := statement_problem(s, section, m):
-                out.append(f"{section}[{i + 1}]: {p}")
+                statements.append(f"{section}[{i + 1}]: {p}")
     keys = [h.key for h in r.hypotheses]
     if keys != m.order:
-        out.append(f"hypotheses must be exactly these keys in this order: {', '.join(m.order)}")
+        structural.append(f"hypotheses must be exactly these keys in this order: {', '.join(m.order)}")
     for h in r.hypotheses:
         for section in HYP_SECTIONS:
             for i, s in enumerate(getattr(h, section)):
                 if p := statement_problem(s, section, m):
-                    out.append(f"hypotheses[{h.key}].{section}[{i + 1}]: {p}")
+                    statements.append(f"hypotheses[{h.key}].{section}[{i + 1}]: {p}")
     if not r.medical_attention:
-        out.append("medical_attention must not be empty")
-    return out
+        structural.append("medical_attention must not be empty")
+    return structural, statements
+
+
+def problems(r: Report, m: Material) -> list[str]:
+    structural, statements = problem_parts(r, m)
+    return statements + structural
+
+
+# A repair costs a whole second report (~40-48k tokens, 1F live check). Code drops failing statements anyway, so the
+# first answer is repaired only for structural problems or more than this many failing statements.
+REPAIR_MIN_STATEMENT_PROBLEMS = 6
 
 
 def validator(m: Material):
-    """Strict on the first answer (one repair), lenient after: code then settles what still fails."""
+    """Strict on the first answer for structural problems or many failing statements (one repair), lenient after:
+    code then settles what still fails."""
     seen = {"n": 0}
 
     def check(r: Report) -> None:
         seen["n"] += 1
         route_all(r)
-        if seen["n"] == 1 and (found := problems(r, m)):
-            raise ValueError("; ".join(found[:20]))
+        if seen["n"] > 1:
+            return
+        structural, statements = problem_parts(r, m)
+        if structural or len(statements) >= REPAIR_MIN_STATEMENT_PROBLEMS:
+            raise ValueError("; ".join((statements + structural)[:20]))
     return check
 
 

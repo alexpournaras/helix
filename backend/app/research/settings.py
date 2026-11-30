@@ -354,8 +354,8 @@ BUDGET_ROLES: dict[str, tuple[str, int]] = {
     "plan": ("medium", 16000), "plan.consolidate": ("medium", 16000), "queries": ("low", 8000),
     "screen": ("low", 8000), "read.assess": ("medium", 8000), "read.claims": ("medium", 32000),
     "verify": ("medium", 8000), "verify.second": ("high", 8000), "map": ("low", 8000), "fit": ("medium", 16000),
-    "analysis": ("medium", 16000), "gaps": ("medium", 16000), "synthesis": ("high", 32000),
-    "revise": ("high", 32000), "critic.combined": ("medium", 16000), "support_check": ("low", 8000),
+    "analysis": ("medium", 16000), "gaps": ("medium", 16000), "synthesis": ("high", 48000),
+    "revise": ("high", 48000), "critic.combined": ("medium", 16000), "support_check": ("low", 8000),
     "final_check": ("high", 16000), "pack_draft": ("high", 32000),
 }
 

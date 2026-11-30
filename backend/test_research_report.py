@@ -505,3 +505,26 @@ class SupportLabelTests(ResearchTestCase):
                                                      {"statement": "S3", "verdict": "supported"}]})
         with self.assertRaisesRegex(ValueError, "S1: Q2"):
             C.support_validator(cited, texts)(bad)
+
+
+class RepairThresholdTests(ReportBase):
+    """A repair is a whole second report: only structural problems or many failing statements get one."""
+
+    async def test_a_few_failing_statements_are_dropped_without_a_repair(self):
+        inv_id = self.seed()
+        r = good_report()
+        r["hypotheses"][1]["evidence_against"] = [st("An inference with no claim.", "inference")]
+        r["plain_summary"].append(st("Evidence with no claim.", "evidence"))
+        self.answers = [r]
+        await self.run_inv(inv_id)
+        self.assertEqual(len(self.users), 1)
+        d = self.draft(inv_id)["draft_data"]
+        self.assertEqual((len(d["plain_summary"]), d["hypotheses"][1]["evidence_against"]), (1, []))
+
+    async def test_many_failing_statements_get_one_repair(self):
+        inv_id = self.seed()
+        r = good_report()
+        r["plain_summary"] += [st(f"Evidence {n} with no claim.", "evidence") for n in range(R.REPAIR_MIN_STATEMENT_PROBLEMS)]
+        self.answers = [r, good_report()]
+        await self.run_inv(inv_id)
+        self.assertEqual(len(self.users), 2)

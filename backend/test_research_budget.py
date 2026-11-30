@@ -148,7 +148,7 @@ class RoleOutputCapTests(ResearchTestCase):
                               prices=PriceTable(), step="test")
         await llm.complete_json(ctx, "verify", Out, "", "a", prompt_version="t.v1")
         await llm.complete_json(ctx, "synthesis", Out, "", "b", prompt_version="t.v1")
-        self.assertEqual([r.max_output_tokens for r in p.requests], [8000, 32000])
+        self.assertEqual([r.max_output_tokens for r in p.requests], [8000, 48000])  # synthesis 48k (decisions 2026-11-30)
         self.assertEqual([r.effort for r in p.requests], ["medium", "high"])
 
 

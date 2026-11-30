@@ -19,7 +19,7 @@ to planning (tinnitus 169k, headache 46k tokens). Live check 1R.5 (a) to `readin
 | Day (UTC) | Live (OpenAI, ≤ 2.4M via the ledger) | Offline (no model calls) |
 |---|---|---|
 | **Sun 11-29** | Done: 1R.5 (b) re-run to `gaps`, 1.39M, two rounds (X6 in `docs/spikes.md`) | Done: 4 bug fixes from the live check (confirm limit, screening cap vs reading, `papers_read`, screening batch order); 1F ranking, synthesis, critique, revise + recheck, final check (fake-model tests) |
-| **Mon 11-30** | Done: X10 support check (~55k); report re-runs on the kept tinnitus case (129k at `high`, 132k with synthesis at `medium`: `high` kept); 1C.4 third case, digestive, to planning (74k). ~0.42M used | Done: 1F finalize; `support.v2`; writer caps 48k and repair rule; `final_check.v2` → `v3`; progress.md reorganised (left to do / waiting / done / notes) |
+| **Mon 11-30** | Done: X10 support check (~55k); report re-runs on the kept tinnitus case (129k at `high`, 132k with synthesis at `medium`: `high` kept); 1C.4 third case, digestive, to planning (74k). 389k used | Done: 1F finalize; `support.v2`; writer caps 48k and repair rule; `final_check.v2` → `v3`; progress.md reorganised (left to do / waiting / done / notes) |
 | **Tue 12-01** | Spare (re-runs after report fixes, replay first) | 1F end-to-end tests with fake models; human checkpoint after 1F: read the report |
 | **Wed 12-02** | **1R.8 case day 1:** a new complaint from start to report (cold grounding cache) | 1G: research API (incl. the knowledge-cache clear endpoint), UI tabs |
 | **Thu 12-03** | **1R.8 case day 2:** a complaint with cached grounding (warm) | 1G |

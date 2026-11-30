@@ -19,7 +19,7 @@ live**. Fake-model tests guard regressions but are never proof.
 ## Waiting for live runs
 
 One live block per day, asked first; 2.4M per UTC day through the ledger (`npm run research:quota`); synthetic cases
-only. Day-by-day order: `docs/plan-next-days.md`.
+only. The order is decided day by day.
 
 | Run | Tokens (estimate) | For |
 |---|---|---|

@@ -1513,7 +1513,7 @@ This section is the full specification of the default profile. **Where B6, B8 or
 
 Real health text never goes to the `shared_synthetic` project: OpenAI asks users not to send sensitive information in shared traffic, and the B16 privacy rules forbid it. A real case costs about **$5–6 at list price** in `private_real` (`gpt-5.4-mini` $0.75 per 1M input, $4.50 per 1M output; about $3 per 1M blended, measured on X9), and nothing extra in `shared_synthetic` while it stays under the quota.
 
-**If the programme changes** (the quota shrinks or ends): development continues with fake models and replays; live runs move to a billed project with a USD ceiling in the ledger, or to `dev_ollama` for the stages a local model passes (`docs/model-comparison.md`). The ceiling value is a setting (`quota.daily_ceiling_tokens`), so a different quota needs no code change.
+**If the programme changes** (the quota shrinks or ends): development continues with fake models and replays; live runs move to a billed project with a USD ceiling in the ledger, or to `dev_ollama` for the stages a local model passes. The ceiling value is a setting (`quota.daily_ceiling_tokens`), so a different quota needs no code change.
 
 **Why the change from v7** (measured, X9 run 2, 2026-11-27, `eval/spikes/results/x9/x9.sqlite3`): 6 guidelines used 2.13M tokens, about 355k per guideline. `grounding.extract` (dual, 18 calls) used 0.73M: 17.6k input and 20.3k output per call. `grounding.verify` (two-member panel, 10 attestations per call, 317 calls) used 1.40M: 2.1k input and 2.4k output per call. **Output (mostly reasoning) was larger than input,** so effort, the number of ensemble members and the size of what is sent matter more than the number of calls. The v7 structure was estimated at 10–20M+ tokens per case on `gpt-5.4-mini` and about 38M on `quality`.
 
@@ -1577,7 +1577,7 @@ quota:                                     # in every profile (B15 defaults); th
 
 ### B17.3 Roles in `budget`
 
-Every role uses `gpt-5.4-mini` (the model the quota covers; `docs/model-comparison.md`); eval runs use the dated snapshot pinned in `quota.model_pin`. One member per role unless stated. Two calls to the same model differ only by effort, so they are recorded as **`independence: same_model`** (a new value, alongside `same_family` and `cross_family`), which the report states (B8.28 banner). `low` has to pass a probe before 1R.1 is done (`research:doctor --probe`; so far `medium` and `high` are probed).
+Every role uses `gpt-5.4-mini` (the model the quota covers); eval runs use the dated snapshot pinned in `quota.model_pin`. One member per role unless stated. Two calls to the same model differ only by effort, so they are recorded as **`independence: same_model`** (a new value, alongside `same_family` and `cross_family`), which the report states (B8.28 banner). `low` has to pass a probe before 1R.1 is done (`research:doctor --probe`; so far `medium` and `high` are probed).
 
 | Role | Effort | Members | Max output | Notes |
 |---|---|---|---|---|

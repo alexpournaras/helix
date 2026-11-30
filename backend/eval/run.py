@@ -331,7 +331,7 @@ async def run_case(case: EvalCase, *, mode: Mode, factory: Callable, recordings:
         with transport.use_transport(_transport(mode, recordings)):
             worker = Worker(db, pipeline, services=ctx, max_parallel=8)
             if resume is not None:
-                inv_id = reopen(db, resume_stage)
+                inv_id = reopen(db, resume_stage, overlay)
             else:
                 inv_id = db.create_investigation(case.problem_text, profile=case.profile,
                                                  settings_snapshot=ctx.settings.model_dump(mode="json"),
@@ -381,15 +381,20 @@ async def run_case(case: EvalCase, *, mode: Mode, factory: Callable, recordings:
             shutil.rmtree(tmp, ignore_errors=True)
 
 
-def reopen(db: ResearchDB, stage: str) -> int:
-    """The kept folder's one investigation, active again at `stage` (outcome, error and stop reason cleared)."""
+def reopen(db: ResearchDB, stage: str, overlay: dict | None = None) -> int:
+    """The kept folder's one investigation, active again at `stage` (outcome, error and stop reason cleared). The
+    command line's settings overlay is merged into its saved settings, which the stages read (guards, budget)."""
     rows = db.query("SELECT id FROM investigations ORDER BY id")
     if len(rows) != 1:
         raise ValueError(f"A resumed data folder must hold one investigation, not {len(rows)}.")
     inv_id = rows[0]["id"]
     from app.research.db import now
+    extra = {}
+    if overlay:
+        snap = db.investigation(inv_id)["settings_snapshot"] or {}
+        extra["settings_snapshot"] = S.deep_merge(snap, overlay)
     db.update_investigation(inv_id, status="active", stage=stage, outcome=None, error=None, stop_reason=None,
-                            waiting_for=None, active_since=now())
+                            waiting_for=None, active_since=now(), **extra)
     return inv_id
 
 

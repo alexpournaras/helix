@@ -262,3 +262,12 @@ class ResumeTests(ResearchTestCase):
         self.db.create_investigation("Synthetic case.", profile="budget", synthetic=True, settings_snapshot={})
         with self.assertRaises(ValueError):
             R.reopen(self.db, "synthesis")
+
+    def test_reopen_applies_the_command_line_overlay_to_the_saved_settings(self):
+        # The stages read guards and budgets from the saved snapshot, so `--set guards.max_tokens=…` must reach it.
+        from eval import run as R
+        iid = self.db.create_investigation("Synthetic case.", profile="budget", synthetic=True,
+                                           settings_snapshot={"guards": {"max_tokens": 2400000, "reserve": 0}})
+        R.reopen(self.db, "synthesis", {"guards": {"max_tokens": 1690000}})
+        self.assertEqual(self.db.investigation(iid)["settings_snapshot"]["guards"],
+                         {"max_tokens": 1690000, "reserve": 0})

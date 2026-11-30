@@ -7,7 +7,6 @@ live**. Fake-model tests guard regressions but are never proof.
 ## Left to do (M1)
 
 - [ ] 1F Report: a special population carried through to the report live (`pregnancy.heartburn-pregnant`) *18
-- [ ] 1R.2 Grounding reuse: the any-descriptor match (fix from the cap's live run) live *20
 - [ ] 1R.6 Second round: round-2 reading, citation chasing and the re-fit live *21
 - [ ] 1R.8 End-to-end quota validation: two full cases to the report, cold and warm grounding cache *3
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
@@ -24,7 +23,6 @@ only. Day-by-day order: `docs/plan-next-days.md`.
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| `general.three-complaints` to planning again (the renamed rash must now reuse its grounding) | ~0.2M | 1R.2 |
 | 1R.8 case day 1: `pregnancy.heartburn-pregnant` from start to report (new complaint, cold cache) | ≤ 2.4M | 1R.8, 1F, maybe 1R.6 |
 | 1R.8 case day 2: a complaint with cached grounding (warm) | ≤ 2.4M | 1R.8 |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
@@ -73,7 +71,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 ### 1R Budget rework (PLAN B17)
 - [x] 1R.0 Daily quota ledger
 - [x] 1R.1 Budget profile and stage budgets
-- [x] 1R.2 Grounding reuse itself (live: tinnitus 11-29, digestive 11-30); the cap is open above
+- [x] 1R.2 Grounding reuse and the 2-new-groundings cap (live 11-29 and 11-30) *20
 - [x] 1R.3 Code ranking before screening
 - [x] 1R.4 Reading and verification in budget *12
 - [x] 1R.5 Budget eval (+ X6) *13
@@ -103,6 +101,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 11-30 | All 10 cases to the first safety review on `budget` | 86k | E1 10/10 *19 |
 | 11-30 | Compact report level on the kept tinnitus case | 103k | `findings`, compact *17 |
 | 11-30 | `general.three-complaints` to planning | 260k | cap works; rename bug found and fixed *20 |
+| 11-30 | `general.three-complaints` re-run with the fix | 81k | renamed complaints reuse; all 3 grounded *20 |
 
 ## Notes
 
@@ -156,6 +155,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 20. At most 2 complaints grounded fresh per case; the third gets "not grounded: token budget" and the broad-case note.
     Live 11-30: fatigue and rash grounded, knee refused, broad-case note raised. Bug: the brief update listed the rash's
     descriptors in another order, the first-descriptor cache key missed, and the cap refused the same complaint;
-    fixed (any descriptor matches), the re-run is queued.
+    fixed (any descriptor matches). Re-run: the rash came back as `elbow_rash` with Psoriasis first and reused its
+    grounding; the knee took the free slot; 81k tokens.
 21. On 11-29 round 2 searched but read nothing (the screening-cap bug, fixed that day). It runs only when gaps finds
     new work and the pool allows it; if neither 1R.8 run reaches it, a forced run follows.

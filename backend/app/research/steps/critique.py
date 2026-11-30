@@ -36,6 +36,7 @@ from ..pipeline import StageContext, StageDef, StepDef
 from ..schemas import IssueSet, SupportBatch
 from . import grounding as G
 from .report import iter_statements, regex_issues
+from .safety import person_text, segments
 from .verification import claim_text, load_read
 
 SUPPORT_VERSION = "support.v2"
@@ -64,22 +65,33 @@ def _claims(conn: sqlite3.Connection, ids: set[int]) -> dict[int, dict]:
         f"SELECT * FROM evidence_claims WHERE id IN ({','.join('?' * len(ids))})", sorted(ids))}
 
 
+def _items(conn: sqlite3.Connection, ids: set[int]) -> dict[int, dict]:
+    if not ids:
+        return {}
+    return {r["id"]: _decode(r) for r in conn.execute(
+        f"SELECT * FROM knowledge_items WHERE id IN ({','.join('?' * len(ids))})", sorted(ids))}
+
+
 def report_material(conn: sqlite3.Connection, data: dict, paths: list[str] | None = None) -> str:
     """The draft as the critics see it: every statement (or those under `paths`, a recheck) with its ID, section,
-    kind and citations, then the cited claims and the safety flags."""
+    kind and citations, then the cited claims, the cited knowledge items and the safety flags."""
     cited: set[int] = set()
+    items: set[int] = set()
     lines = [f"Hypotheses are {'ranked' if data.get('ranked') else 'considered, not ranked'}; outcome check: "
              f"{data.get('outcome_check')}.", "", "Report statements:"]
     for path, s in iter_statements(data):
         if paths is not None and path not in paths:
             continue
         cited.update(s.get("claim_ids") or [])
+        items.update(s.get("item_ids") or [])
         refs = [f"claim {c}" for c in s.get("claim_ids") or []] + list(s.get("seg_ids") or []) + \
                [f"item {k}" for k in s.get("item_ids") or []] + list(s.get("flag_ids") or [])
         lines.append(f"{s['id']} [{path}; {s['kind']}; cites {', '.join(refs) or 'nothing'}] {s['text']}")
     lines += ["", "Cited claims:"]
     for cid, c in _claims(conn, cited).items():
         lines.append(f"claim {cid}: {claim_text(c)} | design {c.get('design') or 'unknown'} | quote: {c['quote']}")
+    lines += ["", "Cited knowledge items:", *[f"item {k}: [{it['origin']}, {it['trust']}, {it['kind']}] {it['text']}"
+                                               for k, it in _items(conn, items).items()]]
     lines += ["", "Safety review:", *[f"{k}: {v.get('flag')}: {v.get('reason')}"
                                       for k, v in (data.get("safety_flags") or {}).items()]]
     return llm.material("\n".join(lines), kind="report_review")
@@ -371,18 +383,30 @@ def stage(next_stage: str = "revising") -> StageDef:
 
 # ---------- final check (B8.27) ----------
 
-FINAL_VERSION = "final_check.v1"
+FINAL_VERSION = "final_check.v2"
 
 
-def final_material(conn: sqlite3.Connection, data: dict) -> str:
-    """Only the report and the quotes it rests on: no ratings, no analysis, no reviewer notes."""
+def final_material(conn: sqlite3.Connection, data: dict, investigation_id: int | None = None) -> str:
+    """Only the report and what it cites (paper quotes, knowledge items, the person's own words): no ratings, no
+    analysis, no reviewer notes. (final_check.v1 showed the quotes only, so statements resting on knowledge items
+    were flagged unsupported: 1F live check.)"""
     cited: set[int] = set()
+    items: set[int] = set()
+    segs: set[str] = set()
     lines = ["Report statements:"]
     for path, s in iter_statements(data):
         cited.update(s.get("claim_ids") or [])
-        refs = [f"Q{c}" for c in s.get("claim_ids") or []]
-        lines.append(f"{s['id']} [{path}; {s['kind']}{'; quotes ' + ', '.join(refs) if refs else ''}] {s['text']}")
+        items.update(s.get("item_ids") or [])
+        segs.update(s.get("seg_ids") or [])
+        refs = ([f"Q{c}" for c in s.get("claim_ids") or []] + [f"K{k}" for k in s.get("item_ids") or []] +
+                list(s.get("seg_ids") or []))
+        lines.append(f"{s['id']} [{path}; {s['kind']}{'; cites ' + ', '.join(refs) if refs else ''}] {s['text']}")
     lines += ["", "Quotes:", *[f"Q{cid}: {c['quote']}" for cid, c in _claims(conn, cited).items()]]
+    lines += ["", "Knowledge items:", *[f"K{k}: [{it['origin']}, {it['kind']}] {it['text']}"
+                                        for k, it in _items(conn, items).items()]]
+    if investigation_id is not None and segs:
+        lines += ["", "The person's own words:", *[f"{x['seg_id']}: {person_text(x)}"
+                                                    for x in segments(conn, investigation_id) if x["seg_id"] in segs]]
     return llm.material("\n".join(lines), kind="final_check")
 
 
@@ -390,7 +414,7 @@ async def run_final_check(tc) -> Any:
     inv = tc.investigation
     with tc.db.read() as conn:
         rep = latest_draft(conn, inv["id"])
-        text = final_material(conn, rep["draft_data"])
+        text = final_material(conn, rep["draft_data"], inv["id"])
     ids = {s["id"] for _, s in iter_statements(rep["draft_data"])}
     ctx = tc.services.with_task(task_id=tc.task["id"], step="final_check", investigation_id=inv["id"])
     res = await ensemble.panel(ctx, "final_check", IssueSet, llm.base_system() + "\n\n" + llm.prompt(FINAL_VERSION),

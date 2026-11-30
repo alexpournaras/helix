@@ -528,3 +528,28 @@ class RepairThresholdTests(ReportBase):
         self.answers = [r, good_report()]
         await self.run_inv(inv_id)
         self.assertEqual(len(self.users), 2)
+
+
+class FinalMaterialTests(ReportBase):
+    def test_the_final_reader_sees_what_each_statement_cites(self):
+        # final_check.v1 showed paper quotes only: statements resting on knowledge items came out "unsupported".
+        from app.research.steps import critique as C
+        inv_id = self.seed()
+        with self.db.tx() as conn:
+            k = self.db.insert(conn, "knowledge_items", {"investigation_id": inv_id, "version": 1, "kind": "evaluation",
+                                                        "key": "otoscopy", "text": "Ear examination (otoscopy)",
+                                                        "origin": "curated", "trust": "curated"})
+        data = {s: [] for s in R.SECTIONS}
+        data["hypotheses"] = []
+        data["case_summary"] = [{"id": "R1", "text": "Ringing in the left ear.", "kind": "case_fact", "claim_ids": [],
+                                 "seg_ids": ["U2"], "item_ids": [], "flag_ids": []}]
+        data["discuss_with_doctor"] = [{"id": "R2", "text": "Guidelines describe an ear examination.", "kind": "general",
+                                        "claim_ids": [], "seg_ids": [], "item_ids": [k], "flag_ids": []}]
+        with self.db.read() as conn:
+            text = C.final_material(conn, data, inv_id)
+        self.assertIn(f"R2 [discuss_with_doctor; general; cites K{k}]", text)
+        self.assertIn(f"K{k}: [curated, evaluation] Ear examination (otoscopy)", text)
+        self.assertIn("The person's own words:", text)
+        self.assertRegex(text, r"\nU2: \S")
+        with self.db.read() as conn:
+            self.assertIn("Ear examination (otoscopy)", C.report_material(conn, data))

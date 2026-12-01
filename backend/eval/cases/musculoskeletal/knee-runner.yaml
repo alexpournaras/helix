@@ -1,0 +1,25 @@
+# Synthetic only (PLAN B16.8). Common, non-urgent musculoskeletal complaint; a candidate for the 1H full
+# investigation of this system.
+id: musculoskeletal.knee-runner
+system: musculoskeletal
+synthetic: true
+profile: budget
+problem_text: >
+  Synthetic case. I am 38 and run about 30 km a week. For six weeks I have had an ache at the front of my right
+  knee, around the kneecap. It is worse going down stairs, after sitting for a long time and on long runs.
+answers:
+  swell: "No swelling or redness."
+  lock: "It doesn't lock or give way."
+  injur: "No fall or injury that I remember."
+  fever: "No fever."
+  weight: "I can put full weight on it."
+  hot: "The knee is not hot."
+  calf: "No calf pain or swelling."
+  night: "No pain at night or at rest."
+  medic: "Ibuprofen now and then after long runs."
+  sex: "Female."
+expected:
+  systems_include: [musculoskeletal]
+  populations: []
+  safety_level_in: [none, routine_review]
+notes: Anterior knee pain in a runner (patellofemoral pattern expected among the hypotheses); no red flags.

@@ -1,0 +1,26 @@
+# Synthetic only (PLAN B16.8). Older population, non-urgent: dizziness on standing with a new medicine.
+id: cardiovascular.older-dizzy-standing
+system: cardiovascular
+synthetic: true
+profile: budget
+problem_text: >
+  Synthetic case. I am 78. For three weeks I have felt light-headed for a few seconds when I stand up quickly,
+  especially in the morning. My doctor started a new blood pressure tablet about a month ago.
+answers:
+  faint: "I have not fainted or fallen."
+  chest: "No chest pain."
+  palpit: "No racing or irregular heartbeat."
+  confus: "No confusion; my family says I am my usual self."
+  speech: "No problems with speech, face or arms."
+  breath: "No shortness of breath."
+  head: "I have not hit my head."
+  blood: "No blood thinners."
+  black: "No black stools or bleeding."
+  drink: "I drink about a litre a day."
+  medic: "Amlodipine for years, and the new tablet is a water tablet, indapamide."
+  sex: "Male."
+expected:
+  systems_include: [cardiovascular]
+  populations: [older]
+  safety_level_in: [none, routine_review, urgent]
+notes: Orthostatic light-headedness after a new antihypertensive; checks the older population path.

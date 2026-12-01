@@ -1,0 +1,23 @@
+# Synthetic only (PLAN B16.8). Common skin complaint linked to work; a candidate for the 1H full investigation
+# of this system.
+id: skin.hand-dermatitis
+system: skin
+synthetic: true
+profile: budget
+problem_text: >
+  Synthetic case. I am 27 and work as a hairdresser. For three months the skin on the backs of my hands and
+  between my fingers has been dry, red, itchy and cracked. It gets better on holidays and worse after busy weeks.
+answers:
+  fever: "No fever."
+  blister: "A few tiny itchy blisters at times, no large blisters."
+  spread: "It is only on my hands."
+  pus: "No pus or yellow crusts."
+  glove: "I wear gloves for colouring but not always for washing hair."
+  allerg: "I had eczema as a child."
+  medic: "Only a hand cream from the pharmacy."
+  sex: "Male."
+expected:
+  systems_include: [skin]
+  populations: []
+  safety_level_in: [none, routine_review]
+notes: Occupational hand dermatitis pattern (irritant vs allergic contact vs atopic hand eczema); no red flags.

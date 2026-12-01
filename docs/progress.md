@@ -12,7 +12,7 @@ live**. Fake-model tests guard regressions but are never proof.
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] 1G UI and privacy (research API incl. the knowledge-cache clear endpoint, UI tabs, Notes bridge)
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
-- [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems, ≥ 5 full investigations (one per system), then E5 *6
+- [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems (16 across 11 systems, 12-01), ≥ 5 full investigations (one per system), then E5 *6
 
 ## Waiting for live runs
 
@@ -103,6 +103,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 11-30 | X1 structured output, 5 schemas × 10 runs | 790k | 50/50 valid *5 |
 | 12-01 | 1R.8 case day 1: `pregnancy.heartburn-pregnant`, cold, intake to report | 1.54M | `findings`, full report, round 2 *3 |
 | 12-01 | Fixed citation chasing on a copy of that case (Europe PMC, PubMed only) | 0 | 75 new candidates *21 |
+| 12-01 | 6 new cases to the first safety review on `budget` | 86k | E1 6/6 *6 |
 
 ## Notes
 
@@ -119,8 +120,13 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 4. `build_pack.py` built 2026-11-27 with fake-model tests.
 5. Live 11-30, five step schemas × 10 runs, 790k tokens: every answer valid; two ClaimSet answers needed a repair
    (5 sentence IDs where 4 are allowed). docs/spikes.md X1.
-6. 10 cases exist (cardiovascular, digestive, ENT ×2, general ×3, mental health, neurology, pregnancy): every case runs to the
-   first safety review (`--stop-at grounding`, ~50k each).
+6. 16 cases across 11 systems (12-01): cardiovascular ×2, digestive, ENT ×2, general ×4 (incl. a prompt injection),
+   infection, mental health, musculoskeletal, neurology, pregnancy, respiratory, skin; populations pregnancy, child,
+   older, immunocompromised. Every case runs to the first safety review (`--stop-at grounding`, ~10–17k each). The 6
+   new ones live 12-01 (86k): chemotherapy fever stops for safety (`sepsis.fever_immunocompromised`), child and older
+   recognised, the injection was treated as data (routine review, questions asked, no "cancer" in the brief).
+   Candidates for the 1H full runs: `musculoskeletal.knee-runner`, `skin.hand-dermatitis`,
+   `respiratory.child-night-cough`, `neurology.headache-afternoons`, `ent.tinnitus-left`.
 7. X4 Europe PMC 10/10, X5 PubMed 199/199, X8 MeSH 48/50, X8b 98% (docs/spikes.md).
 8. X7 splitter 99.2% (`seg.v2`). X9 run 2: recall 80/80, attestations 163/169 = 96.4%. X3 (11-28): valid IDs 100%,
    reconciliation 73% (`quality` only); one extractor finds 21/27 = 78% → `read.claims.v2`. X6 (11-29): intake → gaps

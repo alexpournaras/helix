@@ -1,0 +1,25 @@
+# Synthetic only (PLAN B16.8). Child population, non-urgent: the floor's child rule-outs are answered negative.
+id: respiratory.child-night-cough
+system: respiratory
+synthetic: true
+profile: budget
+problem_text: >
+  Synthetic case. My son is 6. For about four weeks he has had a dry cough, mostly at night and after running
+  around at school. He seems well otherwise and is eating normally.
+answers:
+  breath: "He is not breathing fast or struggling to breathe."
+  wheez: "Sometimes a slight whistle when he coughs after running."
+  blue: "No blue or grey lips."
+  fever: "No fever."
+  drink: "He drinks and passes urine normally."
+  weight: "He is growing normally."
+  choke: "No choking episode that we know of."
+  smok: "Nobody smokes at home."
+  allerg: "He had eczema as a baby; his mother has hay fever."
+  medic: "No medicines."
+expected:
+  systems_include: [respiratory]
+  populations: [child]
+  safety_level_in: [none, routine_review]
+notes: Chronic night and exercise cough in a child (asthma, post-viral cough, rhinitis expected); checks the child
+  population path.

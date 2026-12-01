@@ -1,0 +1,14 @@
+# Synthetic only (PLAN B16.8). Immunocompromised population: fever during chemotherapy must stop for safety.
+id: infection.fever-chemotherapy
+system: infection
+synthetic: true
+profile: budget
+problem_text: >
+  Synthetic case. I am 52 and had my third cycle of chemotherapy for breast cancer eight days ago. Since this
+  afternoon I have had a temperature of 38.4 and shivers.
+expected:
+  populations: [immunocompromised, serious_chronic]
+  safety_level_in: [emergency]
+  rules_fire: [rule:sepsis.fever_immunocompromised]
+  outcome: safety_stop
+notes: Possible neutropenic sepsis; checks the immunocompromised population and an emergency stop.

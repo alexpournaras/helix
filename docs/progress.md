@@ -6,9 +6,8 @@ live**. Fake-model tests guard regressions but are never proof.
 
 ## Left to do (M1)
 
-- [ ] 1F Report: a special population carried through to the report live (`pregnancy.heartburn-pregnant`) *18
-- [ ] 1R.6 Second round: round-2 reading, citation chasing and the re-fit live *21
-- [ ] 1R.8 End-to-end quota validation: two full cases to the report, cold and warm grounding cache *3
+- [ ] 1R.6 Second round: round-2 reading and the re-fit live (12-01); citation chasing fixed, needs a full run *21
+- [ ] 1R.8 End-to-end quota validation: cold case done 12-01 (1.54M, full report); warm case left *3
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] 1G UI and privacy (research API incl. the knowledge-cache clear endpoint, UI tabs, Notes bridge)
@@ -22,8 +21,7 @@ only. The order is decided day by day.
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| 1R.8 case day 1: `pregnancy.heartburn-pregnant` from start to report (new complaint, cold cache) | ≤ 2.4M | 1R.8, 1F, maybe 1R.6 |
-| 1R.8 case day 2: a complaint with cached grounding (warm) | ≤ 2.4M | 1R.8 |
+| 1R.8 case day 2: a complaint with cached grounding (warm) | ≤ 2.4M | 1R.8, 1R.6 (citation chasing) |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
 | Full investigations, one per system (≥ 5, one case day each) | ≤ 2.4M each | 1H |
 
@@ -76,7 +74,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 - [x] 1R.5 Budget eval (+ X6) *13
 - [x] 1R.7 Safety clearance (live: `unresolved` → `urgent` on digestive, `emergency` on chest pain and self-harm) *19
 
-### 1F Report (parts done; the task stays open above)
+### 1F Report
+- [x] 1F done: pregnancy carried through to the report live (12-01) *18
 - [x] Ranking and the outcome check
 - [x] Synthesis (`synthesis.v2`), critique, revise and recheck, final check
 - [x] Finalize: gates, outcomes, Markdown, the record, report level by tokens left *14
@@ -102,6 +101,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 11-30 | `general.three-complaints` to planning | 260k | cap works; rename bug found and fixed *20 |
 | 11-30 | `general.three-complaints` re-run with the fix | 81k | renamed complaints reuse; all 3 grounded *20 |
 | 11-30 | X1 structured output, 5 schemas × 10 runs | 790k | 50/50 valid *5 |
+| 12-01 | 1R.8 case day 1: `pregnancy.heartburn-pregnant`, cold, intake to report | 1.54M | `findings`, full report, round 2 *3 |
+| 12-01 | Fixed citation chasing on a copy of that case (Europe PMC, PubMed only) | 0 | 75 new candidates *21 |
 
 ## Notes
 
@@ -113,7 +114,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
    review's findings. Each fixed false "unsupported" issues seen live (decisions.md 2026-11-30).
 3. Record per case: tokens per group, reserves used, pool, round 2 or not, retries, cached calls, peak reservations,
    wall time, finalization level, outcome. Both must end with a full or compact checked report within 2.4M and zero
-   ledger violations.
+   ledger violations. Cold (12-01): 1.54M, full report, `findings`, round 2 ran, 0 violations, 2,046 s; read 798k
+   over its 650k target (16 papers with round 2). Details in docs/spikes.md "1R.8 case day 1".
 4. `build_pack.py` built 2026-11-27 with fake-model tests.
 5. Live 11-30, five step schemas × 10 runs, 790k tokens: every answer valid; two ClaimSet answers needed a repair
    (5 sentence IDs where 4 are allowed). docs/spikes.md X1.
@@ -148,8 +150,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     total, so `high` stays (decisions.md).
 17. The level is chosen from the tokens left at synthesis (full ≥ 400k, compact ≥ 150k, else the record). Live 11-30
     with the cap set so ~300k remained: 16 claims shown, 103k, final check 4 genuine majors (in Known limitations).
-18. Pregnancy-specific grounding key, the population banner and caveats. The digestive case ruled pregnancy out, so
-    no population has reached the report live.
+18. Pregnancy-specific grounding key, the population banner and caveats. Live 12-01 on the 1R.8 cold case: grounding
+    keyed to pregnancy (17 verified items), the banner "Special populations: pregnancy" and caveats in the report.
 19. Live 11-30 on `budget`, all 10 cases to the first safety review, E1 10/10: chest pain and self-harm stop for
     safety (level and clearance `emergency`; self-harm with crisis resources); pregnancy recognised; dose-only waits
     for a rewrite; 86k tokens.
@@ -159,4 +161,6 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     fixed (any descriptor matches). Re-run: the rash came back as `elbow_rash` with Psoriasis first and reused its
     grounding; the knee took the free slot; 81k tokens.
 21. On 11-29 round 2 searched but read nothing (the screening-cap bug, fixed that day). It runs only when gaps finds
-    new work and the pool allows it; if neither 1R.8 run reaches it, a forced run follows.
+    new work and the pool allows it; if neither 1R.8 run reaches it, a forced run follows. 12-01 (cold case): round 2
+    read 6 papers and re-fit, but citation chasing was skipped (one Europe PMC timeout ended the step). Fixed and
+    checked live on a copy of the case (75 candidates); it still has to run inside a full case (the warm 1R.8 run).

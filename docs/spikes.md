@@ -322,3 +322,35 @@ eval data folders (synthetic cases), model-answer cache off, step validators off
 limit reaches the model as a note, not as a provider-enforced constraint (backlog). No truncation with the 48k report
 cap (largest output 37.7k). The first summary printed by the script double-counted calls (4 parallel runs per schema
 each counted their neighbours'); the table above is recounted per call from the database and matches the ledger.
+
+## 1R.8 case day 1: cold grounding, intake to report (`eval.run --mode live`, 2026-12-01)
+
+`pregnancy.heartburn-pregnant` on `budget` (gpt-5.4-mini), a complaint grounded for the first time, model-answer cache
+off (`--no-shared-cache --keep`, results `r8-cold-2026-12-01`). **Pass:** a full checked report within 2.4M, zero ledger
+violations.
+
+| Group | Tokens | Target (B17.4) | Note |
+|---|---|---|---|
+| intake_safety | 50k | 150k | safety ran 3 times (brief update) |
+| grounding | 44k | 400k | cold: 16 candidates, 1 read, 17 verified items, pregnancy key |
+| plan | 37k | 80k | |
+| screen | 172k | 200k | 400 screened (cap) of 539 candidates |
+| read | **798k** | 650k | 16 papers (10 + 6 in round 2 from the pool) ≈ 50k per paper; 5 without full text (Europe PMC 500s) |
+| assess | 289k | ~250k share | |
+| report | 145k | finalization reserve | level `full`, final check 1 major, 0 critical; 12 Known limitations |
+| **total** | **1.54M** | 2.4M cap | $3.30 at list price; retries/repairs 84k (10 repairs, 2 truncation retries) |
+
+- **Rounds:** gaps r1 `continue` (pool 776k, 7 new work items, 6 queries) → round 2: 10 queries, 6 papers, 39 claims, a
+  new fit and analysis; gaps r2 `stop` (pool 583k). Reading ended on `max_total_papers (16)`, so the report says
+  "Research cut by the token budget".
+- **Reserves:** 282k of the protected reserves left at the end. Cached calls: 2. Peak held reservations 435k
+  (16 calls at once). Ledger: 206 reservations, all settled, groups add up to the total. One `verify.second`
+  call used 25.0k against a 23.7k reservation (input under-estimated; within the 100k margin, not a violation).
+- **Time:** 2,046 s wall. Task time: read 2,210 s, verify 1,399 s, fetch 391 s, screen 307 s (8 tasks in parallel).
+- **Population (1F):** the report carries the banner "Special populations: pregnancy. Much of the evidence comes from
+  other groups.", and its caveats name where studies were in non-pregnant adults.
+- **Citation chasing failed:** the round-2 snowball task asked Europe PMC for 1,000 citing papers per page, timed out
+  three times on one seed and was skipped (one failed lookup ended the whole step). Fixed: the page size is the number
+  needed (30), and a failed lookup skips only that seed (`failed_lookups` in the event). Live check of the fixed step
+  on a copy of the kept case (no model tokens): 3 seeds, 76 linked papers, 75 new candidates (73 with abstracts), 0
+  failed lookups, 76 s.

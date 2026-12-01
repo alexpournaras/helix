@@ -24,6 +24,8 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Any
 
+import httpx
+
 from app.literature.models import Article
 
 from .. import scoring
@@ -190,12 +192,22 @@ async def run_snowball(tc) -> Any:
                                                  "pmid IS NOT NULL", (inv["id"],))}
     found: dict[str, int] = {}
     order: list[str] = []
+    lookups = failed = 0
+    last_error: Exception | None = None
     for s in seeds:
         refs: list = []
+        calls = []
         if hasattr(src, "references"):
-            refs += (await src.references(int(s["literature_id"])))[:per_seed]
+            calls.append(lambda lit=int(s["literature_id"]): src.references(lit))
         if hasattr(src, "citing"):
-            refs += (await src.citing(int(s["literature_id"]), per_seed))[:per_seed]
+            calls.append(lambda lit=int(s["literature_id"]): src.citing(lit, per_seed))
+        for call in calls:
+            lookups += 1
+            try:
+                refs += (await call())[:per_seed]
+            except httpx.HTTPError as exc:  # one slow or failing lookup doesn't cost the other seeds
+                failed += 1
+                last_error = exc
         for ref in refs:
             pmid = getattr(ref, "pmid", None)
             if not pmid or pmid in known:
@@ -203,6 +215,8 @@ async def run_snowball(tc) -> Any:
             if pmid not in found:
                 order.append(pmid)
             found[pmid] = found.get(pmid, 0) + 1
+    if lookups and failed == lookups and last_error is not None:
+        raise last_error
     ranked = sorted(order, key=lambda p: (-found[p], order.index(p)))
     articles: list[Article] = []
     for i in range(0, len(ranked), 25):
@@ -218,7 +232,8 @@ async def run_snowball(tc) -> Any:
                    found_via="snowball")
         tc.db.event(inv["id"], "snowball", f"r{rnd}", stage="searching", conn=conn, data={
             "round": rnd, "seeds": [s["id"] for s in seeds], "linked": len(found),
-            "shared": sum(1 for v in found.values() if v > 1), "candidates": len(articles)})
+            "shared": sum(1 for v in found.values() if v > 1), "candidates": len(articles),
+            "failed_lookups": failed})
     return commit
 
 

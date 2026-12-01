@@ -1,6 +1,8 @@
 """The second round from the pool (PLAN B17.5 item 9, task 1R.6): the decision, the carry-over, queries for the new
 hypotheses only, targeted citation chasing, and selection sized to the pool."""
 
+import httpx
+
 from app.literature.models import Article, Ref
 from app.research import budgets, llm, settings as S
 from app.research.prices import PriceTable
@@ -124,3 +126,58 @@ class SnowballTests(Round2Base):
         self.assertEqual({r["pmid"] for r in rows}, {"900", "901", "902"})
         self.assertTrue(all(r["round_found"] == 2 for r in rows))
         self.assertEqual(len(src.searches), 1)  # one batched abstract lookup
+
+    async def test_a_seed_whose_lookup_fails_is_skipped_and_the_others_still_count(self):
+        inv_id = self.seed()
+        with self.db.tx() as conn:
+            conn.execute("UPDATE paper_reads SET literature_id = 70 + id WHERE investigation_id = ?", (inv_id,))
+            self.db.update_investigation(inv_id, conn=conn, round=2)
+        seeds = [r["literature_id"] for r in self.db.query(
+            "SELECT literature_id FROM paper_reads WHERE investigation_id = ? ORDER BY id", (inv_id,))]
+        self.assertGreaterEqual(len(seeds), 2)
+
+        class FlakySources(FakeSnowSources):
+            async def citing(self, literature_id, limit):
+                if literature_id == seeds[0]:
+                    raise httpx.ReadTimeout("slow")  # Europe PMC timed out on one seed (1R.8 live, 12-01)
+                return await super().citing(literature_id, limit)
+        src = FlakySources()
+
+        class TC:
+            investigation = self.db.investigation(inv_id)
+            settings = S.build("budget").model_dump(mode="json")
+            db = self.db
+            services = type("S", (), {"sources": src})()
+            task = {"id": 1}
+            payload = {}
+        commit = await SE.run_snowball(TC)
+        with self.db.tx() as conn:
+            commit(conn)
+        pmids = {r["pmid"] for r in self.db.query(
+            "SELECT pmid FROM candidates WHERE investigation_id = ? AND found_via = 'snowball'", (inv_id,))}
+        self.assertEqual(pmids, {"900", "901", "902"})
+        event = self.db.query("SELECT data FROM events WHERE investigation_id = ? AND kind = 'snowball'", (inv_id,))[0]
+        self.assertEqual(event["data"]["failed_lookups"], 1)
+
+    async def test_snowball_fails_when_every_lookup_fails(self):
+        inv_id = self.seed()
+        with self.db.tx() as conn:
+            conn.execute("UPDATE paper_reads SET literature_id = 70 + id WHERE investigation_id = ?", (inv_id,))
+            self.db.update_investigation(inv_id, conn=conn, round=2)
+
+        class DownSources(FakeSnowSources):
+            async def references(self, literature_id):
+                raise httpx.ConnectError("down")
+
+            async def citing(self, literature_id, limit):
+                raise httpx.ConnectError("down")
+
+        class TC:
+            investigation = self.db.investigation(inv_id)
+            settings = S.build("budget").model_dump(mode="json")
+            db = self.db
+            services = type("S", (), {"sources": DownSources()})()
+            task = {"id": 1}
+            payload = {}
+        with self.assertRaises(httpx.ConnectError):
+            await SE.run_snowball(TC)

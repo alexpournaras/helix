@@ -207,6 +207,20 @@ class EnrichCitationsTests(_NoThrottle):
             self.assertTrue(any(p.endswith("/citations") for p in paths), paths)
 
 
+    async def test_ref_list_asks_only_for_the_page_it_needs(self):
+        sizes = []
+
+        def handler(request):
+            sizes.append(parse_qs(request.url.query.decode())["pageSize"][0])
+            items = [{"id": str(n), "source": "MED", "title": f"P{n}"} for n in range(30)]
+            return httpx.Response(200, json={"citationList": {"citation": items}})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            refs = await enrich_mod._ref_list(client, "/MED/1/citations", "citationList", "citation", 30)
+        # snowball needs 30 citing papers; asking for 1,000 timed out on a well-cited paper (1R.8 live, 12-01)
+        self.assertEqual(sizes, ["30"])
+        self.assertEqual(len(refs), 30)
+
 class LibraryTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

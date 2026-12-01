@@ -150,11 +150,12 @@ def _epmc_ref(r: dict) -> Ref:
 async def _ref_list(client: httpx.AsyncClient, path: str, list_key: str, item_key: str, limit: int) -> list[Ref]:
     out: list[Ref] = []
     page = 1
+    size = max(1, min(limit, 1000))  # a large page for a well-cited paper is slow enough to time out
     while len(out) < limit:
-        data = await europepmc._get(client, path, {"page": page, "pageSize": 1000}, timeout=EPMC_TIMEOUT)
+        data = await europepmc._get(client, path, {"page": page, "pageSize": size}, timeout=EPMC_TIMEOUT)
         items = _list(data, list_key, item_key)
         out += [_epmc_ref(r) for r in items]
-        if len(items) < 1000:
+        if len(items) < size:
             break
         page += 1
     return out[:limit]

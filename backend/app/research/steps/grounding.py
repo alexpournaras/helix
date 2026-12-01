@@ -203,7 +203,7 @@ def _screen_validator(ids: list[str]):
 
 
 async def screen(ctx: llm.CallContext, complaint: dict, population: str, cands: list[Cand], dual: bool) -> None:
-    system = llm.base_system() + "\n\n" + llm.prompt(SCREEN_VERSION)
+    system = llm.prompt(SCREEN_VERSION)
     for start in range(0, len(cands), SCREEN_BATCH):
         batch = cands[start:start + SCREEN_BATCH]
         material = screen_material(complaint, population, batch)
@@ -346,7 +346,7 @@ def extraction_material(complaint: dict, population: str, pack) -> str:
 
 async def extract(ctx, complaint: dict, population: str, reads: list[Read], dual: bool) -> tuple[list[Extracted], int]:
     """Items grouped by (kind, normalised text, population). Returns (items, attestations dropped)."""
-    system = llm.base_system() + "\n\n" + llm.prompt(EXTRACT_VERSION)
+    system = llm.prompt(EXTRACT_VERSION)
     items: dict[tuple[str, str, str], Extracted] = {}
     dropped = 0
     jobs = [(ri, read, pack) for ri, read in enumerate(reads) for pack in read.packs]
@@ -437,7 +437,7 @@ async def verify_items(ctx, complaint: dict, items: list[Extracted], reads: list
                                 att["model"], att["family"], triggers=triggers, seed=text))
     if not pairs:
         return
-    system = llm.base_system() + "\n\n" + llm.prompt(VERIFY_VERSION)
+    system = llm.prompt(VERIFY_VERSION)
     await V.verify(ctx, "grounding.verify", pairs, system=system, prompt_version=VERIFY_VERSION,
                    render=lambda ps, wc: verify_material(complaint, ps, wc))
     by_id = {p.pair_id: p for p in pairs}
@@ -828,7 +828,7 @@ async def run_merge(tc) -> Any:
     same: set[frozenset] = set()
     if lists:
         ctx = tc.services.with_task(task_id=tc.task["id"], step="ground_merge", investigation_id=inv["id"])
-        system = llm.base_system() + "\n\n" + llm.prompt(MERGE_VERSION)
+        system = llm.prompt(MERGE_VERSION)
 
         async def judge(items: list[M.Item]) -> set[frozenset]:
             m = await ensemble.single(ctx, "grounding.merge", MergeGroups, system, group_material(items),

@@ -158,7 +158,7 @@ async def run_critic(tc) -> Any:
     ids = {s["id"] for _, s in iter_statements(rep["draft_data"])}
     ctx = tc.services.with_task(task_id=tc.task["id"], step="critic", investigation_id=inv["id"])
     version = critic_version(name)
-    res = await ensemble.panel(ctx, f"critic.{name}", IssueSet, llm.base_system() + "\n\n" + llm.prompt(version),
+    res = await ensemble.panel(ctx, f"critic.{name}", IssueSet, llm.prompt(version),
                                text, prompt_version=version, validate=critic_validator(ids))
     issues, dropped = merge_issues(res.values, ids, f"critic.{name}")  # type: ignore[arg-type]
 
@@ -227,7 +227,7 @@ async def run_support(tc) -> Any:
     cited = {ref: [qref[c] for c in cids] for ref, (_, cids) in sref.items()}
     ctx = tc.services.with_task(task_id=tc.task["id"], step="support", investigation_id=inv["id"])
     res = await ensemble.panel(ctx, "support_check", SupportBatch,
-                               llm.base_system() + "\n\n" + llm.prompt(SUPPORT_VERSION),
+                               llm.prompt(SUPPORT_VERSION),
                                llm.material("\n".join(lines).strip(), kind="support_check"),
                                prompt_version=SUPPORT_VERSION,
                                validate=support_validator(cited, {ref: texts.get(sid, "")
@@ -424,7 +424,7 @@ async def run_final_check(tc) -> Any:
         text = final_material(conn, rep["draft_data"], inv["id"])
     ids = {s["id"] for _, s in iter_statements(rep["draft_data"])}
     ctx = tc.services.with_task(task_id=tc.task["id"], step="final_check", investigation_id=inv["id"])
-    res = await ensemble.panel(ctx, "final_check", IssueSet, llm.base_system() + "\n\n" + llm.prompt(FINAL_VERSION),
+    res = await ensemble.panel(ctx, "final_check", IssueSet, llm.prompt(FINAL_VERSION),
                                text, prompt_version=FINAL_VERSION, validate=critic_validator(ids))
     issues, dropped = merge_issues(res.values, ids, "final_check")  # type: ignore[arg-type]
 

@@ -99,7 +99,7 @@ async def run_map(tc) -> Any:
     if not claims or found is None:
         return None
     ctx = tc.services.with_task(task_id=tc.task["id"], step="map", investigation_id=inv["id"])
-    m = await ensemble.single(ctx, "map", MapBatch, llm.base_system() + "\n\n" + llm.prompt(MAP_VERSION),
+    m = await ensemble.single(ctx, "map", MapBatch, llm.prompt(MAP_VERSION),
                               map_material(case_summary(found[1], inv), hyps, claims), prompt_version=MAP_VERSION,
                               validate=map_validator(len(claims)))
     by_key = {h["key"]: h["id"] for h in hyps}
@@ -303,7 +303,7 @@ async def run_confirm(tc) -> Any:
         if {i.pair for i in b.items} != wanted:
             raise ValueError("one item per claim is required")
     ctx = tc.services.with_task(task_id=tc.task["id"], step="confirm", investigation_id=inv["id"])
-    member = await ensemble.adjudicate(ctx, ClaimVoteBatch, llm.base_system() + "\n\n" + llm.prompt(CONFIRM_VERSION),
+    member = await ensemble.adjudicate(ctx, ClaimVoteBatch, llm.prompt(CONFIRM_VERSION),
                                        llm.material("\n".join(lines).strip(), kind="claim_confirm"),
                                        extractor_family=family, prompt_version=CONFIRM_VERSION, role="verify",
                                        validate=check)

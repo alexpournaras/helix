@@ -209,7 +209,7 @@ async def run(tc) -> Any:
     brief_version, brief = found
     rules = R.evaluate(english(segs), B.case_facts(brief), mesh_uis(inv))
     ctx = tc.services.with_task(task_id=tc.task["id"], step="safety", investigation_id=inv["id"])
-    system = llm.base_system() + "\n\n" + llm.prompt(PANEL_VERSION)
+    system = llm.prompt(PANEL_VERSION)
     result = await ensemble.panel(ctx, "safety", SafetyReview, system, panel_material(segs, brief, rules, items),
                                   prompt_version=PANEL_VERSION, validate=panel_validator(items))
     members = [(m.model.label(), m.value) for m in result.members if m.ok]

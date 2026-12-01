@@ -321,7 +321,7 @@ async def run_synthesis(tc) -> Any:
     with tc.db.read() as conn:
         m = gather(conn, inv, tc.settings, level=level)
     ctx = tc.services.with_task(task_id=tc.task["id"], step="synthesis", investigation_id=inv["id"])
-    res = await ensemble.single(ctx, "synthesis", Report, llm.base_system() + "\n\n" + llm.prompt(SYNTHESIS_VERSION),
+    res = await ensemble.single(ctx, "synthesis", Report, llm.prompt(SYNTHESIS_VERSION),
                                 m.text, prompt_version=SYNTHESIS_VERSION, validate=validator(m))
     data, log = settle(res.value, m)  # type: ignore[arg-type]
     rnd = int(inv["round"])
@@ -452,7 +452,7 @@ async def run_revise(tc) -> Any:
         "Issues to resolve (critical and major):",
         *[f"- {i['statement_id'] or 'report'}: {i['category']} ({i['severity']}) {i.get('note') or ''}" for i in open_]])
     ctx = tc.services.with_task(task_id=tc.task["id"], step="revise", investigation_id=inv["id"])
-    res = await ensemble.single(ctx, "revise", Report, llm.base_system() + "\n\n" + llm.prompt(REVISE_VERSION),
+    res = await ensemble.single(ctx, "revise", Report, llm.prompt(REVISE_VERSION),
                                 m.text + "\n\n" + llm.material(body, kind="revise"), prompt_version=REVISE_VERSION,
                                 validate=validator(m))
     data, log = settle(res.value, m)  # type: ignore[arg-type]

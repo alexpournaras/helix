@@ -142,7 +142,7 @@ def material(complaint: str, k: Knowledge) -> str:
 
 
 async def draft(ctx: llm.CallContext, complaint: str, k: Knowledge) -> tuple[PackDraft, str]:
-    system = llm.base_system() + "\n\n" + llm.prompt(DRAFT_VERSION)
+    system = llm.prompt(DRAFT_VERSION)
     refs = {it["ref"] for it in k.items}
 
     def check(d: PackDraft) -> None:

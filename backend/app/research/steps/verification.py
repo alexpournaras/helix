@@ -111,7 +111,7 @@ async def verify_claims(ctx, claims: list[dict], snap: Snapshot, profile: dict) 
                             c.get("extractor_model") or "", c.get("extractor_family") or "",
                             triggers=claim_triggers(c), seed=c.get("claim") or ""))
     if pairs:
-        await V.verify(ctx, "verify", pairs, system=llm.base_system() + "\n\n" + llm.prompt(VERIFY_VERSION),
+        await V.verify(ctx, "verify", pairs, system=llm.prompt(VERIFY_VERSION),
                        prompt_version=VERIFY_VERSION, render=render, schema=ClaimVoteBatch, rule=V.claim_rule,
                        render_adjudicate=adjudication_renderer(snap, profile, ids_by_pair))
     return pairs

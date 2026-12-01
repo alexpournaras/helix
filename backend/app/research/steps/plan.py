@@ -151,7 +151,7 @@ async def run(tc) -> Any:
     item_refs = {i["ref"] for i in items}
     seg_ids = {s["seg_id"] for s in segs}
     ctx = tc.services.with_task(task_id=tc.task["id"], step="plan", investigation_id=inv["id"])
-    gen_system = llm.base_system() + "\n\n" + llm.prompt(GENERATE_VERSION)
+    gen_system = llm.prompt(GENERATE_VERSION)
     gen_material = material(brief, segs, items, flags, lim)
     check = planner_validator(feature_keys, item_refs, lim)
     planners = int(((settings.get("ensembles") or {}).get("planners")) or 2)
@@ -164,7 +164,7 @@ async def run(tc) -> Any:
                                       validate=check)
         plans, independence = result.values, result.independence
     con = await ensemble.single(
-        ctx, "plan.consolidate", ConsolidatedPlan, llm.base_system() + "\n\n" + llm.prompt(CONSOLIDATE_VERSION),
+        ctx, "plan.consolidate", ConsolidatedPlan, llm.prompt(CONSOLIDATE_VERSION),
         material(brief, segs, items, flags, lim, plans=plans),  # type: ignore[arg-type]
         prompt_version=CONSOLIDATE_VERSION, validate=consolidation_validator(feature_keys, item_refs, seg_ids, lim))
     final: ConsolidatedPlan = con.value  # type: ignore[assignment]

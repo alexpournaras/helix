@@ -190,7 +190,7 @@ def claims_validator(limit: int):
 # ---------- extraction (also used by the re-read, 1E.2) ----------
 
 def _system(version: str) -> str:
-    return llm.base_system() + "\n\n" + llm.prompt(version)
+    return llm.prompt(version)
 
 
 @dataclass

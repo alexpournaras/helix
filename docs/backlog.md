@@ -10,10 +10,6 @@ Ideas that are out of scope for the current task (PLAN Part G.5).
 - 1C.4 questions: the two safety panel members often ask near-duplicate rule-outs (e.g. "pulsatile sound" / "does tinnitus have a pulsatile quality"); the questions step should merge them before asking.
 - Grounding merge: measure duplicate merging on a labelled item list (the grouping judge merges about half of the obvious duplicates on dev_openai; e.g. "Avoid dietary supplements" / "Dietary supplements" stay apart). Two live runs of the same case gave 88 and 122 items, so also measure run-to-run variance.
 - Grounding speed on dev_openai: about 8–10 min per case (verification is ~half: 74 calls at ~30 s). Try larger verify batches and medium effort for verifiers.
-- **Base system prompt sent twice (found 2026-11-26).** `llm.complete_json_meta` already prepends `base_system()`,
-  and every step also passes `llm.base_system() + prompt`, so each call carries the ~730-character base prompt twice
-  (~180 tokens). Fix: steps pass only their prompt. It changes every cache key, so the eval and X9 caches stop
-  hitting: do it on a day the live runs are re-done anyway, with a version bump of `_system`.
 - Grounding: merge near-duplicate items from the two extractors (X9 run 2: EHF 60 red flags for 20 gold, the same
   table row 3–4 times). Match on shared sentence IDs + similar features before the safety panel sees them.
 - Grounding: when an attestation quotes a list item, include the list's lead-in sentence (X9 run 2: BSG items
@@ -45,3 +41,8 @@ Deferred from PLAN v9; none is needed for the M1 gate.
 - **Flaky test (2026-11-30):** `npm test` failed once (1 failure, name not captured) right after the 11-30 docs commit and passed in 3 reruns. Next time it fails, save the full output to find the test; likely timing in an async worker test.
 - **Compact reports and unsupported majors (2026-11-30):** a compact report is never revised, so a final-check `unsupported` major (4 genuine ones in the live compact run) only reaches Known limitations. Option: treat it like a support-check `not_supported` and replace the statement with a caveat. Decide at the M1 report review.
 - **Claim sentence-ID limit (X1, 2026-11-30):** 2 of 10 ClaimSet answers cited 5 sentence IDs where the schema allows 4, costing a repair each (~8k tokens). Raise the limit to 6, or make the limit provider-enforced; decide with an eval comparison.
+- **The person's own data (idea, 2026-12-01):** analyse measured data the person provides (lab results, later
+  wearables or omics) alongside the literature, as some research-agent systems already do with a person's own
+  biology. Needs `private_real`, a data-handling design and its own eval; not before the MVP.
+- **Interactive plots in the report (idea, 2026-12-01):** e.g. hypothesis ranking with certainty, evidence per
+  hypothesis, a symptom timeline. Consider with the 1G UI or later.

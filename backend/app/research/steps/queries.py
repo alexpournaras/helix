@@ -171,7 +171,7 @@ async def settle(ctx, src, hyp: dict, q: SearchQuery, cfg: dict, gate: asyncio.S
     """Count hits and refine until the count is usable. Returns the row values for research_queries."""
     query, attempts, origin = q.query, [q.query], "model"
     max_hits, max_ref = int(cfg["max_hits_per_query"]), int(cfg["max_refinements"])
-    refine_system = llm.base_system() + "\n\n" + llm.prompt(REFINE_VERSION)
+    refine_system = llm.prompt(REFINE_VERSION)
     for n in range(max_ref + 1):
         problem, hits = None, None
         try:
@@ -234,7 +234,7 @@ async def run(tc) -> Any:
     earlier = {(r["source"], norm(r["query"])) for r in earlier_rows}
     ctx = tc.services.with_task(task_id=tc.task["id"], step="queries", investigation_id=inv["id"])
     member = await ensemble.single(
-        ctx, "queries", QuerySet, llm.base_system() + "\n\n" + llm.prompt(GENERATE_VERSION),
+        ctx, "queries", QuerySet, llm.prompt(GENERATE_VERSION),
         material(hyp, vocabulary(tc.db, inv, hyp, item), allowed=allowed, limit=limit, required=required,
                  earlier=[f"{r['source']}: {r['query']}" for r in earlier_rows]),
         prompt_version=GENERATE_VERSION, validate=validator(allowed, required))

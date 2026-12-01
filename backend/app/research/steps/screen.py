@@ -152,7 +152,7 @@ async def run_screen(tc) -> Any:
         return None
     local = [f"P{i}" for i in range(1, len(rows) + 1)]
     cfg = _screen_cfg(tc.settings)
-    system = llm.base_system() + "\n\n" + llm.prompt(SCREEN_VERSION)
+    system = llm.prompt(SCREEN_VERSION)
     text = material(case_summary(found[1], inv), hyps, rows, cfg.get("abstract_chars"))
     ctx = tc.services.with_task(task_id=tc.task["id"], step="screen", investigation_id=inv["id"])
     dual = bool(((tc.settings or {}).get("ensembles") or {}).get("dual_screening", True))

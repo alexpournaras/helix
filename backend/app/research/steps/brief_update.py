@@ -81,7 +81,7 @@ async def run(tc) -> Any:
     valid = {s.seg_id for s in segments}
     ctx = tc.services.with_task(task_id=tc.task["id"], step="brief_update", investigation_id=inv["id"])
     member = await ensemble.single(
-        ctx, "brief_update", BriefUpdate, llm.base_system() + "\n\n" + llm.prompt(GENERATE_VERSION),
+        ctx, "brief_update", BriefUpdate, llm.prompt(GENERATE_VERSION),
         update_material(previous, segments, new_ids), prompt_version=GENERATE_VERSION,
         validate=removal_validator(previous, valid, need_tr))
     update: BriefUpdate = member.value  # type: ignore[assignment]

@@ -104,7 +104,7 @@ async def generate(ctx: llm.CallContext, problem_text: str) -> IntakeOutcome:
     """Everything but the saving, so brief_update (1C.4) and the eval can reuse it."""
     segments = user_segments(problem_text)
     seg_ids = [s.seg_id for s in segments]
-    system = llm.base_system() + "\n\n" + llm.prompt(GENERATE_VERSION)
+    system = llm.prompt(GENERATE_VERSION)
     user = llm.material(segment_lines(segments), kind="problem")
     member = await ensemble.single(ctx, "intake", IntakeResult, system, user, prompt_version=GENERATE_VERSION,
                                    validate=validator(seg_ids))
@@ -132,7 +132,7 @@ async def checked(ctx: llm.CallContext, segments: list[UserSegment], english: di
     if paths:
         material, paths = check_material(brief, segments, english)
         checker = await ensemble.single(
-            ctx, "brief_check", BriefCheck, llm.base_system() + "\n\n" + llm.prompt(CHECK_VERSION), material,
+            ctx, "brief_check", BriefCheck, llm.prompt(CHECK_VERSION), material,
             prompt_version=CHECK_VERSION, validate=lambda c: B.check_covers(c, paths))
         brief, counts = B.apply_check(brief, checker.value)  # type: ignore[arg-type]
         check = {"model": checker.model.label(), "counts": counts, "paths": len(paths),

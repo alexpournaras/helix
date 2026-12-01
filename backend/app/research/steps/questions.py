@@ -181,7 +181,7 @@ async def run(tc) -> Any:
     merges = []
     if unknowns or open_items or len(rule_outs) > 1:
         member = await ensemble.single(
-            ctx, "questions", QuestionSet, llm.base_system() + "\n\n" + llm.prompt(GENERATE_VERSION),
+            ctx, "questions", QuestionSet, llm.prompt(GENERATE_VERSION),
             material(brief, unknowns, open_items, rule_outs, asked), prompt_version=GENERATE_VERSION,
             validate=validator({r["key"] for r in rule_outs}))
         proposals, merges = member.value.questions, member.value.merge_rule_outs  # type: ignore[union-attr]

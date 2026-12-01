@@ -65,7 +65,7 @@ def copy_db(folder: Path) -> ResearchDB:
 def intake_jobs(n: int) -> list[tuple[str, str, str]]:
     texts = [yaml.safe_load(p.read_text(encoding="utf-8"))["problem_text"] for p in sorted(CASES.rglob("*.yaml"))
              if not p.name.startswith("_")][:n]
-    system = llm.base_system() + "\n\n" + llm.prompt(I.GENERATE_VERSION)
+    system = llm.prompt(I.GENERATE_VERSION)
     return [(system, llm.material(I.segment_lines(user_segments(t)), kind="problem"), I.GENERATE_VERSION)
             for t in texts]
 
@@ -99,14 +99,14 @@ def paper_jobs(db: ResearchDB, settings: dict, n: int) -> tuple[list, list]:
                 pairs = [VF.V.Pair(f"C{i}", VF.claim_text(c), c["quote"], G._context(snap, c["sentence_ids"]),
                                    c.get("extractor_model") or "", "", triggers=[], seed=c["claim"])
                          for i, c in enumerate(claims, 1)]
-                verify_jobs.append((llm.base_system() + "\n\n" + llm.prompt(VF.VERIFY_VERSION),
+                verify_jobs.append((llm.prompt(VF.VERIFY_VERSION),
                                     VF.render(pairs, True), VF.VERIFY_VERSION))
     return claims_jobs, verify_jobs
 
 
 def grounding_jobs(folders: list[Path], settings: dict, n: int) -> list:
     cfg = G._cfg(settings)
-    system = llm.base_system() + "\n\n" + llm.prompt(G.EXTRACT_VERSION)
+    system = llm.prompt(G.EXTRACT_VERSION)
     jobs = []
     for folder in folders:
         db = ResearchDB(folder / "research.sqlite3")
@@ -127,7 +127,7 @@ def report_jobs(db: ResearchDB, settings: dict, n: int) -> list:
         inv = _decode(conn.execute("SELECT * FROM investigations").fetchone())
         full = RP.gather(conn, inv, settings, level="full")
         compact = RP.gather(conn, inv, settings, level="compact")
-    system = llm.base_system() + "\n\n" + llm.prompt(RP.SYNTHESIS_VERSION)
+    system = llm.prompt(RP.SYNTHESIS_VERSION)
     half = n // 2
     return ([(system, full.text, RP.SYNTHESIS_VERSION)] * (n - half) +
             [(system, compact.text, RP.SYNTHESIS_VERSION)] * half)

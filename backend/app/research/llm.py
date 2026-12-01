@@ -166,6 +166,8 @@ async def complete_json_meta(ctx: CallContext, role: str, schema: type[T], syste
     provider_schema = strict.to_provider_schema(schema)
     notes = strict.constraint_notes(schema)
     full_system = base_system()
+    if system.startswith(full_system):
+        raise ValueError("The step passed the base system prompt; the model layer adds it (pass the step's prompt only).")
     if system:
         full_system += "\n\n" + system
     if notes:

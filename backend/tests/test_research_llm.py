@@ -208,6 +208,20 @@ class ModelLayerTests(ResearchTestCase):
                                providers={"openai": self.a, "anthropic": self.b}, limiters=Limiters({}),
                                prices=PriceTable(), investigation_id=None, step="test", sleep=fake_sleep)
 
+    async def test_the_base_system_prompt_is_sent_once(self):
+        ctx = self.ctx(lambda r: {"answer": "hi", "count": 2})
+        await llm.complete_json(ctx, "intake", Out, "Step prompt.", "user text", prompt_version="t.v1")
+        self.assertEqual(self.a.requests[0].system.count(llm.base_system()), 1)
+        self.assertIn("Step prompt.", self.a.requests[0].system)
+
+    async def test_a_step_that_adds_the_base_prompt_itself_is_refused(self):
+        # every step used to pass base_system() + its prompt, and the model layer added it again (~180 tokens a call)
+        ctx = self.ctx(lambda r: {"answer": "hi", "count": 2})
+        with self.assertRaises(ValueError):
+            await llm.complete_json(ctx, "intake", Out, llm.base_system() + "\n\nStep prompt.", "user text",
+                                    prompt_version="t.v1")
+        self.assertEqual(self.a.requests, [])
+
     async def test_routing_validation_logging_and_cost(self):
         ctx = self.ctx(lambda r: {"answer": "hi", "count": 2})
         out = await llm.complete_json(ctx, "intake", Out, "Step prompt.", "user text", prompt_version="t.v1")

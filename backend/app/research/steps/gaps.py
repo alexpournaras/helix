@@ -220,7 +220,7 @@ async def run(tc) -> Any:
                    f"{c.get('design') or 'unknown'})" for n, c in enumerate(claims, 1)],
     }
     material = llm.material(json.dumps(body, ensure_ascii=False, indent=1), kind="gaps")
-    system = llm.base_system() + "\n\n" + llm.prompt(GAPS_VERSION)
+    system = llm.prompt(GAPS_VERSION)
     ctx = tc.services.with_task(task_id=tc.task["id"], step="gaps", investigation_id=inv["id"])
     if ((settings.get("ensembles") or {}).get("gaps_panel", True)):
         result = await ensemble.panel(ctx, "gaps", GapReport, system, material, prompt_version=GAPS_VERSION)

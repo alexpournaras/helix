@@ -138,7 +138,7 @@ async def run_fit(tc) -> Any:
                           *[f"- {f.key}: {f.text}" for f in features], "", "Claims:",
                           *(claims_block(claims) or ["(none found in the searched sources)"])])
         ctx = tc.services.with_task(task_id=tc.task["id"], step="fit", investigation_id=inv["id"])
-        m = await ensemble.single(ctx, "fit", FitSet, llm.base_system() + "\n\n" + llm.prompt(FIT_VERSION),
+        m = await ensemble.single(ctx, "fit", FitSet, llm.prompt(FIT_VERSION),
                                   llm.material(body, kind="fit"), prompt_version=FIT_VERSION)
         rows, log = settle_fit(m.value.items, keys, refs)  # type: ignore[union-attr]
     fit = M.case_fit([r["fit"] for r in rows], len(keys)) if keys else "unknown"
@@ -209,7 +209,7 @@ async def run_analysis(tc) -> Any:
         *(claims_block(claims) or ["(none found in the searched sources)"])])
     ctx = tc.services.with_task(task_id=tc.task["id"], step="analysis", investigation_id=inv["id"])
     m = await ensemble.single(ctx, "analysis", HypothesisAnalysis,
-                              llm.base_system() + "\n\n" + llm.prompt(ANALYSIS_VERSION),
+                              llm.prompt(ANALYSIS_VERSION),
                               llm.material(body, kind="analysis"), prompt_version=ANALYSIS_VERSION,
                               validate=analysis_validator(set(refs), seg_ids))
     a: HypothesisAnalysis = m.value  # type: ignore[assignment]

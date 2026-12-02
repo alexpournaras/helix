@@ -178,6 +178,15 @@ class WaitingTests(ApiBase):
         d = (await self.client.get(f"/api/investigations/{inv_id}")).json()
         self.assertEqual(d["waiting_message"], "Please answer what you can.")
 
+    async def test_detail_shows_a_quota_wait(self):
+        inv_id = await self.created()
+        self.assertIsNone((await self.client.get(f"/api/investigations/{inv_id}")).json()["quota_wait_until"])
+        with self.svc.db.tx() as conn:
+            conn.execute("UPDATE research_tasks SET not_before = '2026-12-03T00:00:05.000Z', error_kind = 'quota' "
+                         "WHERE investigation_id = ?", (inv_id,))
+        d = (await self.client.get(f"/api/investigations/{inv_id}")).json()
+        self.assertEqual(d["quota_wait_until"], "2026-12-03T00:00:05.000Z")
+
     async def test_safety_acknowledge(self):
         inv_id = await self.created()
         self.wait_for(inv_id, "safety_ack")
@@ -200,6 +209,42 @@ class WaitingTests(ApiBase):
         self.assertEqual(seen, {"12": "No fever", "13": None})
         long = await self.client.post(f"/api/investigations/{inv_id}/answers", json={"answers": {"1": "x" * 2001}})
         self.assertEqual(long.status_code, 422)
+
+    def seed_plan(self, inv_id):
+        from app.research.db import now
+        with self.svc.db.tx() as conn:
+            self.svc.db.insert(conn, "case_briefs", {"investigation_id": inv_id, "version": 1, "source": "intake",
+                                                     "created_at": now(), "data": {"case_features": [
+                                                         {"key": "after_runs", "text": "worse after runs", "seg_ids": ["U1"]},
+                                                         {"key": "stairs", "text": "worse on stairs", "seg_ids": ["U1"]}]}})
+            for i, kind in enumerate(["red_flag", "common", "common", "common", "less_common"]):
+                self.svc.db.insert(conn, "hypotheses", {"investigation_id": inv_id, "key": f"h{i}", "title": f"H{i}",
+                                                        "kind": kind, "prior": "moderate",
+                                                        "features_explained": ["after_runs"]})
+
+    async def test_plan_add_and_retire(self):
+        inv_id = await self.created()
+        self.seed_plan(inv_id)
+        self.wait_for(inv_id, "plan_approval")
+        new = {"key": "itb_syndrome", "title": "Iliotibial band syndrome", "description": "Synthetic",
+               "kind": "common", "prior": "low", "features_explained": ["stairs"]}
+        r = await self.client.put(f"/api/investigations/{inv_id}/plan",
+                                  json={"retire": {"h4": "not relevant"}, "add": [new]})
+        self.assertEqual(r.status_code, 200, r.text)
+        rows = {h["key"]: h for h in self.svc.db.query("SELECT key, status, origin FROM hypotheses WHERE "
+                                                        "investigation_id = ?", (inv_id,))}
+        self.assertEqual((rows["itb_syndrome"]["status"], rows["itb_syndrome"]["origin"]), ("active", "user"))
+        self.assertEqual(rows["h4"]["status"], "retired")
+        self.assertEqual(self.svc.db.investigation(inv_id)["stage"], "querying")
+
+    async def test_plan_add_with_an_unknown_feature_is_422(self):
+        inv_id = await self.created()
+        self.seed_plan(inv_id)
+        self.wait_for(inv_id, "plan_approval")
+        r = await self.client.put(f"/api/investigations/{inv_id}/plan", json={"add": [
+            {"key": "x", "title": "X", "kind": "common", "prior": "low", "features_explained": ["nope"]}]})
+        self.assertEqual(r.status_code, 422)
+        self.assertIn("unknown case feature", r.text)
 
     async def test_plan_check_failure_is_422(self):
         inv_id = await self.created()

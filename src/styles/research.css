@@ -140,3 +140,9 @@ blockquote { margin: 4px 0; padding: 6px 12px; border-left: 2px solid var(--cyan
 
 .panel-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 .panel-actions .bad { margin-right: auto; padding: 0; }
+.hyp-new { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-left: 26px; }
+.hyp-add { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); }
+.hyp-add-row { display: flex; flex-wrap: wrap; gap: 16px; }
+.hyp-add-row label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+.hyp-add-features { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.hyp-add-features legend { margin-bottom: 4px; }

@@ -150,6 +150,10 @@ def get_investigation(investigation_id: int, svc: ResearchService = Depends(serv
                                    (investigation_id,)),
         "open_tasks": svc.db.open_task_count(investigation_id),
         "waiting_message": ((waiting or {}).get("data") or {}).get("message"),
+        # B17.1: tasks held for the daily quota reset (the worker re-queues them with `not_before`)
+        "quota_wait_until": (svc.db.one(
+            "SELECT MAX(not_before) AS t FROM research_tasks WHERE investigation_id = ? AND status = 'queued' AND "
+            "error_kind = 'quota'", (investigation_id,)) or {}).get("t"),
     }
 
 
@@ -228,7 +232,7 @@ async def post_safety_ack(investigation_id: int, svc: ResearchService = Depends(
 
 class PlanApproval(BaseModel):
     retire: dict[str, str] = Field(default_factory=dict)  # hypothesis key → reason
-    add: list[dict] = Field(default_factory=list)  # Hypothesis dicts (origin user)
+    add: list[dict] = Field(default_factory=list)  # Hypothesis dicts; stored with origin `user`
     confirm_no_red_flag: bool = False
 
 
@@ -236,8 +240,8 @@ class PlanApproval(BaseModel):
 async def put_plan(investigation_id: int, body: PlanApproval, svc: ResearchService = Depends(service)) -> dict:
     def make():
         try:
-            return plan.approve(retire=body.retire, add=[{**h, "origin": "user"} for h in body.add],
-                                confirm_no_red_flag=body.confirm_no_red_flag)
+            # `approve` stores added hypotheses with origin `user` itself (the Hypothesis schema has no origin).
+            return plan.approve(retire=body.retire, add=body.add, confirm_no_red_flag=body.confirm_no_red_flag)
         except ValidationError as exc:
             raise ValueError(str(exc))
     return await _resolve(svc, investigation_id, "plan_approval", make)

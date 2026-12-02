@@ -51,6 +51,10 @@ function Banners({ inv }) {
     out.push(["info", `Special populations: ${inv.special_populations.map(human).join(", ")}. Much of the evidence comes from other groups.`]);
   }
   if (inv.error) out.push(["bad", `Failed: ${inv.error}`]);
+  if (inv.quota_wait_until && ["active", "paused"].includes(inv.status)) {
+    const at = new Date(inv.quota_wait_until);
+    out.unshift(["warn", `Today's token quota is used up. The research waits and goes on by itself after the reset, at ${at.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}.`]);
+  }
   return out.map(([tone, text]) => (
     <div key={text} className={`notice notice-${tone} mb`} role={tone === "bad" ? "alert" : undefined}>
       {tone !== "info" && <AlertTriangle size={15} />}<span>{text}</span>
@@ -167,15 +171,64 @@ function SafetyPanel({ inv, onDone }) {
   );
 }
 
+const slug = (text) => text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 50) || "user_hypothesis";
+
+// A hypothesis the user adds (B8.6 checks run in the API: unique key, known case features, plan size).
+function AddHypothesis({ features, taken, onAdd, onCancel }) {
+  const [h, setH] = useState({ title: "", description: "", kind: "common", prior: "moderate", features_explained: [] });
+  const set = (key) => (e) => setH({ ...h, [key]: e.target.value });
+  const toggle = (key) => setH({ ...h, features_explained: h.features_explained.includes(key)
+    ? h.features_explained.filter((k) => k !== key) : [...h.features_explained, key] });
+  const add = () => {
+    let key = slug(h.title);
+    for (let n = 2; taken.has(key); n += 1) key = `${slug(h.title).slice(0, 46)}_${n}`;
+    onAdd({ ...h, key, title: h.title.trim(), description: h.description.trim() });
+  };
+  return (
+    <div className="hyp-add">
+      <input className="input" value={h.title} onChange={set("title")} maxLength={200} placeholder="Hypothesis, e.g. Iron deficiency anaemia" aria-label="New hypothesis title" autoFocus />
+      <textarea className="input textarea" value={h.description} onChange={set("description")} maxLength={1000} placeholder="Why it could explain the case (optional)" aria-label="New hypothesis description" />
+      <div className="hyp-add-row">
+        <label className="small">Kind{" "}
+          <select className="input select select-sm" value={h.kind} onChange={set("kind")}>
+            <option value="common">common</option><option value="less_common">less common</option><option value="red_flag">must rule out (red flag)</option>
+          </select>
+        </label>
+        <label className="small">Prior{" "}
+          <select className="input select select-sm" value={h.prior} onChange={set("prior")}>
+            <option value="high">high</option><option value="moderate">moderate</option><option value="low">low</option>
+          </select>
+        </label>
+      </div>
+      {!!features.length && (
+        <fieldset className="hyp-add-features">
+          <legend className="small muted">Which case features would it explain?</legend>
+          {features.map((f) => (
+            <label key={f.key} className="check small"><input type="checkbox" checked={h.features_explained.includes(f.key)} onChange={() => toggle(f.key)} /> {f.text}</label>
+          ))}
+        </fieldset>
+      )}
+      <div className="panel-actions">
+        <button type="button" className="btn btn-sm" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn-sm btn-primary" disabled={!h.title.trim()} onClick={add}>Add to the plan</button>
+      </div>
+    </div>
+  );
+}
+
 function PlanPanel({ inv, onDone }) {
   const active = (inv.hypotheses ?? []).filter((h) => h.status === "active");
+  const features = inv.brief?.data?.case_features ?? [];
   const [retire, setRetire] = useState({});
+  const [added, setAdded] = useState([]);
+  const [adding, setAdding] = useState(false);
   const [confirmNoRedFlag, setConfirm] = useState(false);
   const [state, setState] = useState({ busy: false, error: null, needsConfirm: false });
+  const taken = new Set([...(inv.hypotheses ?? []).map((h) => h.key), ...added.map((h) => h.key)]);
   const send = async () => {
     setState({ busy: true, error: null, needsConfirm: false });
     try {
-      await api.research.approvePlan(inv.id, { retire, confirm_no_red_flag: confirmNoRedFlag });
+      await api.research.approvePlan(inv.id, { retire, add: added, confirm_no_red_flag: confirmNoRedFlag });
       onDone();
     } catch (e) {
       setState({ busy: false, error: e.message, needsConfirm: /red.flag/i.test(e.message) });
@@ -186,6 +239,7 @@ function PlanPanel({ inv, onDone }) {
     if (key in next) delete next[key]; else next[key] = "Retired by the user";
     setRetire(next);
   };
+  const changes = [Object.keys(retire).length && `${Object.keys(retire).length} retired`, added.length && `${added.length} added`].filter(Boolean);
   return (
     <>
       <ul className="hyp-pick">
@@ -202,15 +256,28 @@ function PlanPanel({ inv, onDone }) {
             )}
           </li>
         ))}
+        {added.map((h) => (
+          <li key={h.key} className="hyp-new">
+            <span><strong>{h.title}</strong> <Badge tone="badge-cyan">yours</Badge>{h.kind === "red_flag" && <> <Badge tone="badge-bad">must rule out</Badge></>}
+              <span className="muted small block">{h.description || "No description"} · prior {h.prior}</span></span>
+            <button type="button" className="btn btn-sm" onClick={() => setAdded(added.filter((x) => x.key !== h.key))}>Remove</button>
+          </li>
+        ))}
       </ul>
+      {adding ? (
+        <AddHypothesis features={features} taken={taken} onCancel={() => setAdding(false)}
+                       onAdd={(h) => { setAdded([...added, h]); setAdding(false); }} />
+      ) : (
+        <button type="button" className="btn btn-sm" onClick={() => setAdding(true)}>+ Add a hypothesis</button>
+      )}
       {state.needsConfirm && (
         <label className="check mt"><input type="checkbox" checked={confirmNoRedFlag} onChange={(e) => setConfirm(e.target.checked)} />
           Yes, research without any hypothesis that must be ruled out</label>
       )}
       <div className="panel-actions">
         <ErrorLine error={state.error} />
-        <button className="btn btn-primary" disabled={state.busy} onClick={send}>
-          {Object.keys(retire).length ? `Approve without ${Object.keys(retire).length}` : "Approve the plan"}
+        <button className="btn btn-primary" disabled={state.busy || adding} onClick={send}>
+          {changes.length ? `Approve (${changes.join(", ")})` : "Approve the plan"}
         </button>
       </div>
     </>

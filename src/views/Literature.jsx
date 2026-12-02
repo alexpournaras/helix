@@ -157,8 +157,8 @@ function Tags({ item, onChange }) {
   );
 }
 
-function Article({ item, onChange, onDelete, deleting, link }) {
-  const [open, setOpen] = useState(false);
+function Article({ item, onChange, onDelete, deleting, link, initiallyOpen = false }) {
+  const [open, setOpen] = useState(initiallyOpen);
   const [confirming, setConfirming] = useState(false);
   const meta = [item.journal, item.pub_date || item.year, item.volume && `${item.volume}${item.issue ? `(${item.issue})` : ""}`, item.pages]
     .filter(Boolean).join(" · ");
@@ -319,6 +319,14 @@ export function Literature({ apiOnline, link }) {
   const [loading, setLoading] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [deleteError, setDeleteError] = useState(null);
+  // ?open={id}: a paper linked from an investigation (B14), shown expanded above the library.
+  const [openId, setOpenId] = useState(() => Number(new URLSearchParams(window.location.search).get("open")) || null);
+  const [opened, setOpened] = useState(null);
+  const [openError, setOpenError] = useState(null);
+  useEffect(() => {
+    if (!openId) return;
+    api.literature.get(openId).then(setOpened).catch((e) => setOpenError(e.message));
+  }, [openId]);
 
   const update = useCallback((patch) => {
     setFilters((f) => ({ ...f, ...patch }));
@@ -394,6 +402,19 @@ export function Literature({ apiOnline, link }) {
       </div>
 
       {apiOnline === false && <OfflineNotice />}
+
+      {openId && (
+        <Card title="Opened from an investigation" className="mb" flush
+              actions={<button type="button" className="btn btn-sm" onClick={() => { setOpenId(null); setOpened(null); }}>Close</button>}>
+          {openError ? <p className="card-body bad">{openError}</p> : !opened ? <p className="card-body muted">Loading…</p> : (
+            <ul className="articles">
+              <Article item={opened} initiallyOpen onChange={(next) => setOpened({ ...opened, ...next })}
+                       onDelete={async (id) => { await remove(id); setOpenId(null); setOpened(null); }}
+                       deleting={deletingId === opened.id} link={link} />
+            </ul>
+          )}
+        </Card>
+      )}
 
       <Card
         title="Library"

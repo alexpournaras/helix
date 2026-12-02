@@ -45,3 +45,9 @@ Deferred from PLAN v9; none is needed for the M1 gate.
   biology. Needs `private_real`, a data-handling design and its own eval; not before the MVP.
 - **Interactive plots in the report (idea, 2026-12-01):** e.g. hypothesis ranking with certainty, evidence per
   hypothesis, a symptom timeline. Consider with the 1G UI or later.
+- **Real cases, beyond `shared_synthetic` (task, 2026-12-02):** today the OpenAI project shares data (complimentary
+  quota), so Helix accepts synthetic cases only. To run real health problems: set up `private_real` (B17.1) – a
+  second OpenAI project without data sharing and its own key, `privacy.private_daily_tokens` and
+  `privacy.private_daily_usd` set, the UI showing which mode and key a case uses and its cost, and the doctor checking
+  the setup. The privacy gate stays: real text never goes to a data-sharing project. Decide when (before the MVP gate
+  or after) and record it in decisions.md.

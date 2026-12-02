@@ -188,3 +188,6 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     latest state, report pinned and superseding), run by the research service; 6 tests. Notes view: Markdown
     preview, AI badge, All / Mine / AI filter, replaced reports hidden. On the cold-case copy: 38 outbox rows → 29
     Notes (brief, questions, safety, plan, search, 16 papers, matrix, 6 analyses, report).
+    1G follow-ups (12-02): the plan panel adds hypotheses (title, kind, prior, case features; the API no longer passes
+    an `origin` the Hypothesis schema forbids, which had made every add a 422); Literature opens `?open={id}` from an
+    investigation; a banner shows when a case waits for the quota reset (`quota_wait_until`). 32 API tests.

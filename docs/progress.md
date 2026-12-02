@@ -10,7 +10,8 @@ live**. Fake-model tests guard regressions but are never proof.
 - [ ] 1R.8 End-to-end quota validation: cold case done 12-01 (1.54M, full report); warm case left *3
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
-- [ ] 1G UI and privacy (research API incl. the knowledge-cache clear endpoint, UI tabs, Notes bridge)
+- [ ] 1G UI and privacy, in three commits: 1G.1 research API built 12-02 (live smoke through the API left);
+  1G.2 UI tabs; 1G.3 Notes bridge and Markdown view *22
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
 - [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems (16 across 11 systems, 12-01), ≥ 5 full investigations (one per system), then E5 *6
 
@@ -24,6 +25,7 @@ only. The order is decided day by day.
 | 1R.8 case day 2: a complaint with cached grounding (warm) | ≤ 2.4M | 1R.8, 1R.6 (citation chasing) |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
 | Full investigations, one per system (≥ 5, one case day each) | ≤ 2.4M each | 1H |
+| 1G.1 API smoke: a synthetic case created through the API, to the first safety review | ~15k | 1G.1 |
 
 ## Later: Claude (Anthropic)
 
@@ -170,3 +172,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     new work and the pool allows it; if neither 1R.8 run reaches it, a forced run follows. 12-01 (cold case): round 2
     read 6 papers and re-fit, but citation chasing was skipped (one Europe PMC timeout ended the step). Fixed and
     checked live on a copy of the case (75 candidates); it still has to run inside a full case (the warm 1R.8 run).
+22. 1G.1 (12-02): `research/api.py` (B13 routes for M1, loopback guard on every route) and `research/service.py`
+    (worker inside the server, instance lock, `HELIX_RESEARCH_WORKER=0` to turn it off). Create runs pre-flight,
+    the privacy gate and the quota check; one open investigation at a time; delete detaches or deletes Notes;
+    `POST /api/research/knowledge/cache/clear`. 28 tests (`test_research_api.py`), fake providers, no tasks run.
+    Split and details: decisions.md 2026-12-02.

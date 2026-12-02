@@ -1,4 +1,5 @@
 import json
+import os
 import platform
 import time
 from contextlib import asynccontextmanager
@@ -12,6 +13,8 @@ from fastapi.staticfiles import StaticFiles
 from .config import ProviderKeys, settings
 from .chat import router as chat_router
 from .notes import router as notes_router
+from .research.api import router as research_router
+from .research.service import get_service as research_service
 from .integrations import Integration, catalog_with_status
 from .literature import runner
 from .literature.db import db as literature_db
@@ -27,13 +30,19 @@ STARTED_AT = time.time()
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     literature_db.interrupt_stale_runs()
+    worker_on = os.environ.get("HELIX_RESEARCH_WORKER", "1") != "0"
+    if worker_on:
+        await research_service().start()
     yield
+    if worker_on:
+        await research_service().stop()
     await runner.shutdown()
 
 
 app = FastAPI(title=f"{settings.app_name} API", version=settings.version, lifespan=lifespan)
 app.include_router(chat_router)
 app.include_router(notes_router)
+app.include_router(research_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

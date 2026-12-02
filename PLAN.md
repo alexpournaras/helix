@@ -1961,8 +1961,11 @@ Built for `budget` from the start (B17.5 items 6–8): one writer, one combined 
 
 ### 1G UI and privacy
 
-- every tab, including Knowledge, coverage, votes and readiness; Notes Markdown (L);
-- privacy basics (S).
+Three commits (decision 2026-12-02):
+
+- **1G.1 Research API and privacy basics (M):** the B13 routes for M1, the worker inside the server (instance lock), the loopback guard, pre-flight and privacy gate on create, the quota check, one open investigation, secure delete with Notes detached or deleted, `POST /api/research/knowledge/cache/clear`;
+- **1G.2 UI (L):** every tab, including Knowledge, coverage, votes and readiness; create, waiting panel, controls, settings (profile + JSON), readiness page;
+- **1G.3 Notes bridge and Notes Markdown (S):** the outbox written to Notes once at the end (B12 M1), the Markdown view with AI badge and filters.
 
 ### 1H M1 gate
 

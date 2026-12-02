@@ -199,3 +199,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     intake_safety 46k, grounding 2k, plan 41k, screen 182k, read 1,396k (target 650k), assess 349k, report 92k. Read =
     read 728k first calls + 223k in 12 repairs + 48k truncation retry + reread 23k + verify 375k; one paper took
     235k in 9 calls. Also counts for 1H as the neurology full investigation. Details in docs/spikes.md.
+    1G smoke attempt (12-02, case-start check off by your choice, 250k case cap): found two bugs (decisions.md
+    12-02: saved settings used instead of the case's; budget-skipped grounding looped with safety), 21k tokens, no
+    loop cost; both fixed with tests, the case cancelled, the check and settings restored. Re-run on the next quota
+    day with the normal limits. Case tab now shows the problem as written.

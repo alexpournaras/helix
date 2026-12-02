@@ -410,3 +410,21 @@ class LifecycleTests(ResearchTestCase):
             self.assertTrue(await third.start())  # released on stop
         finally:
             await third.stop()
+
+
+class InvestigationSettingsTests(ApiBase):
+    async def test_model_calls_use_the_investigation_settings_not_the_saved_ones(self):
+        # 12-02 live smoke: saved profile `dev` (Ollama in some roles), case created on `budget`; the worker resolved
+        # roles from the saved settings and sent brief_check to Ollama.
+        r = await self.client.put("/api/research/settings", json={
+            "profile": "dev", "overrides": {"privacy": {"openai_project_shares_data": True}}})
+        self.assertEqual(r.status_code, 200, r.text)
+        created = await self.create(profile="budget")
+        self.assertEqual(created.status_code, 201, created.text)
+        inv_id = created.json()["id"]
+        ctx = self.svc.context.with_task(task_id=1, step="intake", investigation_id=inv_id)
+        self.assertEqual(ctx.settings.profile, "budget")
+        self.assertEqual(ctx.settings.model_dump(mode="json"), self.svc.db.investigation(inv_id)["settings_snapshot"])
+        families = {m.family for role in ctx.settings.roles.values() for m in role.members}
+        self.assertEqual(families, {"openai"})
+        self.assertEqual(self.svc.context.with_task(task_id=1, step="x").settings.profile, "dev")  # no investigation

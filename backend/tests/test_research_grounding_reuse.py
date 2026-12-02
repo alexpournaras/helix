@@ -142,3 +142,21 @@ class ReuseTests(GroundingBase):
         self.assertNotIn("U1", json.dumps([s.get("snapshot", {}).get("segments") for s in payload["sources"]]))
         self.db.delete_investigation(inv)
         self.assertEqual(len(self.db.query("SELECT * FROM knowledge_cache")), 1)
+
+    async def test_a_budget_skipped_grounding_task_becomes_a_gap_not_a_loop(self):
+        # 12-02 live smoke (case cap 250k): the ground task was skipped for budget, the stage found no run, went back
+        # to safety, which sent it back to grounding, ~200 times, then the case sat active with nothing to run.
+        inv_id = self.seed()
+        with self.db.tx() as conn:
+            self.db.update_investigation(inv_id, conn=conn, stage="grounding")
+            self.db.queue_task(conn, inv_id, "ground", f"ground:{TINNITUS['key']}:general",
+                               {"complaint": TINNITUS["key"], "population": "general"})
+            conn.execute("UPDATE research_tasks SET status = 'skipped', skip_reason = 'budget:grounding' "
+                         "WHERE investigation_id = ?", (inv_id,))
+        inv = await self.run_inv(inv_id)
+        run = self.db.one("SELECT status, gap_reason FROM grounding_runs WHERE investigation_id = ?", (inv_id,))
+        self.assertEqual((run["status"], run["gap_reason"]), ("gap", G.BUDGET_GAP))
+        stages = self.db.query("SELECT message FROM events WHERE investigation_id = ? AND kind = 'stage'", (inv_id,))
+        self.assertLess(len(stages), 10)
+        self.assertNotEqual(inv["stage"], "grounding")
+        self.assertEqual(len(self.grounding_calls()), 0)

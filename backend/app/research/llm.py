@@ -73,6 +73,9 @@ class CallContext:
     sources: Any = None  # research.sources.Sources override (tests)
     cache: Any = None  # an object with cache_get/cache_put shared across runs (eval); None → db's own cache
     ledger: Any = None  # quota.Ledger override (tests); None → the process-wide ledger (quota.default_ledger)
+    # The server's worker serves investigations created on different profiles: investigation id → its own settings
+    # (from `settings_snapshot`). None → `settings` for every call (eval builds one context per case).
+    settings_for: Callable[[int], ResearchSettings] | None = None
 
     def is_available(self, ref: ModelRef) -> bool:
         if self.available is not None:
@@ -81,9 +84,11 @@ class CallContext:
         return provider is not None and provider.has_key()
 
     def with_task(self, *, task_id: int | None, step: str | None, investigation_id: int | None = None) -> "CallContext":
-        return CallContext(self.db, self.settings, self.providers, self.limiters, self.prices,
-                           investigation_id if investigation_id is not None else self.investigation_id,
-                           task_id, step, self.available, self.sleep, self.literature, self.sources, self.cache)
+        inv = investigation_id if investigation_id is not None else self.investigation_id
+        settings = self.settings_for(inv) if self.settings_for is not None and inv is not None else self.settings
+        return CallContext(self.db, settings, self.providers, self.limiters, self.prices, inv,
+                           task_id, step, self.available, self.sleep, self.literature, self.sources, self.cache,
+                           self.ledger, self.settings_for)
 
 
 @dataclass

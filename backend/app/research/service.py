@@ -39,6 +39,7 @@ class ResearchService:
         self.store = SettingsStore(self.data_dir / "research.json")
         self.probes = preflight.ProbeStore(self.data_dir / "research_probes.json")
         self._fixed_providers = providers
+        self._snapshots: dict[int, ResearchSettings] = {}
         if pipeline_factory is None:
             from .steps import build_pipeline
             pipeline_factory = build_pipeline
@@ -64,7 +65,21 @@ class ResearchService:
 
     def _context(self, settings: ResearchSettings) -> llm.CallContext:
         return llm.CallContext(db=self.db, settings=settings, providers=self.providers_for(settings),
-                               limiters=Limiters({}), prices=PriceTable())
+                               limiters=Limiters({}), prices=PriceTable(), settings_for=self.settings_of)
+
+    def settings_of(self, investigation_id: int) -> ResearchSettings:
+        """An investigation's own settings (its snapshot at creation), not the saved ones: cases created on another
+        profile must keep their models and budgets. Cached per investigation (the snapshot doesn't change)."""
+        cached = self._snapshots.get(investigation_id)
+        if cached is not None:
+            return cached
+        inv = self.db.investigation(investigation_id)
+        snapshot = (inv or {}).get("settings_snapshot")
+        if not snapshot:
+            return self.settings
+        settings = ResearchSettings.model_validate(snapshot)
+        self._snapshots[investigation_id] = settings
+        return settings
 
     def refresh(self) -> ResearchSettings:
         """Reload the saved settings into the worker's context (after PUT /settings or a reset)."""

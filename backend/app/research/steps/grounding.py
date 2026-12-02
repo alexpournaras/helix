@@ -894,10 +894,22 @@ def wanted(inv: dict, settings: dict) -> list[tuple[str, str]]:
 def stage() -> StageDef:
     def on_enter(sc: StageContext) -> None:
         pending = []
+        kv_next = int(sc.inv["knowledge_version"]) + 1
         for key, pop in wanted(sc.inv, sc.settings):
-            if not sc.conn.execute("SELECT 1 FROM grounding_runs WHERE investigation_id = ? AND complaint_key = ? "
-                                   "AND population = ?", (sc.id, key, pop)).fetchone():
-                pending.append((key, pop))
+            if sc.conn.execute("SELECT 1 FROM grounding_runs WHERE investigation_id = ? AND complaint_key = ? "
+                               "AND population = ?", (sc.id, key, pop)).fetchone():
+                continue
+            skipped = sc.conn.execute("SELECT 1 FROM research_tasks WHERE investigation_id = ? AND key = ? AND "
+                                      "status = 'skipped'", (sc.id, f"ground:{key}:{pop}")).fetchone()
+            if skipped:
+                # B17.4: the worker skipped it for the case budget. Record the gap (as on_fail does for a failure);
+                # re-queueing the same key would be a no-op and the stage would loop with safety.
+                sc.conn.execute(
+                    "INSERT OR IGNORE INTO grounding_runs (investigation_id, complaint_key, population, status, "
+                    "gap_reason, knowledge_version) VALUES (?, ?, ?, 'gap', ?, ?)", (sc.id, key, pop, BUDGET_GAP, kv_next))
+                sc.event("grounding", f"{key}: {BUDGET_GAP}", level="warning")
+                continue
+            pending.append((key, pop))
         for n, (key, pop) in enumerate(pending):  # in complaint order, so new-grounding slots go to the chief first
             sc.queue("ground", f"ground:{key}:{pop}", {"complaint": key, "population": pop}, priority=20 + n)
         if pending:

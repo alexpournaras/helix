@@ -88,6 +88,12 @@ export function CaseTab({ inv }) {
   const answered = (inv.questions ?? []).filter((q) => q.status !== "open");
   return (
     <>
+      <Section title="The problem" description={`As the person wrote it · version ${inv.problem_version}${inv.problem_lang && inv.problem_lang !== "en" ? ` · ${inv.problem_lang}` : ""}`} flush={false}>
+        <p className="problem-text">{inv.problem_text}</p>
+        {inv.problem_text_en && inv.problem_text_en !== inv.problem_text && (
+          <><h3 className="sub">In English</h3><p className="problem-text">{inv.problem_text_en}</p></>
+        )}
+      </Section>
       <div className="split">
         <Section title="Case brief" description={`Version ${inv.brief?.version ?? "–"} · problem version ${inv.problem_version}`} flush={false}>
           <Fact label="Chief complaint" fact={b.chief_complaint} segments={segs} />

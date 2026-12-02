@@ -146,3 +146,4 @@ blockquote { margin: 4px 0; padding: 6px 12px; border-left: 2px solid var(--cyan
 .hyp-add-row label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
 .hyp-add-features { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .hyp-add-features legend { margin-bottom: 4px; }
+.problem-text { white-space: pre-wrap; font-size: 14.5px; line-height: 1.65; }

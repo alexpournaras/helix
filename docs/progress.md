@@ -11,7 +11,8 @@ live**. Fake-model tests guard regressions but are never proof.
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] 1G UI and privacy, in three commits: 1G.1 research API built 12-02 (live smoke through the API left);
-  1G.2 UI tabs; 1G.3 Notes bridge and Markdown view *22
+  1G.2 UI built 12-02 (checked on a copy of the cold case; a live case through the UI left); 1G.3 Notes bridge
+  and Markdown view *22
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
 - [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems (16 across 11 systems, 12-01), ≥ 5 full investigations (one per system), then E5 *6
 
@@ -25,7 +26,7 @@ only. The order is decided day by day.
 | 1R.8 case day 2: a complaint with cached grounding (warm) | ≤ 2.4M | 1R.8, 1R.6 (citation chasing) |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
 | Full investigations, one per system (≥ 5, one case day each) | ≤ 2.4M each | 1H |
-| 1G.1 API smoke: a synthetic case created through the API, to the first safety review | ~15k | 1G.1 |
+| 1G.1/1G.2 smoke: a synthetic case created in the UI, answered there, to the plan approval | ~60k | 1G.1, 1G.2 |
 
 ## Later: Claude (Anthropic)
 
@@ -177,3 +178,9 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     the privacy gate and the quota check; one open investigation at a time; delete detaches or deletes Notes;
     `POST /api/research/knowledge/cache/clear`. 28 tests (`test_research_api.py`), fake providers, no tasks run.
     Split and details: decisions.md 2026-12-02.
+    1G.2 (12-02): `src/views/research/` – Investigations list, New investigation (notice, disclaimer, provider
+    disclosure, data-sharing gate, quota), the investigation page (StageProgress, controls, banners incl. readiness and
+    special populations, waiting panel for rewrite / answers / safety / plan, polling 1.5 s active else 10 s) with the
+    nine B14 tabs, Research settings (privacy question, quota, profile + JSON, models and probe, knowledge and cache
+    clear) and Readiness. `react-markdown@9` + `remark-gfm@4` (B14); research pages load on demand. Checked in Chrome
+    on a copy of the 12-01 cold case (worker off): every tab renders, plan approval goes through the API.

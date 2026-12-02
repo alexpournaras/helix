@@ -4,6 +4,10 @@ function describeDetail(detail) {
   if (Array.isArray(detail)) {
     return detail.map((d) => String(d.msg ?? d).replace(/^Value error, /, "")).join(" ");
   }
+  if (detail && typeof detail === "object" && detail.message) {
+    const errors = detail.preflight?.errors ?? [];
+    return [detail.message, ...errors].join(" ");
+  }
   return JSON.stringify(detail);
 }
 
@@ -105,6 +109,38 @@ export const api = {
     getConfig: () => request("/integrations/openai/config"),
     saveConfig: (body) => request("/integrations/openai/config", { method: "PUT", body: JSON.stringify(body) }),
     chat: (body, onEvent, signal) => stream("/integrations/openai/chat", body, onEvent, signal),
+  },
+
+  // Research investigations (PLAN B13).
+  research: {
+    list: () => request("/investigations"),
+    create: (body) => request("/investigations", { method: "POST", body: JSON.stringify(body) }),
+    get: (id) => request(`/investigations/${id}`),
+    patch: (id, body) => request(`/investigations/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    remove: (id, deleteNotes) => request(`/investigations/${id}${qs({ delete_notes: deleteNotes ? "true" : "" })}`, { method: "DELETE" }),
+    rewrite: (id, problem_text) => request(`/investigations/${id}/problem`, { method: "PUT", body: JSON.stringify({ problem_text }) }),
+    answer: (id, answers) => request(`/investigations/${id}/answers`, { method: "POST", body: JSON.stringify({ answers }) }),
+    acknowledge: (id) => request(`/investigations/${id}/safety/acknowledge`, { method: "POST" }),
+    approvePlan: (id, body) => request(`/investigations/${id}/plan`, { method: "PUT", body: JSON.stringify(body) }),
+    control: (id, action) => request(`/investigations/${id}/${action}`, { method: "POST" }),
+    retryTask: (id, taskId) => request(`/investigations/${id}/tasks/${taskId}/retry`, { method: "POST" }),
+    // events, tasks, knowledge, grounding, queries, candidates, papers, studies, claims, matrix, coverage,
+    // reports, llm-calls, rejected
+    data: (id, what, params = {}) => request(`/investigations/${id}/${what}${qs(params)}`),
+    attestations: (id, itemId) => request(`/investigations/${id}/knowledge/${itemId}/attestations`),
+    votes: (id, claimId) => request(`/investigations/${id}/claims/${claimId}/votes`),
+    report: (id, version) => request(`/investigations/${id}/reports/${version}`),
+    markdownUrl: (id, version) => `/api/investigations/${id}/reports/${version}/markdown`,
+    settings: () => request("/research/settings"),
+    saveSettings: (body) => request("/research/settings", { method: "PUT", body: JSON.stringify(body) }),
+    resetSettings: () => request("/research/settings/reset", { method: "POST" }),
+    profiles: () => request("/research/profiles"),
+    models: () => request("/research/models"),
+    probe: () => request("/research/models/probe", { method: "POST" }),
+    knowledge: () => request("/research/knowledge"),
+    clearKnowledgeCache: () => request("/research/knowledge/cache/clear", { method: "POST" }),
+    readiness: () => request("/research/readiness"),
+    status: () => request("/research/status"),
   },
 
   literature: {

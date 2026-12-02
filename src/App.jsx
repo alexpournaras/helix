@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronRight, Menu, X } from "lucide-react";
 import { api } from "./api.js";
 import { NAV, ancestors, findRoute } from "./routes.js";
@@ -14,6 +14,12 @@ import { OllamaSettings } from "./views/OllamaSettings.jsx";
 import { OpenAISettings } from "./views/OpenAISettings.jsx";
 import { Settings } from "./views/Settings.jsx";
 import { Placeholder } from "./views/Placeholder.jsx";
+// Research pages load on demand (they bring the Markdown renderer).
+const Investigations = lazy(() => import("./views/research/Investigations.jsx").then((m) => ({ default: m.Investigations })));
+const NewInvestigation = lazy(() => import("./views/research/NewInvestigation.jsx").then((m) => ({ default: m.NewInvestigation })));
+const Investigation = lazy(() => import("./views/research/Investigation.jsx").then((m) => ({ default: m.Investigation })));
+const ResearchSettings = lazy(() => import("./views/research/ResearchSettings.jsx").then((m) => ({ default: m.ResearchSettings })));
+const Readiness = lazy(() => import("./views/research/ResearchSettings.jsx").then((m) => ({ default: m.Readiness })));
 import { NotFound } from "./views/NotFound.jsx";
 
 function usePath() {
@@ -78,7 +84,12 @@ export default function App() {
   else if (route.source) view = <LiteratureSource key={route.source} source={route.source} apiOnline={apiOnline} link={link} />;
   else if (route.id === "literature") view = <Literature apiOnline={apiOnline} link={link} />;
   else if (route.id === "literature-fetch") view = <LiteratureFetch apiOnline={apiOnline} link={link} />;
-  else if (route.id === "settings") view = <Settings settings={settings} onSaved={setSettings} apiOnline={apiOnline} onRetry={loadSettings} />;
+  else if (route.id === "investigations") view = <Investigations link={link} />;
+  else if (route.id === "investigation-new") view = <NewInvestigation link={link} navigate={navigate} />;
+  else if (route.id === "investigation") view = <Investigation key={route.investigationId} id={route.investigationId} link={link} navigate={navigate} />;
+  else if (route.id === "research-settings") view = <ResearchSettings link={link} />;
+  else if (route.id === "readiness") view = <Readiness />;
+  else if (route.id === "settings") view = <Settings settings={settings} onSaved={setSettings} apiOnline={apiOnline} onRetry={loadSettings} link={link} />;
   else view = <Placeholder route={route} link={link} />;
 
   const status = apiOnline ? ["on", "Backend running"] : apiOnline === false ? ["off", "Backend offline"] : ["wait", "Connecting"];
@@ -148,7 +159,9 @@ export default function App() {
           </span>
         </header>
         <main id="main" className="content">
-          <div className="content-inner" key={route?.path ?? "404"}>{view}</div>
+          <div className="content-inner" key={route?.path ?? "404"}>
+            <Suspense fallback={<p className="muted">Loading…</p>}>{view}</Suspense>
+          </div>
         </main>
       </div>
     </div>

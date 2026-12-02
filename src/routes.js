@@ -1,4 +1,4 @@
-import { Bot, BookOpen, Database, FileText, FolderKanban, LayoutDashboard, MessageSquare, Plug, Settings } from "lucide-react";
+import { Bot, BookOpen, Database, FileText, FolderKanban, LayoutDashboard, MessageSquare, Microscope, Plug, Settings } from "lucide-react";
 
 // `blurb` explains a not-yet-built section in plain terms.
 export const NAV = [
@@ -8,6 +8,7 @@ export const NAV = [
   {
     section: "Research",
     items: [
+      { id: "investigations", path: "/investigations", label: "Investigations", icon: Microscope },
       { id: "chat", path: "/chat", label: "Chat", icon: MessageSquare },
       { id: "notes", path: "/notes", label: "Notes", icon: FileText },
       { id: "literature", path: "/literature", label: "Literature", icon: BookOpen },
@@ -38,6 +39,9 @@ export const NAV = [
 // it descends from highlighted.
 const HIDDEN = [
   { id: "note-new", path: "/notes/new", label: "New note", parent: "notes" },
+  { id: "investigation-new", path: "/investigations/new", label: "New investigation", parent: "investigations" },
+  { id: "research-settings", path: "/settings/research", label: "Research", parent: "settings" },
+  { id: "readiness", path: "/settings/research/readiness", label: "Readiness", parent: "research-settings" },
   { id: "ollama", path: "/integrations/ollama", label: "Ollama", parent: "integrations" },
   { id: "openai", path: "/integrations/openai", label: "OpenAI", parent: "integrations" },
   { id: "literature-fetch", path: "/literature/fetch", label: "Mass import", parent: "literature" },
@@ -66,5 +70,7 @@ export function findRoute(pathname) {
   if (exact) return exact;
   const note = clean.match(/^\/notes\/(\d+)$/);
   if (note) return { id: "note", path: clean, label: "Note", parent: "notes", noteId: Number(note[1]) };
+  const inv = clean.match(/^\/investigations\/(\d+)$/);
+  if (inv) return { id: "investigation", path: clean, label: `Investigation ${inv[1]}`, parent: "investigations", investigationId: Number(inv[1]) };
   return null;
 }

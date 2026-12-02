@@ -170,6 +170,14 @@ class WaitingTests(ApiBase):
         self.assertEqual((inv["status"], inv["stage"], inv["problem_version"]), ("active", "intake", 2))
         self.assertEqual([t["step"] for t in self.svc.db.tasks(inv_id, statuses=["queued"])], ["intake"])
 
+    async def test_detail_carries_the_waiting_message(self):
+        inv_id = await self.created()
+        self.assertIsNone((await self.client.get(f"/api/investigations/{inv_id}")).json()["waiting_message"])
+        self.wait_for(inv_id, "answers")
+        self.svc.db.event(inv_id, "waiting", "answers", data={"message": "Please answer what you can."})
+        d = (await self.client.get(f"/api/investigations/{inv_id}")).json()
+        self.assertEqual(d["waiting_message"], "Please answer what you can.")
+
     async def test_safety_acknowledge(self):
         inv_id = await self.created()
         self.wait_for(inv_id, "safety_ack")

@@ -14,7 +14,7 @@ function Row({ id, label, hint, children }) {
   );
 }
 
-export function Settings({ settings, onSaved, apiOnline, onRetry }) {
+export function Settings({ settings, onSaved, apiOnline, onRetry, link }) {
   const [form, setForm] = useState(settings);
   const [status, setStatus] = useState({ saving: false, saved: false, error: null });
 
@@ -56,6 +56,11 @@ export function Settings({ settings, onSaved, apiOnline, onRetry }) {
         <Row id="ws-email" label="Contact email">
           <input id="ws-email" className="input" type="email" value={form.contact_email} onChange={update("contact_email")} placeholder="lab@example.org" />
         </Row>
+      </Card>
+
+      <Card title="Research" description="Investigations: profile, privacy, models, quota and clinical knowledge." className="mb"
+            actions={link && <a className="btn btn-sm" {...link("/settings/research")}>Research settings</a>}>
+        <p className="muted">Answer the privacy question there before the first investigation.</p>
       </Card>
 
       <Card title="Appearance" description="The helix on the dashboard." className="mb" flush>

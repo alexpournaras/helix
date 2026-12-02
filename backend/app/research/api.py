@@ -126,6 +126,8 @@ def get_investigation(investigation_id: int, svc: ResearchService = Depends(serv
                          "ORDER BY provider, model", (investigation_id,))
     created = svc.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'created' ORDER BY id LIMIT 1",
                          (investigation_id,))
+    waiting = svc.db.one("SELECT message, data FROM events WHERE investigation_id = ? AND kind = 'waiting' "
+                         "ORDER BY id DESC LIMIT 1", (investigation_id,)) if inv["status"] == "waiting_user" else None
     return {
         **_summary(inv),
         "problem_text": inv["problem_text"], "problem_version": inv["problem_version"],
@@ -147,6 +149,7 @@ def get_investigation(investigation_id: int, svc: ResearchService = Depends(serv
         "hypotheses": svc.db.query("SELECT * FROM hypotheses WHERE investigation_id = ? ORDER BY id",
                                    (investigation_id,)),
         "open_tasks": svc.db.open_task_count(investigation_id),
+        "waiting_message": ((waiting or {}).get("data") or {}).get("message"),
     }
 
 

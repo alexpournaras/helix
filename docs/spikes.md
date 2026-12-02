@@ -354,3 +354,28 @@ violations.
   needed (30), and a failed lookup skips only that seed (`failed_lookups` in the event). Live check of the fixed step
   on a copy of the kept case (no model tokens): 3 seeds, 76 linked papers, 75 new candidates (73 with abstracts), 0
   failed lookups, 76 s.
+
+## 1R.8 case day 2: warm grounding, intake to report (`eval.run --mode live`, 2026-12-02)
+
+`neurology.headache-afternoons` on `budget` (gpt-5.4-mini); its headache grounding (D006261, 11-28) came from the shared
+grounding cache (key checked before the run). Results `r8-warm-2026-12-02`. **Pass:** a compact checked report within
+2.4M, zero ledger violations (the ledger shows 0 reserved after the run).
+
+| Group | Tokens | Target (B17.4) | Note |
+|---|---|---|---|
+| intake_safety | 46k | 150k | |
+| grounding | 2k | 400k | warm: reused from the cache (cold case: 44k) |
+| plan | 41k | 80k | |
+| screen | 182k | 200k | |
+| read | **1,396k** | 650k | 16 papers (10 + 6 in round 2); see below |
+| assess | 349k | ~250k share | |
+| report | 92k | finalization reserve | level `compact` (< 400k left at synthesis), 10 Known limitations |
+| **total** | **2.11M** | 2.4M cap | retries/repairs 306k (17 repairs, 2 truncation retries); 4 cached calls |
+
+- **Rounds:** gaps r1 `continue` → round 2 with citation chasing (3 seeds, 62 linked, 61 new candidates, 0 failed
+  lookups: the 12-01 fix works inside a full case) → gaps r2 `stop`. Reading ended on `max_total_papers (16)`.
+- **Read cost (open):** read first calls 728k (388k of it output), 12 read repairs 223k, one truncation retry 48k,
+  reread 23k, verify 375k. One paper (task `read:294`) took 235k in 9 calls; five more took 70–105k each. The cold case
+  read 16 papers for 798k in total. To find out before the 1H full runs: why the repairs (which validation fails),
+  and why output is this large; until fixed, full investigations end with a compact report.
+- **Time:** 2,879 s wall.

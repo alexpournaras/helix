@@ -6,8 +6,8 @@ live**. Fake-model tests guard regressions but are never proof.
 
 ## Left to do (M1)
 
-- [ ] 1R.6 Second round: round-2 reading and the re-fit live (12-01); citation chasing fixed, needs a full run *21
-- [ ] 1R.8 End-to-end quota validation: cold case done 12-01 (1.54M, full report); warm case left *3
+- [ ] Reading cost: the warm 1R.8 case read for 1.40M (target 650k): 12 read repairs (223k) and one paper at 235k in
+  9 calls; find the cause and fix before the 1H full runs, or the reports drop to compact *23
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] 1G UI and privacy, in three commits: 1G.1 research API built 12-02 (live smoke through the API left);
@@ -23,7 +23,6 @@ only. The order is decided day by day.
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| 1R.8 case day 2: a complaint with cached grounding (warm) | ≤ 2.4M | 1R.8, 1R.6 (citation chasing) |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
 | Full investigations, one per system (≥ 5, one case day each) | ≤ 2.4M each | 1H |
 | 1G.1/1G.2 smoke: a synthetic case created in the UI, answered there, to the plan approval | ~60k | 1G.1, 1G.2 |
@@ -69,6 +68,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 - [x] 1E.1 Reading · 1E.2 Verification · 1E.3 Map, group, confirm · 1E.4 Matrix · 1E.5 Fit and analysis · 1E.6 Gaps *11
 
 ### 1R Budget rework (PLAN B17)
+- [x] 1R.8 End-to-end quota validation: cold 1.54M full report (12-01), warm 2.11M compact report (12-02), 0 ledger violations *3
+- [x] 1R.6 Second round: round 2 read and re-fit, citation chasing inside a full case (12-02) *21
 - [x] 1R.0 Daily quota ledger
 - [x] 1R.1 Budget profile and stage budgets
 - [x] 1R.2 Grounding reuse and the 2-new-groundings cap (live 11-29 and 11-30) *20
@@ -107,6 +108,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-01 | 1R.8 case day 1: `pregnancy.heartburn-pregnant`, cold, intake to report | 1.54M | `findings`, full report, round 2 *3 |
 | 12-01 | Fixed citation chasing on a copy of that case (Europe PMC, PubMed only) | 0 | 75 new candidates *21 |
 | 12-01 | 6 new cases to the first safety review on `budget` | 86k | E1 6/6 *6 |
+| 12-02 | 1R.8 case day 2: `neurology.headache-afternoons`, warm grounding, intake to report | 2.11M | `findings`, compact report, round 2 *3 |
 
 ## Notes
 
@@ -191,3 +193,9 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     1G follow-ups (12-02): the plan panel adds hypotheses (title, kind, prior, case features; the API no longer passes
     an `origin` the Hypothesis schema forbids, which had made every add a 422); Literature opens `?open={id}` from an
     investigation; a banner shows when a case waits for the quota reset (`quota_wait_until`). 32 API tests.
+23. Warm 1R.8 case (12-02, `neurology.headache-afternoons`): 2.11M, 2,879 s, outcome `findings`, report level compact
+    (under 400k left at synthesis), 0 ledger violations (0 reserved after the run), grounding reused from the cache
+    (2k tokens vs 44k cold), round 2 with citation chasing (3 seeds, 61 new candidates, 0 failed lookups). Groups:
+    intake_safety 46k, grounding 2k, plan 41k, screen 182k, read 1,396k (target 650k), assess 349k, report 92k. Read =
+    read 728k first calls + 223k in 12 repairs + 48k truncation retry + reread 23k + verify 375k; one paper took
+    235k in 9 calls. Also counts for 1H as the neurology full investigation. Details in docs/spikes.md.

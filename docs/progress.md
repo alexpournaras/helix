@@ -12,7 +12,7 @@ live**. Fake-model tests guard regressions but are never proof.
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] 1G UI and privacy, in three commits: 1G.1 research API built 12-02 (live smoke through the API left);
   1G.2 UI built 12-02 (checked on a copy of the cold case; a live case through the UI left); 1G.3 Notes bridge
-  and Markdown view *22
+  and Markdown view built 12-02 (checked on the same copy: 29 Notes) *22
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
 - [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems (16 across 11 systems, 12-01), ≥ 5 full investigations (one per system), then E5 *6
 
@@ -184,3 +184,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     nine B14 tabs, Research settings (privacy question, quota, profile + JSON, models and probe, knowledge and cache
     clear) and Readiness. `react-markdown@9` + `remark-gfm@4` (B14); research pages load on demand. Checked in Chrome
     on a copy of the 12-01 cold case (worker off): every tab renders, plan approval goes through the API.
+    1G.3 (12-02): `research/notes_bridge.py` writes the outbox as AI Notes when an investigation completes (B12 keys,
+    latest state, report pinned and superseding), run by the research service; 6 tests. Notes view: Markdown
+    preview, AI badge, All / Mine / AI filter, replaced reports hidden. On the cold-case copy: 38 outbox rows → 29
+    Notes (brief, questions, safety, plan, search, 16 papers, matrix, 6 analyses, report).

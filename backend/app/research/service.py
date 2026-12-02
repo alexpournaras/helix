@@ -5,19 +5,20 @@ One `ResearchService` per process: the research database, the settings store, th
 context is built from the saved settings; `refresh()` rebuilds it after a settings change. Each investigation
 still runs on its own `settings_snapshot`.
 
-Tests build a service on a temp folder with `providers=` (fake providers) and `start_worker=False`, then drive
+Tests build a service on a temp folder with `providers=` (fake providers) and `use_lock=False`, then drive
 the worker themselves.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
 from typing import Any, Callable
 
 from app.config import settings as app_settings
 
-from . import llm, preflight
+from . import llm, notes_bridge, preflight
 from .db import ResearchDB
 from .lock import InstanceLock
 from .prices import PriceTable
@@ -47,6 +48,14 @@ class ResearchService:
         self.pipeline, _ = pipeline_factory(self.context)
         self.worker = Worker(self.db, self.pipeline, services=self.context,
                              lock=InstanceLock(self.data_dir / "research.lock") if use_lock else None)
+        self._flushing: asyncio.Task | None = None
+        self._flush_again = False
+        wake = self.worker.wake
+
+        def changed() -> None:
+            wake()
+            self.schedule_notes()
+        self.worker.machine.on_change = changed
 
     # ---------- context ----------
 
@@ -71,9 +80,37 @@ class ResearchService:
         started = await self.worker.start()
         if not started:
             log.warning("Research worker not running in this process (another one holds the lock).")
+        else:
+            self.schedule_notes()  # investigations that completed while the server was down
         return started
 
+    # ---------- Notes bridge (B12, M1: written once, at the end) ----------
+
+    def schedule_notes(self) -> None:
+        """Flush the outbox of complete investigations in the background; one flush at a time."""
+        if not self.worker.enabled:
+            return
+        if self._flushing is not None and not self._flushing.done():
+            self._flush_again = True
+            return
+        try:
+            self._flushing = asyncio.get_running_loop().create_task(self._flush_notes())
+        except RuntimeError:  # no running loop (sync callers): the next change schedules it
+            pass
+
+    async def _flush_notes(self) -> None:
+        while True:
+            self._flush_again = False
+            try:
+                await asyncio.to_thread(notes_bridge.flush_completed, self.db)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("notes bridge failed (%s)", type(exc).__name__)
+            if not self._flush_again:
+                return
+
     async def stop(self) -> None:
+        if self._flushing is not None:
+            await asyncio.gather(self._flushing, return_exceptions=True)
         if self.worker.enabled:
             await self.worker.stop()
 

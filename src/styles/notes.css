@@ -66,3 +66,10 @@
   .note-editor-top { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .note-card { transition: none; } }
+.note-card-badges { display: flex; align-items: center; gap: 6px; }
+.note-card-badges .badge { height: 20px; font-size: 11px; }
+.note-replaced { margin-left: 8px; color: var(--text-3); }
+.note-mode-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 4px 28px 0; }
+.note-mode-row .link { display: inline-flex; align-items: center; gap: 4px; }
+.note-mode { margin: 0 0 0 auto; border-bottom: 0; }
+.note-body-preview { flex: 1; padding: 16px 28px 24px; overflow: auto; }

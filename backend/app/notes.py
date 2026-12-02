@@ -161,12 +161,12 @@ def create_note(body: NoteInput):
 
 
 def create_research_note(*, investigation_id: int, kind: str, artifact_key: str, title: str, content: str,
-                         literature_ids: list[int] = (), tags: list[str] = ()) -> dict:
+                         literature_ids: list[int] = (), tags: list[str] = (), pinned: bool = False) -> dict:
     """An AI Note for one investigation artifact (B12). One per (investigation, kind, key)."""
     if kind not in NOTE_KINDS:
         raise ValueError(f"Unknown note kind {kind!r}.")
     body = NoteInput(title=title[:200], content=content, tags=list(tags), literature_ids=list(literature_ids),
-                     investigation_id=investigation_id)
+                     investigation_id=investigation_id, pinned=pinned)
     with connect() as db:
         return _read(db, _insert(db, body, kind=kind, origin="ai", artifact_key=artifact_key))
 

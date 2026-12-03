@@ -388,7 +388,7 @@ class QueryRefinement(_Out):
 
 class ProfileField(_Out):
     value: str | None = Field(default=None, max_length=600)
-    sentence_ids: list[str] = Field(default_factory=list, max_length=6)
+    sentence_ids: list[str] = Field(default_factory=list, max_length=8)
 
 
 class PaperProfile(_Out):
@@ -416,7 +416,7 @@ class Criterion(_Out):
     criterion: str = Field(min_length=1, max_length=60)
     rating: RISK
     reason: str = Field(default="", max_length=300)
-    sentence_ids: list[str] = Field(default_factory=list, max_length=4)
+    sentence_ids: list[str] = Field(default_factory=list, max_length=8)
 
 
 class Appraisal(_Out):
@@ -425,7 +425,7 @@ class Appraisal(_Out):
 
 
 class Effect(_Out):
-    measure: str = Field(min_length=1, max_length=40)  # OR, RR, HR, MD, sensitivity, …
+    measure: str = Field(min_length=1, max_length=80)  # OR, RR, HR, MD, sensitivity, …
     value: float | None = None
     ci_low: float | None = None
     ci_high: float | None = None
@@ -442,7 +442,7 @@ class ClaimLink(_Out):
 
 class Claim(_Out):
     claim: str = Field(min_length=5, max_length=400)
-    sentence_ids: list[str] = Field(min_length=1, max_length=4)
+    sentence_ids: list[str] = Field(min_length=1, max_length=8)
     evidence_type: Literal["finding", "mechanism", "guideline_recommendation", "epidemiology",
                            "diagnostic_accuracy", "background"]
     population: str = Field(default="", max_length=200)

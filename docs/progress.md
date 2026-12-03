@@ -7,7 +7,8 @@ live**. Fake-model tests guard regressions but are never proof.
 ## Left to do (M1)
 
 - [ ] Reading cost: the warm 1R.8 case read for 1.40M (target 650k): 12 read repairs (223k) and one paper at 235k in
-  9 calls; find the cause and fix before the 1H full runs, or the reports drop to compact *23
+  9 calls; find the cause and fix before the 1H full runs, or the reports drop to compact *23; part A done 12-03 (the
+  19 repairs came from over-tight checker limits: loosened, replay 19 → 1); part B (reasoning effort) next *23
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1

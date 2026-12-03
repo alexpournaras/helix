@@ -1541,7 +1541,7 @@ fulltext: {unpaywall: false}
 screening: {batch_size: 20, abstract_chars: 1500, prerank: true, round_caps: [300, 100]}
 selection: {max_fulltext_papers_per_round: 10, round2_max_papers: 6, min_papers_per_hypothesis: 1}
 extraction: {max_pack_tokens: 16000, max_packs_per_paper: 2, pack_priority: true, max_claims_per_pack: 25,
-             combined_assess: true, claims_version: read.claims.v2}
+             combined_assess: true, claims_version: read.claims.v3}
 verification: {batch_size: 10, audit_rate: 0.05,
                second_opinion: [code_flag, unsure, strong_link, number_in_conclusion, causal, red_flag,
                                 rank_changing, recommendation]}
@@ -1593,7 +1593,7 @@ Every role uses `gpt-5.4-mini` (the model the quota covers); eval runs use the d
 | queries | low | 1 | 8k | |
 | screen | low | 1 | 8k | |
 | read.assess (new) | medium | 1 | 8k | profile + appraisal + applicability in one call (B17.5 item 3) |
-| read.claims | medium | 1 | 32k | single extraction with `read.claims.v2`; `read.whole_paper` and `read.reconcile` don't run. 16k truncated on the X3 re-run (coverage prompt + reasoning), which cost a retry and a repair per paper |
+| read.claims | medium | 1 | 32k | single extraction with `read.claims.v3` (v2 + the 2026-12-03 checker limits); `read.whole_paper` and `read.reconcile` don't run. 16k truncated on the X3 re-run (coverage prompt + reasoning), which cost a retry and a repair per paper |
 | verify | medium | 1 | 8k | first verifier |
 | verify.second (new) | high | 1 | 8k | second opinion on triggers and audits only |
 | adjudicate | high | 1 | 16k | `strongest.openai`; only when the two verifiers disagree |

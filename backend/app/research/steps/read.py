@@ -38,7 +38,7 @@ from . import safety
 from .screen import case_summary
 
 PROFILE_VERSION = "read.profile.v1"
-ASSESS_VERSION = "read.assess.v1"
+ASSESS_VERSION = "read.assess.v2"
 ASSESS_MAX_TOKENS = 6000
 APPRAISAL_VERSION = "read.appraisal.v1"
 CLAIMS_VERSION = "read.claims.v1"
@@ -180,11 +180,13 @@ def appraisal_validator(design: str):
     return check
 
 
-def claims_validator(limit: int):
-    def check(cs: ClaimSet) -> None:
-        if len(cs.claims) > limit:
-            raise ValueError(f"at most {limit} claims")
-    return check
+OVER_LIMIT = "over the per-pack claim limit"
+
+
+def cap_claims(claims: list, limit: int) -> tuple[list, list]:
+    """The first `limit` claims, and the rest. The prompt asks for at most `limit`; a model that returns a few more
+    loses those few instead of a repair call that resends the whole pack (reading cost, decisions.md 2026-12-03)."""
+    return claims[:limit], claims[limit:]
 
 
 # ---------- extraction (also used by the re-read, 1E.2) ----------
@@ -211,18 +213,18 @@ async def extract_claims(ctx, *, snap: Snapshot, packs: list, summary: dict, hyp
     async def per_pack(pack):
         text = claims_material(summary, hyps, design, pack.text, limit, "paper_part")
         if dual:
-            r = await ensemble.dual(ctx, "read.claims", ClaimSet, _system(version), text, prompt_version=version,
-                                    validate=claims_validator(limit))
+            r = await ensemble.dual(ctx, "read.claims", ClaimSet, _system(version), text, prompt_version=version)
             return [(f"m{i}", m.model, m.value) for i, m in enumerate(r.members) if m.ok]
-        m = await ensemble.single(ctx, "read.claims", ClaimSet, _system(version), text, prompt_version=version,
-                                  validate=claims_validator(limit))
+        m = await ensemble.single(ctx, "read.claims", ClaimSet, _system(version), text, prompt_version=version)
         return [("m0", m.model, m.value)]
     results = await asyncio.gather(*[per_pack(p) for p in packs])
     checked: list = []
     rejected: list = []
     for pack, members in zip(packs, results):
         for label, ref, value in members:
-            for claim in value.claims:
+            kept, over = cap_claims(value.claims, limit)
+            rejected.extend((c.model_dump_json(), OVER_LIMIT, label) for c in over)
+            for claim in kept:
                 ok, why = C.check_claim(claim, allowed=pack.seg_ids, snapshot=snap, profile_n=profile_n,
                                         hypothesis_keys=keys)
                 if ok is None:
@@ -234,8 +236,10 @@ async def extract_claims(ctx, *, snap: Snapshot, packs: list, summary: dict, hyp
         m = await ensemble.single(ctx, "read.whole_paper", ClaimSet, _system(WHOLE_VERSION),
                                   claims_material(summary, hyps, design, text, limit, "paper",
                                                   existing=[c[4].claim.claim for c in checked]),
-                                  prompt_version=WHOLE_VERSION, validate=claims_validator(limit))
-        for claim in m.value.claims:  # type: ignore[union-attr]
+                                  prompt_version=WHOLE_VERSION)
+        kept, over = cap_claims(m.value.claims, limit)  # type: ignore[union-attr]
+        rejected.extend((c.model_dump_json(), OVER_LIMIT, "whole") for c in over)
+        for claim in kept:
             ok, why = C.check_claim(claim, allowed=None, snapshot=snap, profile_n=profile_n, hypothesis_keys=keys)
             if ok is None:
                 rejected.append((claim.model_dump_json(), why, "whole"))

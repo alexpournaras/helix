@@ -331,7 +331,7 @@ class ReadFlowTests(ReadBase):
 
 
 class BudgetReadingTests(ReadBase):
-    """1R.4 (PLAN B17.5 items 1–4): one `read.assess` call, one extraction with `read.claims.v2`."""
+    """1R.4 (PLAN B17.5 items 1–4): one `read.assess` call, one extraction with `read.claims.v3`."""
 
     async def test_one_assess_call_and_the_coverage_prompt(self):
         def make(family):
@@ -349,7 +349,7 @@ class BudgetReadingTests(ReadBase):
             return base(request)
         inv_id = self.seed(settings={
             "ensembles": {"dual_extraction": False, "whole_paper_pass": False, "appraisal_panel": False},
-            "extraction": {"combined_assess": True, "claims_version": "read.claims.v2"}})
+            "extraction": {"combined_assess": True, "claims_version": "read.claims.v3"}})
         ctx = self.ctx()
         self.a.handler, self.b.handler = make("openai"), make("anthropic")  # quality roles span both families
         pipeline, _ = build_pipeline(ctx, stop_at="verifying")
@@ -360,7 +360,7 @@ class BudgetReadingTests(ReadBase):
         self.assertEqual((calls.get("PaperAssessment"), calls.get("ClaimSet")), (1, 1), calls)
         for name in ("PaperProfile", "Appraisal", "Applicability"):
             self.assertNotIn(name, calls)
-        self.assertIn("only extractor", self.models.users["system"][0])  # read.claims.v2
+        self.assertIn("only extractor", self.models.users["system"][0])  # read.claims.v3
         self.assertIn("Case:", self.models.users["PaperAssessment"][0])
         row = self.read_row(inv_id)
         self.assertEqual((row["applicability"]["overall"], row["status"]), ("high", "read"))
@@ -373,3 +373,37 @@ class BudgetReadingTests(ReadBase):
         self.assertLessEqual(tokens.estimate(text), 6000)
         short = R.assess_text(SNAP, max_tokens=60)
         self.assertLessEqual(tokens.estimate(short), 60)
+
+
+class ReadLimitTests(ReadBase):
+    """Reading cost (12-03): the checker limits the model overshot in the 1R.8 cases no longer cost a repair call."""
+
+    def test_schema_limits_match_what_papers_need(self):
+        from pydantic import ValidationError
+        from app.research.schemas import Claim, Criterion, Effect, ProfileField
+        ids = [f"S1.P1.s{i}" for i in range(1, 10)]
+        Claim.model_validate(claim("Noise exposure raised the odds of tinnitus", ids[:8], links=[]))
+        with self.assertRaises(ValidationError):
+            Claim.model_validate(claim("Noise exposure raised the odds of tinnitus", ids, links=[]))
+        Criterion.model_validate({"criterion": "sampling", "rating": "low", "sentence_ids": ids[:8]})
+        with self.assertRaises(ValidationError):
+            Criterion.model_validate({"criterion": "sampling", "rating": "low", "sentence_ids": ids})
+        ProfileField.model_validate({"value": "adults", "sentence_ids": ids[:8]})
+        with self.assertRaises(ValidationError):
+            ProfileField.model_validate({"value": "adults", "sentence_ids": ids})
+        Effect.model_validate({"measure": "m" * 80})
+        with self.assertRaises(ValidationError):
+            Effect.model_validate({"measure": "m" * 81})
+
+    async def test_claims_over_the_pack_limit_are_dropped_without_a_repair(self):
+        self.seed()
+        self.models.claims_a = lambda r: [claim(f"Noise exposure finding number {i} in adults", [IDS[1]])
+                                          for i in range(1, 4)]
+        packs = R.pack_snapshot(SNAP, 32000).packs
+        ext = await R.extract_claims(self.ctx(), snap=SNAP, packs=packs, summary={},
+                                     hyps=[{"key": "noise", "title": "n"}], design="cohort", limit=2,
+                                     profile_n=None, dual=False, whole=False)
+        self.assertEqual(self.models.calls["ClaimSet"], 1)  # no repair call
+        self.assertEqual([c[4].claim.claim for c in ext.checked],
+                         ["Noise exposure finding number 1 in adults", "Noise exposure finding number 2 in adults"])
+        self.assertEqual([(why, label) for _, why, label in ext.rejected], [("over the per-pack claim limit", "m0")])

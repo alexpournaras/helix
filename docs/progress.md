@@ -10,9 +10,6 @@ live**. Fake-model tests guard regressions but are never proof.
   9 calls; find the cause and fix before the 1H full runs, or the reports drop to compact *23
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
-- [ ] 1G UI and privacy, in three commits: 1G.1 research API built 12-02 (live smoke through the API left);
-  1G.2 UI built 12-02 (checked on a copy of the cold case; a live case through the UI left); 1G.3 Notes bridge
-  and Markdown view built 12-02 (checked on the same copy: 29 Notes) *22
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
 - [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems (16 across 11 systems, 12-01), ≥ 5 full investigations (one per system), then E5 *6
 
@@ -25,7 +22,6 @@ only. The order is decided day by day.
 |---|---|---|
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
 | Full investigations, one per system (≥ 5, one case day each) | ≤ 2.4M each | 1H |
-| 1G.1/1G.2 smoke: a synthetic case created in the UI, answered there, to the plan approval | ~60k | 1G.1, 1G.2 |
 
 ## Later: Claude (Anthropic)
 
@@ -66,6 +62,9 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 ### 1D Search, 1E Reading and evidence
 - [x] 1D.1 Planning · 1D.2 Queries · 1D.3 Search, seed, prefilter, screening, select, fetch *11
 - [x] 1E.1 Reading · 1E.2 Verification · 1E.3 Map, group, confirm · 1E.4 Matrix · 1E.5 Fit and analysis · 1E.6 Gaps *11
+
+### 1G UI and privacy
+- [x] 1G.1 Research API · 1G.2 UI · 1G.3 Notes bridge and Notes Markdown (live smoke through the UI 12-03) *22
 
 ### 1R Budget rework (PLAN B17)
 - [x] 1R.8 End-to-end quota validation: cold 1.54M full report (12-01), warm 2.11M compact report (12-02), 0 ledger violations *3
@@ -203,3 +202,9 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     12-02: saved settings used instead of the case's; budget-skipped grounding looped with safety), 21k tokens, no
     loop cost; both fixed with tests, the case cancelled, the check and settings restored. Re-run on the next quota
     day with the normal limits. Case tab now shows the problem as written.
+    1G smoke live (12-03, normal limits): synthetic `musculoskeletal.knee-runner` created in the UI (investigation 2,
+    budget, "Review the plan"), answered there (3 safety-panel text answers, 7 choices), stopped at plan approval:
+    121k tokens (intake from cache; grounding cold 71k, safety 8k, questions 5k, brief update 12k, plan 26k), safety
+    routine review, 8 hypotheses (patellofemoral pain first, stress fracture as must-rule-out), no task errors, no console errors,
+    0 reserved after the stop. Left waiting at plan approval by your choice: it becomes the 1H musculoskeletal full
+    investigation once the reading cost is fixed (the Notes bridge then runs live at its end).

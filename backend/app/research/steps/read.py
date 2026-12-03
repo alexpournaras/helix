@@ -181,6 +181,7 @@ def appraisal_validator(design: str):
 
 
 OVER_LIMIT = "over the per-pack claim limit"
+SCHEMA_FAILED = "failed the claim schema"
 
 
 def cap_claims(claims: list, limit: int) -> tuple[list, list]:
@@ -222,6 +223,7 @@ async def extract_claims(ctx, *, snap: Snapshot, packs: list, summary: dict, hyp
     rejected: list = []
     for pack, members in zip(packs, results):
         for label, ref, value in members:
+            rejected.extend((json.dumps(raw, ensure_ascii=False), SCHEMA_FAILED, label) for raw in value._dropped)
             kept, over = cap_claims(value.claims, limit)
             rejected.extend((c.model_dump_json(), OVER_LIMIT, label) for c in over)
             for claim in kept:
@@ -237,6 +239,8 @@ async def extract_claims(ctx, *, snap: Snapshot, packs: list, summary: dict, hyp
                                   claims_material(summary, hyps, design, text, limit, "paper",
                                                   existing=[c[4].claim.claim for c in checked]),
                                   prompt_version=WHOLE_VERSION)
+        rejected.extend((json.dumps(raw, ensure_ascii=False), SCHEMA_FAILED, "whole")
+                        for raw in m.value._dropped)  # type: ignore[union-attr]
         kept, over = cap_claims(m.value.claims, limit)  # type: ignore[union-attr]
         rejected.extend((c.model_dump_json(), OVER_LIMIT, "whole") for c in over)
         for claim in kept:

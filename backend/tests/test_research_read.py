@@ -381,19 +381,21 @@ class ReadLimitTests(ReadBase):
     def test_schema_limits_match_what_papers_need(self):
         from pydantic import ValidationError
         from app.research.schemas import Claim, Criterion, Effect, ProfileField
-        ids = [f"S1.P1.s{i}" for i in range(1, 10)]
-        Claim.model_validate(claim("Noise exposure raised the odds of tinnitus", ids[:8], links=[]))
+        ids = [f"S1.P1.s{i}" for i in range(1, 18)]
+        Claim.model_validate(claim("Noise exposure raised the odds of tinnitus", ids[:16], links=[]))
         with self.assertRaises(ValidationError):
             Claim.model_validate(claim("Noise exposure raised the odds of tinnitus", ids, links=[]))
         Criterion.model_validate({"criterion": "sampling", "rating": "low", "sentence_ids": ids[:8]})
         with self.assertRaises(ValidationError):
-            Criterion.model_validate({"criterion": "sampling", "rating": "low", "sentence_ids": ids})
+            Criterion.model_validate({"criterion": "sampling", "rating": "low", "sentence_ids": ids[:9]})
         ProfileField.model_validate({"value": "adults", "sentence_ids": ids[:8]})
         with self.assertRaises(ValidationError):
-            ProfileField.model_validate({"value": "adults", "sentence_ids": ids})
-        Effect.model_validate({"measure": "m" * 80})
+            ProfileField.model_validate({"value": "adults", "sentence_ids": ids[:9]})
+        Effect.model_validate({"measure": "m" * 80, "p": "0.001 vs placebo; 0.044 vs low-dose; 0.017 vs control"})
         with self.assertRaises(ValidationError):
             Effect.model_validate({"measure": "m" * 81})
+        with self.assertRaises(ValidationError):
+            Effect.model_validate({"measure": "OR", "p": "p" * 81})
 
     async def test_claims_over_the_pack_limit_are_dropped_without_a_repair(self):
         self.seed()
@@ -407,3 +409,38 @@ class ReadLimitTests(ReadBase):
         self.assertEqual([c[4].claim.claim for c in ext.checked],
                          ["Noise exposure finding number 1 in adults", "Noise exposure finding number 2 in adults"])
         self.assertEqual([(why, label) for _, why, label in ext.rejected], [("over the per-pack claim limit", "m0")])
+
+    async def test_a_few_invalid_claims_are_dropped_without_a_repair(self):
+        """A claim past the checker (here 17 IDs; reading cost B) is dropped, not repaired."""
+        self.seed()
+        many = [f"S1.P1.s{i}" for i in range(1, 18)]
+        self.models.claims_a = lambda r: [claim(f"Noise exposure finding number {i} in adults", [IDS[1]])
+                                          for i in range(1, 4)] + [claim("A table of many results", many)]
+        packs = R.pack_snapshot(SNAP, 32000).packs
+        ext = await R.extract_claims(self.ctx(), snap=SNAP, packs=packs, summary={},
+                                     hyps=[{"key": "noise", "title": "n"}], design="cohort", limit=25,
+                                     profile_n=None, dual=False, whole=False)
+        self.assertEqual(self.models.calls["ClaimSet"], 1)  # no repair call
+        self.assertEqual(len(ext.checked), 3)
+        self.assertEqual([(why, label) for _, why, label in ext.rejected], [("failed the claim schema", "m0")])
+
+    async def test_many_invalid_claims_still_get_a_repair(self):
+        self.seed()
+        many = [f"S1.P1.s{i}" for i in range(1, 18)]
+        n = {"i": 0}
+
+        def answer(r):
+            n["i"] += 1
+            if n["i"] == 1:  # 2 of 4 invalid: more than a quarter
+                return [claim("Noise exposure raised the odds of tinnitus", [IDS[1]]),
+                        claim("Ear wax was not associated with tinnitus", [IDS[2]]),
+                        claim("A table of many results", many), claim("Another table of results", many)]
+            return [claim("Noise exposure raised the odds of tinnitus", [IDS[1]])]
+        self.models.claims_a = answer
+        packs = R.pack_snapshot(SNAP, 32000).packs
+        ext = await R.extract_claims(self.ctx(), snap=SNAP, packs=packs, summary={},
+                                     hyps=[{"key": "noise", "title": "n"}], design="cohort", limit=25,
+                                     profile_n=None, dual=False, whole=False)
+        self.assertEqual(self.models.calls["ClaimSet"], 2)  # the repair
+        self.assertEqual(len(ext.checked), 1)
+        self.assertEqual(ext.rejected, [])

@@ -241,6 +241,24 @@ claims also means more verification and mapping. The 1R.5 live check measures th
 target; if it is over, the levers are fewer claims per pack (results only, no background) before fewer papers.
 
 
+### X3 re-run: one extractor at `low` effort with `read.claims.v3` (2026-12-03, reading cost B)
+
+`x3_dual_extraction run --profile budget --single --claims read.claims.v3 --effort low`: same six papers and packs as
+the v2 run. Claims in `results/x3/pairs.budget-single-v3-low.md`.
+
+**Cost: 103k tokens, 7 calls, no retries or repairs** (83k in, 19k out: about 2.7k output per pack against 11–19k at
+`medium`, where most of the output is reasoning). **Coverage: 21/27 (78%), below the target (≥ 24/27).** Per paper:
+PMC9891135 4/6, PMC5615572 **3/6**, PMC7388434 3/3, PMC5036209 4/4, PMC7016109 2/3, PMC10764899 5/5. Beyond v2's three
+misses, `low` lost three PMC5615572 results: the main one (the high-risk group's worse pure-tone thresholds, which it
+put in one claim citing 19 table cells, dropped by the checker), the pitch null result and the hearing-loss–HHI
+association. **`read.claims` stays at `medium`** (B17.3 unchanged).
+
+Found on the way (two earlier attempts, 93k and 103k; 299k for X3 in all): at `low` the model writes a whole table into one claim (10–15
+IDs) and p-values for several comparisons ("0.001 vs placebo; 0.044 vs low-dose; …"), so claims now allow 16
+`sentence_ids` and `p` 80 characters, and a few invalid claims (≤ 25% of a set) are dropped as rejected items
+instead of a repair of the whole pack (decisions.md 2026-12-03).
+
+
 ## X6 Cost and time (`eval.run --mode live`, 2026-11-29)
 
 One synthetic case (`ent.tinnitus-left`) on the `budget` profile (gpt-5.4-mini), from intake to the end of `gaps`

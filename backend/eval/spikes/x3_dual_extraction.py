@@ -5,6 +5,7 @@
     .venv/Scripts/python -m eval.spikes.x3_dual_extraction score   # valid IDs per extractor; reconciliation vs x3_gold.yaml
     ... run/score --profile dev_ollama [--model qwen3:4b --ctx 24576 --pack 8000 --no-think] [--only PMC1,PMC2]
     ... run --profile budget --single --claims read.claims.v2   # one extractor with the coverage prompt (1R.4)
+    ... run --profile budget --single --claims read.claims.v3 --effort low   # reading cost B (2026-12-03)
 
 Pass: ≥ 90% valid sentence IDs per extractor (IDs that exist in the paper and were shown to the extractor, counted
 over every claim it returned, rejected ones included); reconciliation puts ≥ 80% of the hand-paired claims (the
@@ -111,8 +112,11 @@ def run_label(profile: str, model: str | None) -> str:
     return profile if not model else f"{profile}-{re.sub(r'[^a-z0-9]+', '_', model.lower()).strip('_')}"
 
 
-def context(profile: str, overlay: dict | None, label: str) -> llm.CallContext:
+def context(profile: str, overlay: dict | None, label: str, effort: str | None = None) -> llm.CallContext:
     st = S.build(profile, overlay)
+    if effort:  # the extractor's reasoning effort only (`read.claims`)
+        for m in st.roles["read.claims"].members:
+            m.effort = effort
     db = ResearchDB(OUT / f"x3{suffix(label)}.sqlite3")  # cache: reruns reuse the model answers
     db.init()
     return llm.CallContext(db=db, settings=st, providers=default_providers(st), limiters=Limiters({}),
@@ -139,9 +143,9 @@ def summarise(ext: R.Extraction) -> dict:
 
 
 async def run(profile: str, overlay: dict | None, label: str, only: list[str] | None, *, dual: bool = True,
-              version: str = R.CLAIMS_VERSION) -> None:
+              version: str = R.CLAIMS_VERSION, effort: str | None = None) -> None:
     import time
-    ctx = context(profile, overlay, label)
+    ctx = context(profile, overlay, label, effort)
     cfg = R._cfg(ctx.settings.model_dump(mode="json"))
     path = OUT / f"extraction{suffix(label)}.json"
     results = json.loads(path.read_text("utf-8")) if path.exists() else {}
@@ -262,6 +266,9 @@ def main(argv: list[str]) -> int:
     version = opt("--claims", R.CLAIMS_VERSION)
     if single or version != R.CLAIMS_VERSION:
         label += ("-single" if single else "") + ("-" + version.split(".")[-1] if version != R.CLAIMS_VERSION else "")
+    effort = opt("--effort")
+    if effort:
+        label += f"-{effort}"
     overlay = S.local_model_overlay(model, thinking="--no-think" not in argv, num_ctx=int(opt("--ctx", 32768)),
                                     pack_tokens=int(opt("--pack", 12000))) if model else None
     only = opt("--only", "").split(",") if "--only" in argv else None
@@ -269,7 +276,7 @@ def main(argv: list[str]) -> int:
         asyncio.run(fetch())
     elif cmd == "run":
         with transport.use_transport(transport.RecordTransport(OUT / f"recordings{suffix(label)}")):
-            asyncio.run(run(profile, overlay, label, only, dual=not single, version=version))
+            asyncio.run(run(profile, overlay, label, only, dual=not single, version=version, effort=effort))
     else:
         score(label)
     return 0

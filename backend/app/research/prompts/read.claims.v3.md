@@ -18,8 +18,9 @@ hypothesis. Use `background` claims only for points no result in this part cover
 Return `claims` (at most the number given), each:
 - `claim`: one self-contained English sentence (≤ 400 characters) stating what this paper found or states, with
   its population and numbers. Don't add your own interpretation.
-- `sentence_ids`: 1 to 4 IDs from this text that state it (8 at most). Prefer the results section or the table
-  cells over the abstract when both state the result. Never cite an ID that isn't shown.
+- `sentence_ids`: 1 to 4 IDs from this text that state it. Prefer the results section or the table
+  cells over the abstract when both state the result. Never cite an ID that isn't shown. A result spread over
+  many table rows becomes one claim per row or outcome, not one claim citing the whole table.
 - `evidence_type`: `finding` (this study's own result), `mechanism`, `guideline_recommendation`,
   `epidemiology`, `diagnostic_accuracy`, or `background` (what *other* studies found, as reported here, or
   general statements).

@@ -7,9 +7,9 @@ in the prompt by `strict.constraint_notes`.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 SYSTEMS = Literal[
     "ent", "neurology", "cardiovascular", "respiratory", "digestive", "mouth_dental", "musculoskeletal", "skin",
@@ -429,7 +429,7 @@ class Effect(_Out):
     value: float | None = None
     ci_low: float | None = None
     ci_high: float | None = None
-    p: str | None = Field(default=None, max_length=20)  # as written: "0.03", "<0.001"
+    p: str | None = Field(default=None, max_length=80)  # as written: "0.03", "<0.001", "0.01 vs placebo; …"
 
 
 class ClaimLink(_Out):
@@ -442,7 +442,7 @@ class ClaimLink(_Out):
 
 class Claim(_Out):
     claim: str = Field(min_length=5, max_length=400)
-    sentence_ids: list[str] = Field(min_length=1, max_length=8)
+    sentence_ids: list[str] = Field(min_length=1, max_length=16)
     evidence_type: Literal["finding", "mechanism", "guideline_recommendation", "epidemiology",
                            "diagnostic_accuracy", "background"]
     population: str = Field(default="", max_length=200)
@@ -455,6 +455,9 @@ class Claim(_Out):
 
 class ClaimSet(_Out):
     claims: list[Claim] = Field(default_factory=list)
+    # llm.parse drops invalid claims instead of a repair when they are at most this share (reading cost B).
+    salvage: ClassVar[tuple[str, float]] = ("claims", 0.25)
+    _dropped: list = PrivateAttr(default_factory=list)  # the raw claims dropped
 
 
 class SameJudgement(_Out):

@@ -6,9 +6,9 @@ live**. Fake-model tests guard regressions but are never proof.
 
 ## Left to do (M1)
 
-- [ ] Reading cost: the warm 1R.8 case read for 1.40M (target 650k): 12 read repairs (223k) and one paper at 235k in
-  9 calls; find the cause and fix before the 1H full runs, or the reports drop to compact *23; part A done 12-03 (the
-  19 repairs came from over-tight checker limits: loosened, replay 19 → 1); part B (reasoning effort) next *23
+- [ ] Reading cost: the warm 1R.8 case read for 1.40M (target 650k). Fix built 12-03: the 19 repairs came from
+  over-tight checker limits (loosened, claims salvage; replay of both kept cases 19 → 0); `low` effort failed X3
+  coverage (21/27), so efforts stay. Left: measured live by the next full case (investigation 2) *23
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
@@ -199,6 +199,12 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     intake_safety 46k, grounding 2k, plan 41k, screen 182k, read 1,396k (target 650k), assess 349k, report 92k. Read =
     read 728k first calls + 223k in 12 repairs + 48k truncation retry + reread 23k + verify 375k; one paper took
     235k in 9 calls. Also counts for 1H as the neurology full investigation. Details in docs/spikes.md.
+    Reading-cost fix (12-03, decisions.md): every repair in both kept 1R.8 cases came from checker limits
+    (`sentence_ids` > 4 or 6, `effect.measure` > 40, 26 claims for 25); now `sentence_ids` ≤ 8 (claims 16),
+    `measure` and `p` ≤ 80, over-limit claims dropped as rejected items, and a set with ≤ 25% invalid claims keeps
+    the rest without a repair; `read.claims.v3`, `read.assess.v2`. Replay: 19 repairs → 0. Expected warm read ≈ 1.1M.
+    X3 at `low` effort: 103k instead of 486k but 21/27 findings (gate 24/27), so `read.claims` stays `medium`.
+    Live spend 12-03: 421k (UI smoke 121k; X3 at `low` 299k in three attempts, spikes.md).
     1G smoke attempt (12-02, case-start check off by your choice, 250k case cap): found two bugs (decisions.md
     12-02: saved settings used instead of the case's; budget-skipped grounding looped with safety), 21k tokens, no
     loop cost; both fixed with tests, the case cancelled, the check and settings restored. Re-run on the next quota

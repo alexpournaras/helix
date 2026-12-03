@@ -128,6 +128,30 @@ def _timeouts(ctx: CallContext, ref: ModelRef) -> tuple[float, float]:
     return 120.0, 1800.0
 
 
+def _salvage(schema: type[T], data: Any, exc: ValidationError) -> T | None:
+    """A schema with `salvage = (field, share)` keeps its valid list items when every error lies inside items of
+    that list and the invalid ones are at most `share` of them; the dropped raw items go to `value._dropped`."""
+    field, share = getattr(schema, "salvage", (None, 0.0))
+    items = data.get(field) if field and isinstance(data, dict) else None
+    if not isinstance(items, list) or not items:
+        return None
+    bad: set[int] = set()
+    for e in exc.errors():
+        loc = e["loc"]
+        if len(loc) < 2 or loc[0] != field or not isinstance(loc[1], int):
+            return None
+        bad.add(loc[1])
+    if len(bad) > share * len(items):
+        return None
+    kept = {**data, field: [x for i, x in enumerate(items) if i not in bad]}
+    try:
+        value = schema.model_validate(strict.prepare(schema, kept))
+    except ValidationError:
+        return None
+    value._dropped = [items[i] for i in sorted(bad)]
+    return value
+
+
 def parse(schema: type[T], texts: list[str], validate: Callable[[T], None] | None) -> tuple[T | None, str, str]:
     """Try candidate texts from last to first (C4). Returns (value, chosen_text, error)."""
     error = "The model returned no output."
@@ -142,7 +166,9 @@ def parse(schema: type[T], texts: list[str], validate: Callable[[T], None] | Non
         except ValidationError as exc:
             error = "Schema validation failed: " + "; ".join(
                 f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()[:12])
-            continue
+            value = _salvage(schema, data, exc)
+            if value is None:
+                continue
         if validate is not None:
             try:
                 validate(value)

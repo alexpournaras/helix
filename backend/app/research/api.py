@@ -324,7 +324,7 @@ def events(investigation_id: int, after: int = Query(0, ge=0), limit: int = Limi
 def tasks(investigation_id: int, limit: int = Limit, offset: int = Offset,
           svc: ResearchService = Depends(service)) -> dict:
     _inv(svc, investigation_id)
-    return _rows(svc, "SELECT * FROM research_tasks WHERE investigation_id = ? ORDER BY id",
+    return _rows(svc, "SELECT * FROM research_tasks WHERE investigation_id = ? ORDER BY id DESC",  # newest first
                  (investigation_id,), limit, offset)
 
 

@@ -359,6 +359,18 @@ class DataTests(ApiBase):
         last = events["items"][-1]["id"]
         self.assertEqual((await self.client.get(f"/api/investigations/{inv_id}/events?after={last}")).json()["items"], [])
 
+    async def test_tasks_newest_first(self):
+        inv_id = await self.created()
+        with self.svc.db.tx() as conn:
+            for n in range(3):
+                self.svc.db.queue_task(conn, inv_id, "dummy", f"dummy:{n}", {})
+        items = (await self.client.get(f"/api/investigations/{inv_id}/tasks")).json()["items"]
+        ids = [t["id"] for t in items]
+        self.assertEqual(ids, sorted(ids, reverse=True))
+        self.assertEqual(items[0]["key"], "dummy:2")
+        self.assertEqual([t["key"] for t in (await self.client.get(
+            f"/api/investigations/{inv_id}/tasks?limit=1")).json()["items"]], ["dummy:2"])  # the limit keeps the newest
+
     async def test_reports_and_markdown(self):
         inv_id = await self.created()
         with self.svc.db.tx() as conn:

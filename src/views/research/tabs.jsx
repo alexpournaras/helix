@@ -1,7 +1,6 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Download, FileText, RotateCcw } from "lucide-react";
 import { api } from "../../api.js";
-import { downloadReportPdf } from "./reportPdf.js";
 import { Card } from "../../components/ui.jsx";
 import {
   Badge, Cited, ErrorLine, Json, Loading, Markdown, SAFETY_TONE, TRUST_TONE, Table, fmtInt, fmtSeconds, fmtTime,
@@ -474,7 +473,6 @@ export function ReportTab({ inv }) {
   const list = useData(() => api.research.data(inv.id, "reports"), [inv.id], pollFor(inv));
   const versions = list.data ?? [];
   const [chosen, setChosen] = useState(null);
-  const reportRef = useRef(null);
   const version = chosen ?? versions.at(-1)?.version;
   const report = useData(() => (version ? api.research.report(inv.id, version) : Promise.resolve(null)), [inv.id, version]);
   if (list.loading && !list.data) return <Loading />;
@@ -491,14 +489,14 @@ export function ReportTab({ inv }) {
         </select>
         {r?.markdown && <a className="btn btn-sm" href={api.research.markdownUrl(inv.id, version)} download><Download size={14} /> Download Markdown</a>}
         {r?.markdown && (
-          <button className="btn btn-sm" onClick={() => downloadReportPdf({ html: reportRef.current?.innerHTML ?? "", inv, report: r, version })}>
+          <a className="btn btn-sm" href={api.research.pdfUrl(inv.id, version)} download>
             <FileText size={14} /> Download PDF
-          </button>
+          </a>
         )}
       </div>
       <div className="split">
         <Card className="mb report-card">
-          {report.loading && !r ? <Loading /> : r?.markdown ? <div ref={reportRef}><Markdown>{r.markdown}</Markdown></div> : <p className="muted">This version has no Markdown yet.</p>}
+          {report.loading && !r ? <Loading /> : r?.markdown ? <Markdown>{r.markdown}</Markdown> : <p className="muted">This version has no Markdown yet.</p>}
         </Card>
         <div>
           <Section title="Final check" flush={false}>{r?.final_check ? <Json value={r.final_check} /> : <p className="muted">Not run.</p>}</Section>

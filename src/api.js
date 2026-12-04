@@ -131,6 +131,7 @@ export const api = {
     votes: (id, claimId) => request(`/investigations/${id}/claims/${claimId}/votes`),
     report: (id, version) => request(`/investigations/${id}/reports/${version}`),
     markdownUrl: (id, version) => `/api/investigations/${id}/reports/${version}/markdown`,
+    pdfUrl: (id, version) => `/api/investigations/${id}/reports/${version}/pdf`,
     settings: () => request("/research/settings"),
     saveSettings: (body) => request("/research/settings", { method: "PUT", body: JSON.stringify(body) }),
     resetSettings: () => request("/research/settings/reset", { method: "POST" }),

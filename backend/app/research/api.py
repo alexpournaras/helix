@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app import notes
 
-from . import preflight, quota, settings as S
+from . import preflight, quota, report_pdf, settings as S
 from .knowledge import loader
 from .schemas import SYSTEMS
 from .service import ResearchService, get_service
@@ -480,6 +480,29 @@ def report_markdown(investigation_id: int, version: int, svc: ResearchService = 
         raise HTTPException(404, "This report version has no Markdown yet.")
     return Response(row["markdown"], media_type="text/markdown; charset=utf-8", headers={
         "Content-Disposition": f'attachment; filename="helix-investigation-{investigation_id}-v{version}.md"'})
+
+
+@router.get("/investigations/{investigation_id}/reports/{version}/pdf")
+def report_pdf_file(investigation_id: int, version: int, inline: bool = False,
+                    svc: ResearchService = Depends(service)) -> Response:
+    """The report as a designed PDF, drawn from its Markdown (report_pdf.py)."""
+    row = _report(svc, investigation_id, version)
+    if not row.get("markdown"):
+        raise HTTPException(404, "This report version has no Markdown yet.")
+    inv = _inv(svc, investigation_id)
+    snapshot = inv.get("settings_snapshot") or {}
+    data = row.get("data") if isinstance(row.get("data"), dict) else {}
+    usage = svc.db.usage(investigation_id)
+    meta = report_pdf.Meta(
+        title=inv.get("title") or f"Investigation {investigation_id}", investigation_id=investigation_id,
+        version=version, date=report_pdf.nice_date(inv.get("updated_at")), outcome=inv.get("outcome"),
+        level=data.get("level"), kind=row.get("kind"), safety_level=inv.get("safety_level"),
+        synthetic=bool(inv.get("synthetic")), profile=inv.get("profile"), papers_read=usage["papers_read"],
+        tokens=usage["tokens"], max_tokens=(snapshot.get("guards") or {}).get("max_tokens"),
+        rounds=inv.get("round"), cost=usage["cost"])
+    disposition = "inline" if inline else "attachment"
+    return Response(report_pdf.render(row["markdown"], meta), media_type="application/pdf", headers={
+        "Content-Disposition": f'{disposition}; filename="helix-investigation-{investigation_id}-v{version}.pdf"'})
 
 
 @router.get("/investigations/{investigation_id}/llm-calls")

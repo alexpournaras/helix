@@ -385,6 +385,24 @@ class DataTests(ApiBase):
         self.assertIn("attachment", md.headers["content-disposition"])
         self.assertEqual((await self.client.get(f"/api/investigations/{inv_id}/reports/2")).status_code, 404)
 
+    async def test_report_pdf(self):
+        inv_id = await self.created()
+        with self.svc.db.tx() as conn:
+            self.svc.db.insert(conn, "reports", {"investigation_id": inv_id, "version": 1, "kind": "full",
+                                                 "status": "final", "data": {"level": "full"},
+                                                 "markdown": "# Research report\n\n## In plain words\n- Synthetic."})
+            self.svc.db.insert(conn, "reports", {"investigation_id": inv_id, "version": 2, "kind": "full",
+                                                 "status": "draft"})
+        r = await self.client.get(f"/api/investigations/{inv_id}/reports/1/pdf")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.headers["content-type"], "application/pdf")
+        self.assertTrue(r.content.startswith(b"%PDF"))
+        self.assertIn(f'attachment; filename="helix-investigation-{inv_id}-v1.pdf"', r.headers["content-disposition"])
+        inline = await self.client.get(f"/api/investigations/{inv_id}/reports/1/pdf?inline=true")
+        self.assertTrue(inline.headers["content-disposition"].startswith("inline"))
+        self.assertEqual((await self.client.get(f"/api/investigations/{inv_id}/reports/2/pdf")).status_code, 404)
+        self.assertEqual((await self.client.get(f"/api/investigations/{inv_id}/reports/9/pdf")).status_code, 404)
+
     async def test_llm_calls_leave_out_request_and_response(self):
         inv_id = await self.created()
         self.svc.db.log_call({"investigation_id": inv_id, "step": "intake", "role": "intake", "provider": "openai",

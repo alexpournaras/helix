@@ -1351,7 +1351,7 @@ If more than half of a stage's tasks are skipped, the investigation is `failed`.
 | `PATCH /api/investigations/{id}` | |
 | Waiting actions | `PUT /problem`, `POST /answers`, `POST /safety/acknowledge`, `PUT /plan`, `PUT /selection` (M2) |
 | Controls | `POST /pause`, `/resume`, `/cancel`, `/tasks/{id}/retry`, `/followup` (M2) |
-| Data | `GET /events`, `/tasks`, `/knowledge`, `/knowledge/{id}/attestations`, `/grounding`, `/queries`, `/candidates`, `/papers`, `/studies`, `/claims`, `/claims/{id}/votes`, `/matrix`, `/coverage`, `/reports`, `/reports/{v}`, `/reports/{v}/markdown`, `/llm-calls`, `/rejected` |
+| Data | `GET /events`, `/tasks`, `/knowledge`, `/knowledge/{id}/attestations`, `/grounding`, `/queries`, `/candidates`, `/papers`, `/studies`, `/claims`, `/claims/{id}/votes`, `/matrix`, `/coverage`, `/reports`, `/reports/{v}`, `/reports/{v}/markdown`, `/reports/{v}/pdf` (designed dark PDF drawn from the Markdown, `report_pdf.py`; `?inline=true` to view), `/llm-calls`, `/rejected` |
 | `DELETE /api/investigations/{id}?delete_notes=` | secure delete |
 | `GET/PUT /api/research/settings`, `GET /api/research/profiles`, `POST …/reset` | |
 | `GET /api/research/models`, `POST …/models/probe` | |

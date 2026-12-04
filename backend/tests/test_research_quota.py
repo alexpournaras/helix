@@ -3,10 +3,12 @@
 import asyncio
 import threading
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 from pydantic import BaseModel
 from tests.research_testkit import ResearchTestCase
 
+from app.config import Settings as AppSettings, settings as app_settings
 from app.research import ensemble, llm, quota, settings as S, transport
 from app.research.db import now
 from app.research.prices import PriceTable
@@ -120,8 +122,11 @@ class CallLayerTests(ResearchTestCase):
         self.ledger = Ledger(self.tmp / "quota.sqlite3")
 
     def ctx(self, provider, ceiling=100_000):
-        st = S.build("quality", {"quota": {"daily_ceiling_tokens": ceiling},
-                                 "providers": {"openai": {"max_output_tokens": 1000}}})
+        # The daily ceiling is process config (HELIX_DAILY_QUOTA_TOKENS), not a case setting (decisions.md 12-04).
+        p = patch.object(app_settings, "daily_quota_tokens", ceiling)
+        p.start()
+        self.addCleanup(p.stop)
+        st = S.build("quality", {"providers": {"openai": {"max_output_tokens": 1000}}})
         return llm.CallContext(db=self.db, settings=st, providers={"openai": provider, "anthropic": FakeProvider("anthropic")},
                                limiters=Limiters({}), prices=PriceTable(), step="test", ledger=self.ledger)
 
@@ -175,6 +180,33 @@ class CallLayerTests(ResearchTestCase):
                                           S.ModelRef(model="gpt-5.4-mini", effort="medium")])
 
 
+    async def test_daily_quota_off_records_usage_but_never_refuses(self):
+        p = CountedFake("openai", lambda r: {"answer": "hi"})
+        ctx = self.ctx(p, ceiling=500)
+        with patch.object(app_settings, "daily_quota", False):
+            self.assertIsNone(quota.ceiling_for(ctx.settings, "openai"))
+            self.assertTrue(quota.tracked(ctx.settings, "openai"))
+            await llm.complete_json(ctx, "intake", Out, "", "x", prompt_version="t.v1")
+        self.assertEqual(len(p.requests), 1)
+        self.assertGreater(self.status().used, 0)  # still in the ledger
+        self.assertEqual(quota.ceiling_for(ctx.settings, "openai"), 500)
+        self.assertFalse(quota.tracked(ctx.settings, "anthropic"))
+
+
+class DailyQuotaConfigTests(ResearchTestCase):
+    def test_true_or_false_only(self):
+        self.assertTrue(AppSettings(_env_file=None).daily_quota)
+        self.assertEqual(AppSettings(_env_file=None).daily_quota_tokens, 2_400_000)
+        for value, expected in (("true", True), ("false", False), ("TRUE", True), ("False", False)):
+            with patch.dict("os.environ", {"HELIX_DAILY_QUOTA": value}):
+                self.assertEqual(AppSettings(_env_file=None).daily_quota, expected)
+        for bad in ("1", "0", "yes", "off", ""):
+            with patch.dict("os.environ", {"HELIX_DAILY_QUOTA": bad}), self.assertRaises(ValueError):
+                AppSettings(_env_file=None)
+        with patch.dict("os.environ", {"HELIX_DAILY_QUOTA_TOKENS": "1000000"}):
+            self.assertEqual(AppSettings(_env_file=None).daily_quota_tokens, 1_000_000)
+
+
 class WorkerQuotaTests(ResearchTestCase):
     async def test_task_waits_for_the_reset_without_using_an_attempt(self):
         dummy = Dummy()
@@ -194,6 +226,9 @@ class WorkerQuotaTests(ResearchTestCase):
         self.assertEqual((row["status"], row["stage"]), ("active", "work"))
         self.assertEqual(len(self.db.query("SELECT * FROM events WHERE investigation_id = ? AND kind = 'quota_wait'",
                                            (inv,))), 1)
+        # the wait isn't active time (max_wall_minutes): the clock restarts at the reset (decisions.md 12-04)
+        self.assertLess(self.db.usage(inv)["active_seconds"], 60)
+        self.assertEqual(row["active_since"], task["not_before"])
         with self.db.tx() as conn:  # the reset arrives
             conn.execute("UPDATE research_tasks SET not_before = ? WHERE id = ?", (now(), task["id"]))
         await worker.run_until_idle()

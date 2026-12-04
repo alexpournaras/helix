@@ -18,6 +18,9 @@ class Out(BaseModel):
     answer: str
 
 
+B17 = {"guards": {"max_tokens": 2_400_000}}  # the PLAN B17 case: 2.4M (the default is 2M since 2026-12-04)
+
+
 class ProfileTests(unittest.TestCase):
     def test_budget_is_the_default_and_matches_b17(self):
         b = S.build()
@@ -31,6 +34,12 @@ class ProfileTests(unittest.TestCase):
         e = b.ensembles
         self.assertEqual((e.dual_screening, e.dual_extraction, e.whole_paper_pass, e.verify_panel, e.planners,
                           e.gaps_panel, e.critics, e.appraisal_panel), (False, False, False, 1, 1, False, ["combined"], False))
+        # The default case limit is 2M (decisions.md 2026-12-04); its shape follows from it (settings.case_shape).
+        self.assertEqual((b.guards.max_tokens, b.guards.reserve, b.guards.max_total_papers, b.guards.max_screened),
+                         (2_000_000, 0, 12, 293))
+        self.assertEqual(b.budget["protected"], {"finalization": 550_000, "retry": 125_000})
+        # At 2.4M the shape is the B17 one
+        b = S.build("budget", B17)
         self.assertEqual((b.guards.max_tokens, b.guards.reserve, b.guards.max_total_papers, b.guards.max_screened),
                          (2_400_000, 0, 16, 400))
         self.assertEqual(sum(b.budget["targets"].values()), 1_480_000)  # round-1 targets (B17.4)
@@ -82,7 +91,7 @@ class UsageTests(ResearchTestCase):
         self.assertEqual((u["read"], u["report"], u["retry"], u["total"]), (1500, 300, 300, 1800))
 
     def test_acquisition_rule_keeps_the_protected_reserves(self):
-        st = S.build("budget").model_dump(mode="json")
+        st = S.build("budget", B17).model_dump(mode="json")
         self.assertIsNone(budgets.acquisition_refusal(self.db, self.inv, "read", st))
         self.log("read", 1_600_000 - 80_000)  # read estimate is 80k: exactly at 2.4M − 800k
         self.assertIsNone(budgets.acquisition_refusal(self.db, self.inv, "read", st))
@@ -123,7 +132,9 @@ class WorkerBudgetTests(ResearchTestCase):
 
     async def test_reads_past_the_budget_are_skipped_and_the_case_completes(self):
         snap = S.build("budget", {"guards": {"max_tokens": 1_200_000},
-                                  "budget": {"targets": {"read": 200_000}}}).model_dump(mode="json")
+                                  "budget": {"targets": {"read": 200_000},
+                                             "protected": {"finalization": 650_000, "retry": 150_000}}}
+                       ).model_dump(mode="json")
         # room for reads = 1.2M − 800k protected = 400k; each start needs used + 80k ≤ 400k → 4 run, 2 skipped
         inv = self.db.create_investigation("Synthetic.", profile="budget", settings_snapshot=snap, synthetic=True)
         worker = Worker(self.db, self.pipeline(), max_parallel=1)

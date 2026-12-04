@@ -322,7 +322,7 @@ export function Investigation({ id, link, navigate }) {
             <StatusBadge status={inv.status} /><OutcomeBadge outcome={inv.outcome} />
             {inv.safety_level && <Badge tone={SAFETY_TONE[inv.safety_level]}>safety: {human(inv.safety_level)}</Badge>}
             {inv.synthetic && <Badge>synthetic</Badge>}
-            <span className="muted small">{inv.profile} · round {inv.round} · {fmtTokens(inv.usage?.tokens)} tokens</span>
+            <span className="muted small">{inv.profile} · round {inv.round} · {fmtTokens(inv.usage?.tokens)}{inv.limits?.max_tokens ? ` of ${fmtTokens(inv.limits.max_tokens)}` : ""} tokens</span>
           </div>
         </div>
         <Controls inv={inv} onDone={reload} navigate={navigate} />

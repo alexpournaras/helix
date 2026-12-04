@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -16,6 +17,19 @@ class Settings(BaseSettings):
     data_dir: Path = BACKEND_DIR / "data"
     web_dist: Path = BACKEND_DIR.parent / "dist"
     cors_origins: list[str] = ["http://127.0.0.1:5173", "http://localhost:5173"]
+    # Daily token ceiling (PLAN B17.1): true stops every call to a quota provider at `daily_quota_tokens` per UTC
+    # day (OpenAI's complimentary 2.5M); false (a billed project) records usage but never stops.
+    daily_quota: bool = True
+    daily_quota_tokens: int = Field(default=2_400_000, ge=100_000)
+
+    @field_validator("daily_quota", mode="before")
+    @classmethod
+    def _true_or_false(cls, v: object) -> object:
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, str) and v.strip().lower() in ("true", "false"):
+            return v.strip().lower() == "true"
+        raise ValueError("HELIX_DAILY_QUOTA must be true or false")
 
 
 class ProviderKeys(BaseSettings):

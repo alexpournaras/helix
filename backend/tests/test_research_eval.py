@@ -220,7 +220,7 @@ class BudgetReportTests(ResearchTestCase):
     """1R.5: tokens per stage group against the B17.4 targets, and the audit disagreement rate."""
 
     def test_groups_targets_reserves_and_audits(self):
-        snap = S.build("budget").model_dump(mode="json")
+        snap = S.build("budget", {"guards": {"max_tokens": 2_400_000}}).model_dump(mode="json")
         inv_id = self.db.create_investigation("Synthetic.", profile="budget", settings_snapshot=snap, synthetic=True)
         for step, tokens in (("intake", 40_000), ("ground", 450_000), ("read", 100_000), ("fit", 50_000)):
             self.db.log_call({"investigation_id": inv_id, "step": step, "role": "r", "provider": "openai",

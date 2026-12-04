@@ -3,8 +3,10 @@
 **Read the PLAN.md task first.** `PLAN.md` is the source of truth for Helix Investigations (the research
 pipeline). Before coding a task, read the task in Part D, the B-sections it names and the related Part C facts.
 Follow the execution protocol in PLAN.md Part G.
-Every case must fit in one quota day (PLAN B17: Helix enforces a 2.4M/UTC-day ceiling on OpenAI's 2.5M complimentary
-data-sharing quota). Synthetic cases only on that project; real cases need `private_real` (B17.1).
+Every case has a token limit (1M–10M, default 2M; papers and rounds scale with it, PLAN B17.4). The day has a ceiling:
+with `HELIX_DAILY_QUOTA=true` (default) Helix stops at 2.4M per UTC day on OpenAI's 2.5M complimentary data-sharing
+quota and a bigger case continues after the reset; `false` is for a billed project. Synthetic cases only on the
+complimentary project; real cases need `private_real` (B17.1).
 `QUALITY.md` is the archived quality-first plan (v7), kept for reference only.
 
 ## Commands

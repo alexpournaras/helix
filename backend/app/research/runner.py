@@ -24,7 +24,7 @@ from typing import Any, Callable
 from . import budgets
 from .db import ResearchDB, now
 from .lock import InstanceLock, LockHeld
-from .pipeline import Fail, Machine, Pipeline, status_values
+from .pipeline import Fail, Machine, Pipeline, _elapsed, status_values
 from .providers.base import ModelError
 
 log = logging.getLogger("helix.research")
@@ -267,7 +267,14 @@ class Worker:
             conn.execute("UPDATE research_tasks SET status = 'queued', not_before = ?, error = ?, error_kind = 'quota', "
                          "attempts = MAX(attempts - 1, 0), started_at = NULL WHERE id = ? AND status IN ('running','queued')",
                          (not_before, exc.message[:1000], task["id"]))
-            inv = conn.execute("SELECT stage FROM investigations WHERE id = ?", (task["investigation_id"],)).fetchone()
+            inv = conn.execute("SELECT stage, status, active_seconds, active_since FROM investigations WHERE id = ?",
+                               (task["investigation_id"],)).fetchone()
+            if inv is not None and inv["status"] == "active" and (inv["active_since"] or "") < not_before:
+                # The wait isn't active time (guards.max_wall_minutes): bank what ran, restart the clock at the
+                # reset. A case that spans quota days would otherwise hit the wall-time stop (decisions.md 12-04).
+                conn.execute("UPDATE investigations SET active_seconds = ?, active_since = ? WHERE id = ?",
+                             (float(inv["active_seconds"] or 0) + _elapsed(inv["active_since"]), not_before,
+                              task["investigation_id"]))
             self.db.event(task["investigation_id"], "quota_wait", f"{task['step']}: daily token ceiling reached",
                           level="warning", stage=inv["stage"] if inv else None,
                           data={"task_id": task["id"], "not_before": not_before}, conn=conn)

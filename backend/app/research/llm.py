@@ -300,10 +300,11 @@ async def _call(ctx: CallContext, provider: Any, request: StructuredRequest, rol
 
 async def _reserve(ctx: CallContext, provider: Any, request: StructuredRequest, role: str,
                    ref: ModelRef) -> tuple[Any, int] | None:
-    """Reserve estimated input + max output in the daily ledger, or raise QuotaExceeded (B17.5 item 1)."""
-    ceiling = quota.ceiling_for(ctx.settings, ref.family)
-    if ceiling is None or not quota.counted(provider):
+    """Reserve estimated input + max output in the daily ledger, or raise QuotaExceeded (B17.5 item 1). With the
+    daily quota off the reservation still records the call, but no ceiling refuses it."""
+    if not quota.tracked(ctx.settings, ref.family) or not quota.counted(provider):
         return None
+    ceiling = quota.ceiling_for(ctx.settings, ref.family)
     need = int(tokens.estimate_many(request.system, request.user, json.dumps(request.schema)) * quota.INPUT_MARGIN)
     need += int(request.max_output_tokens or 0)
     ledger = ctx.ledger or quota.default_ledger()

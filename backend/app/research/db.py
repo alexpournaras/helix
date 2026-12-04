@@ -975,8 +975,8 @@ class ResearchDB:
         inv = self.investigation(investigation_id) or {}
         active = float(inv.get("active_seconds") or 0)
         since_t = parse_time(inv.get("active_since"))
-        if since_t is not None and inv.get("status") == "active":
-            active += (datetime.now(timezone.utc) - since_t).total_seconds()
+        if since_t is not None and inv.get("status") == "active":  # a future start: waiting for the quota reset
+            active += max(0.0, (datetime.now(timezone.utc) - since_t).total_seconds())
         return {
             "calls": calls["calls"], "cached_calls": calls["cached_calls"] or 0,
             "input_tokens": calls["input_tokens"], "cached_input_tokens": calls["cached_input_tokens"],

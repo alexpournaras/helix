@@ -3,6 +3,8 @@ import { api } from "../../api.js";
 import { Card, PageIntro } from "../../components/ui.jsx";
 import { ErrorLine } from "./common.jsx";
 
+const fmtK = (n) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M` : `${Math.round(n / 1000).toLocaleString()}k`;
+
 function Row({ id, label, hint, children }) {
   return (
     <div className="form-row">
@@ -18,7 +20,9 @@ function Row({ id, label, hint, children }) {
 export function NewInvestigation({ link, navigate }) {
   const [profiles, setProfiles] = useState([]);
   const [status, setStatus] = useState(null);
-  const [form, setForm] = useState({ problem_text: "", title: "", profile: "", autonomy: "", synthetic: true });
+  const [form, setForm] = useState({ problem_text: "", title: "", profile: "", autonomy: "", synthetic: true,
+                                     millions: "2", papers: "", usd: "" });
+  const [shape, setShape] = useState(null);
   const [state, setState] = useState({ busy: false, error: null });
 
   useEffect(() => {
@@ -29,6 +33,22 @@ export function NewInvestigation({ link, navigate }) {
     }).catch((e) => setState({ busy: false, error: e.message }));
   }, []);
 
+  // The case shape for this token limit (papers, rounds, cost, quota days): settings.case_shape on the server.
+  const tokens = Math.round(Number(form.millions) * 1_000_000);
+  const tokensOk = Number.isFinite(tokens) && tokens >= 1_000_000 && tokens <= 10_000_000;
+  const papers = form.papers.trim() === "" ? null : Number(form.papers);
+  const papersOk = papers == null || (Number.isInteger(papers) && papers >= 1 && papers <= 200);
+  const usd = form.usd.trim() === "" ? null : Number(form.usd);
+  const usdOk = usd == null || (Number.isFinite(usd) && usd > 0);
+  useEffect(() => {
+    if (!tokensOk || !papersOk) { setShape(null); return undefined; }
+    const t = setTimeout(() => {
+      api.research.caseShape(papers == null ? { max_tokens: tokens } : { max_tokens: tokens, max_papers: papers })
+        .then(setShape).catch(() => setShape(null));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [tokens, papers, tokensOk, papersOk]);
+
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const privacy = status?.privacy;
   const shares = privacy?.openai_project_shares_data;
@@ -36,7 +56,11 @@ export function NewInvestigation({ link, navigate }) {
   const providers = status?.preflight?.providers ?? [];
   const blocked = shares == null ? "Answer the privacy question in Research settings first."
     : shares && !form.synthetic ? "This OpenAI project shares data with OpenAI, so only synthetic cases can run."
-    : quota && !quota.case_can_start ? "Not enough of today's quota is left for a case. It resets at " + new Date(quota.next_reset).toLocaleString() + "."
+    : !tokensOk ? "The token limit must be between 1M and 10M."
+    : !papersOk ? "Max papers must be a whole number from 1 to 200."
+    : !usdOk ? "The USD limit must be above 0."
+    : quota && quota.remaining != null && shape && quota.remaining < shape.start_need
+      ? `Today's quota has ${fmtK(quota.remaining)} left; this case needs ${fmtK(shape.start_need)} to start. It resets at ${new Date(quota.next_reset).toLocaleString()}.`
     : null;
 
   const submit = async (e) => {
@@ -46,6 +70,9 @@ export function NewInvestigation({ link, navigate }) {
       const body = { problem_text: form.problem_text, title: form.title, synthetic: form.synthetic };
       if (form.profile) body.profile = form.profile;
       if (form.autonomy) body.autonomy = form.autonomy;
+      body.max_tokens = tokens;
+      if (papers != null) body.max_papers = papers;
+      if (usd != null) body.max_cost_usd = usd;
       const inv = await api.research.create(body);
       navigate(`/investigations/${inv.id}`);
     } catch (err) {
@@ -95,6 +122,31 @@ export function NewInvestigation({ link, navigate }) {
         </Row>
       </Card>
 
+      <Card title="Limits" description="The investigation stops at whichever limit comes first. A bigger budget reads more papers over more rounds." className="mb" flush>
+        <Row id="inv-tokens" label="Token limit" hint="Millions of tokens, 1 to 10. The hard cap for this case.">
+          <input id="inv-tokens" className="input" type="number" min="1" max="10" step="0.5" value={form.millions}
+                 onChange={set("millions")} required />
+        </Row>
+        <Row id="inv-papers" label="Max papers" hint="Empty = as many as the token limit fits. Reading stops earlier if the tokens run out.">
+          <input id="inv-papers" className="input" type="number" min="1" max="200" step="1" value={form.papers}
+                 onChange={set("papers")} placeholder={shape && papers == null ? `${shape.papers} (auto)` : ""} />
+        </Row>
+        <Row id="inv-usd" label="USD limit" hint="Optional. Stops the case at this cost (list price), for a billed project.">
+          <input id="inv-usd" className="input" type="number" min="0.5" step="0.5" value={form.usd} onChange={set("usd")}
+                 placeholder={shape ? "none (≈ $" + shape.usd_estimate.toFixed(2) + " at the token limit)" : "none"} />
+        </Row>
+        {shape && (
+          <p className="muted small pad">
+            ≈ {shape.papers} papers in {shape.rounds === 1 ? "one round" : `${shape.rounds} rounds (${shape.round1_papers} first, then up to ${shape.later_round_papers} per round)`}
+            {" "}· up to ≈ ${shape.usd_estimate.toFixed(2)} at list price ·{" "}
+            {!shape.daily_quota ? "daily quota off: runs straight through, usage is billed"
+              : shape.quota_days <= 1 ? "fits in one quota day"
+              : `needs about ${shape.quota_days} quota days: it stops at ${fmtK(shape.daily_ceiling)} a day and continues after each reset`}
+            {form.profile && form.profile !== "budget" && " · paper and round shape apply to the budget profile only"}
+          </p>
+        )}
+      </Card>
+
       <Card title="Who receives the text" className="mb">
         <p>
           The problem text and your answers are sent to: <strong>{providers.length ? providers.join(", ") : "–"}</strong>.
@@ -105,8 +157,9 @@ export function NewInvestigation({ link, navigate }) {
         </p>
         {quota && (
           <p className="muted small mt">
-            Today's {quota.provider} quota: {Math.round((quota.used + quota.reserved + quota.external) / 1000).toLocaleString()}k of{" "}
-            {Math.round(quota.ceiling / 1000).toLocaleString()}k used.
+            {quota.daily_quota
+              ? <>Today's {quota.provider} quota: {fmtK(quota.used + quota.reserved + quota.external)} of {fmtK(quota.ceiling)} used.</>
+              : <>Daily quota off (HELIX_DAILY_QUOTA=false): {quota.provider} usage is billed, never stopped. {fmtK(quota.used)} used today.</>}
           </p>
         )}
       </Card>

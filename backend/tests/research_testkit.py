@@ -64,11 +64,17 @@ class ResearchTestCase(unittest.IsolatedAsyncioTestCase):
         from app.config import ProviderKeys
         self._keys = patch.object(ProviderKeys, "model_config", {**ProviderKeys.model_config, "env_file": None})
         self._keys.start()
+        # The daily quota is process config read from backend/.env: pin the defaults so a developer's .env
+        # (HELIX_DAILY_QUOTA=false) can't change what the tests see.
+        from app.config import settings as app_settings
+        self._quota = patch.multiple(app_settings, daily_quota=True, daily_quota_tokens=2_400_000)
+        self._quota.start()
         from app.research.db import ResearchDB
         self.db = ResearchDB(self.tmp / "research.sqlite3")
         self.db.init()
 
     def tearDown(self) -> None:
+        self._quota.stop()
         self._keys.stop()
         self._env.stop()
         shutil.rmtree(self.tmp, ignore_errors=True)

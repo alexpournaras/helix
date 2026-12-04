@@ -29,6 +29,7 @@ log = logging.getLogger("helix.research")
 
 OPEN_STATUSES = ("active", "waiting_user", "paused")
 MAX_PROBLEM_CHARS = 20_000
+MIN_CASE_TOKENS, MAX_CASE_TOKENS = 1_000_000, 10_000_000  # case token limit range (decisions.md 2026-12-04)
 MAX_ANSWER_CHARS = 2_000
 
 
@@ -69,6 +70,11 @@ class CreateInvestigation(BaseModel):
     autonomy: Literal["review_plan", "autonomous"] | None = None
     overrides: dict[str, Any] | None = None
     synthetic: bool = False
+    # Case limits (decisions.md 2026-12-04): tokens are the hard cap, 1M–10M (the profile's default when omitted);
+    # papers default to what the tokens fit (settings.case_shape); USD is an extra hard stop for billed projects.
+    max_tokens: int | None = Field(default=None, ge=MIN_CASE_TOKENS, le=MAX_CASE_TOKENS)
+    max_papers: int | None = Field(default=None, ge=1, le=S.SHAPE["max_papers"])
+    max_cost_usd: float | None = Field(default=None, gt=0)
 
 
 @router.get("/investigations")
@@ -88,6 +94,10 @@ async def create_investigation(body: CreateInvestigation, svc: ResearchService =
     overrides = S.deep_merge(saved.get("overrides") or {}, body.overrides or {})
     if body.autonomy:
         overrides = S.deep_merge(overrides, {"autonomy": body.autonomy})
+    limits = {key: value for key, value in (("max_tokens", body.max_tokens), ("max_total_papers", body.max_papers),
+                                            ("max_cost_usd", body.max_cost_usd)) if value is not None}
+    if limits:
+        overrides = S.deep_merge(overrides, {"guards": limits})
     try:
         research = S.build(body.profile or saved.get("profile") or "budget", overrides)
     except (ValidationError, ValueError, KeyError) as exc:
@@ -101,7 +111,8 @@ async def create_investigation(body: CreateInvestigation, svc: ResearchService =
         if ceiling is None:
             continue
         status = quota.default_ledger().status(provider, ceiling)
-        if not status.case_can_start():
+        # A case needs room for its first part today; a bigger one continues after the reset (B17.1).
+        if not status.case_can_start(start_need(research)):
             raise HTTPException(429, {"message": f"Not enough of today's {provider} quota left for a case.",
                                       "quota": _quota_dict(status)})
     inv_id = svc.db.create_investigation(text, profile=research.profile,
@@ -135,6 +146,10 @@ def get_investigation(investigation_id: int, svc: ResearchService = Depends(serv
         "complaints": inv.get("complaints") or [], "knowledge_version": inv["knowledge_version"],
         "review_round": inv["review_round"], "error": inv.get("error"),
         "autonomy": snapshot.get("autonomy"),
+        "limits": {"max_tokens": (snapshot.get("guards") or {}).get("max_tokens"),
+                   "max_papers": (snapshot.get("guards") or {}).get("max_total_papers"),
+                   "max_cost_usd": (snapshot.get("guards") or {}).get("max_cost_usd"),
+                   "max_rounds": (snapshot.get("loop") or {}).get("max_rounds")},
         "readiness": finalize.readiness(systems, snapshot),
         "usage": svc.db.usage(investigation_id),
         "providers": calls,
@@ -588,16 +603,31 @@ def readiness(svc: ResearchService = Depends(service)) -> dict:
 def _quota_dict(status: quota.Status) -> dict:
     return {"provider": status.provider, "day_utc": status.day_utc, "used": status.used, "reserved": status.reserved,
             "external": status.external, "ceiling": status.ceiling, "remaining": status.remaining,
-            "next_reset": status.next_reset, "case_can_start": status.case_can_start()}
+            "next_reset": status.next_reset, "case_can_start": status.case_can_start(),
+            "daily_quota": status.ceiling is not None}
+
+
+def start_need(research: S.ResearchSettings) -> int:
+    cap = research.guards.max_tokens
+    return min(int(cap), quota.CASE_START_NEED) if cap else quota.CASE_START_NEED
+
+
+@router.get("/research/case-shape")
+def case_shape(max_tokens: int = Query(ge=MIN_CASE_TOKENS, le=MAX_CASE_TOKENS),
+               max_papers: int | None = Query(default=None, ge=1, le=S.SHAPE["max_papers"])) -> dict:
+    """What a `budget` case of this size looks like, for the create form (papers, rounds, USD, quota days)."""
+    daily = quota.ceiling_for(S.build("budget"), "openai")
+    return {**S.case_shape(max_tokens, max_papers, daily), "daily_quota": daily is not None,
+            "daily_ceiling": daily, "start_need": min(max_tokens, quota.CASE_START_NEED)}
 
 
 @router.get("/research/status")
 def research_status(svc: ResearchService = Depends(service)) -> dict:
     quotas = []
     for provider in ("openai", "anthropic"):
-        ceiling = quota.ceiling_for(svc.settings, provider)
-        if ceiling is not None:
-            quotas.append(_quota_dict(quota.default_ledger().status(provider, ceiling)))
+        if quota.tracked(svc.settings, provider):  # also with the daily quota off: usage is still shown
+            quotas.append(_quota_dict(quota.default_ledger().status(provider, quota.ceiling_for(svc.settings,
+                                                                                               provider))))
     counts = {r["status"]: r["n"] for r in svc.db.query("SELECT status, COUNT(*) AS n FROM investigations "
                                                          "GROUP BY status")}
     pf = svc.preflight(synthetic=True)

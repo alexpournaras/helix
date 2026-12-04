@@ -4,7 +4,7 @@
 
 **Helix handles any human health problem**, in every body system and at every age.
 
-**One case must fit in one quota day.** Development uses OpenAI's **2.5M complimentary tokens per UTC day** (input and output together, data-sharing traffic only). The provider bills anything beyond it, so **Helix enforces a no-overage ceiling of 2.4M tokens per UTC day** with a global ledger that reserves tokens before every call (B17.1, B17.5). One investigation runs to its report within **2.4M tokens**, aiming for about 1.6M (complaint already grounded) to 2.0M (new complaint), and finishes in about 1–2 hours.
+**Every case has its own token limit; the day has a ceiling.** Development uses OpenAI's **2.5M complimentary tokens per UTC day** (input and output together, data-sharing traffic only). The provider bills anything beyond it, so **Helix enforces a no-overage ceiling of 2.4M tokens per UTC day** with a global ledger that reserves tokens before every call (B17.1, B17.5; `HELIX_DAILY_QUOTA=false` turns the ceiling off for a billed project). Each investigation runs to its report within its own **token limit, 1M–10M, default 2M**, set when it is created; papers and rounds scale with it (B17.4). A case bigger than the day's room pauses at the ceiling and continues after the reset (decisions.md 2026-12-04).
 
 **The most rigorous investigation the budget allows, not just a cheaper one.** Safety and the report have protected reserves; the first research round is fixed; tokens it doesn't use fund a targeted second round when the gaps step finds something worth following. Quality comes from code checks, careful selection and second opinions where they matter, not from doing every step twice (B17).
 
@@ -1500,9 +1500,9 @@ This section is the full specification of the default profile. **Where B6, B8 or
 - usage beyond the quota is **billed**, and a request that crosses the boundary is billed in full;
 - an account balance is still required, and the programme can end at 30 days' notice.
 
-**The ceiling is Helix's, not the provider's.** The provider will not stop a request at 2.5M, so Helix enforces a **no-overage ceiling of 2.4M tokens per UTC day** for the project, with a global ledger and a reservation before every provider call (B17.5 item 1). The 100k between 2.4M and 2.5M absorbs estimate errors. Every token the provider counts is counted, including cached input tokens (`llm_calls.input_tokens` includes `cached_input_tokens`). Calls answered from Helix's own model-answer cache (`llm_calls.cached = 1`) reach no provider and count nothing.
+**The ceiling is Helix's, not the provider's.** The provider will not stop a request at 2.5M, so Helix enforces a **no-overage ceiling of 2.4M tokens per UTC day** for the project (process config: `HELIX_DAILY_QUOTA=true|false`, default true, and `HELIX_DAILY_QUOTA_TOKENS`, default 2,400,000; with `false`, for a billed project, the ledger still records every call but never refuses one; decisions.md 2026-12-04), with a global ledger and a reservation before every provider call (B17.5 item 1). The 100k between 2.4M and 2.5M absorbs estimate errors. Every token the provider counts is counted, including cached input tokens (`llm_calls.input_tokens` includes `cached_input_tokens`). Calls answered from Helix's own model-answer cache (`llm_calls.cached = 1`) reach no provider and count nothing.
 
-**One case per quota day.** A full investigation is capped at **2.4M tokens** (`guards.max_tokens`). Targets: about **1.6M** when the complaint's grounding is reused, about **2.0M** for a new complaint, more only when a second research round is worth it and the pool allows it (B17.4). A case starts only when the day's ledger has room for its expected need (B17.5 item 1); otherwise the UI says when it can start. If the day's ceiling is reached mid-case (for example because something outside Helix used the project), the case **pauses until the next reset**: its tasks wait with `not_before` = next 00:00 UTC (event `quota_wait`, no attempt used), the investigation stays active and resumes on its own; each call is booked to the UTC day it started on.
+**The case token limit.** Each investigation has its own hard cap (`guards.max_tokens`), set on the create form from **1M to 10M, default 2M** (decisions.md 2026-12-04); an optional USD limit (`guards.max_cost_usd`) stops it too. In `budget` the case shape follows the limit (`settings.case_shape`, B17.4): max papers (editable on the form), rounds, papers per round, protected reserves and targets. A case starts only when the day's ledger has room for its first part, `min(limit, 2M)` (B17.5 item 1); otherwise the UI says when it can start. A case bigger than the day's room (or one that meets the ceiling mid-case, for example because something outside Helix used the project) **pauses until the next reset**; a 5M case under the 2.4M ceiling takes about three quota days. Waiting time isn't active time (`max_wall_minutes`). On a pause: its tasks wait with `not_before` = next 00:00 UTC (event `quota_wait`, no attempt used), the investigation stays active and resumes on its own; each call is booked to the UTC day it started on.
 
 **Operating modes** (a setting, `privacy.mode`; B16.3):
 
@@ -1550,8 +1550,8 @@ fit: {max_claims: 20}                      # claims shown to fit and analysis (c
 weights: {single_extractor: 1.0}           # every claim has agreement 1 here, so it is not a penalty
 review: {max_iterations: 1}
 loop: {max_rounds: 2, min_novelty: 1, round2_min_pool: 260000}
-guards: {max_total_papers: 16, max_screened: 400, max_wall_minutes: 240, reserve: 0,
-         max_tokens: 2400000, max_cost_usd: null}
+guards: {max_total_papers: 16, max_screened: 400, max_wall_minutes: 240, reserve: 0,   # shaped by max_tokens (B17.4)
+         max_tokens: 2000000, max_cost_usd: null}                                       # 1M–10M per case
 concurrency: {max_parallel_tasks: 8, openai: 8}
 budget:
   targets:                                 # round-1 token targets per stage group (B17.4)
@@ -1565,9 +1565,10 @@ budget:
     retry: 150000                          # repairs and truncation retries (llm_calls.attempt_kind)
   task_estimates: {ground: 400000, screen: 15000, read: 80000}   # what an acquisition task must fit (B17.4)
   report_estimates: {full: 400000, compact: 150000}   # report level by tokens left at synthesis (B17.5 item 6)
+  scale: true                              # papers, rounds, reserves and targets follow guards.max_tokens (B17.4)
 quota:                                     # in every profile (B15 defaults); the ledger itself is global
-  providers: [openai]                      # providers under a daily ceiling
-  daily_ceiling_tokens: 2400000
+  providers: [openai]                      # providers whose calls go through the ledger
+                                           # the ceiling: HELIX_DAILY_QUOTA(_TOKENS), process config (B17.1)
   model_pin: gpt-5.4-mini-2026-03-17       # dated snapshot (1R.0); eval runs switch to it once its quota eligibility is confirmed
 ```
 
@@ -1622,7 +1623,9 @@ The `quality` roles that `budget` doesn't use (`read.profile`, `read.appraisal`,
 | `assess` | map, confirm, fit, analysis, gaps | from the protected reserve | map 20 claims per call (`low`); confirm ≤ 3 per hypothesis and direction, ≤ 30; fit and analysis only for changed hypotheses, ≤ 20 claims each; one gaps member |
 | `report` | synthesis, critic, support, revise, final_check | from the protected reserve | one writer, one combined critic, batched support check, one revision, one final check |
 
-**The case budget (2.4M):**
+**The case shape follows the token limit** (`settings.case_shape`, decisions.md 2026-12-04; measured on investigation 2: fixed ≈ 450k, ≈ 95k per paper for read + verify + assess, report ≈ 250k). For a limit L: retry reserve = 6.25% of L; papers = (L − 450k − 250k − retry) / 95k, at least 3 (or as set on the form); rounds = 2 up to 24 papers, then one more per 24 papers, at most 5 (1 when round 1 takes every paper); round 1 = 60% of the papers, later rounds share the rest; finalization reserve = 250k + 25k per paper; targets read = 65k and screen = 20k per round-1 paper; abstracts 30 per round-1 paper, 100 per 6 later papers; wall time 240 min per 2.4M. A value set explicitly in the settings wins. Examples: 1M → 3 papers, 1 round; **2M (default) → 12 papers (7 + 5)**; 2.4M → 16 (10 + 6), exactly the table below; 5M → 41 papers in 3 rounds; 10M → 91 papers in 5 rounds.
+
+**The case budget at 2.4M:**
 
 | Part | Tokens | Rule |
 |---|---|---|
@@ -1637,7 +1640,7 @@ The `quality` roles that `budget` doesn't use (`read.profile`, `read.appraisal`,
 
 **Per-paper estimate behind the `read` target.** `read.assess` on the abstract and methods (≤ 6k in, ~3k out) ≈ 9k; one 16k pack extraction at `medium` ≈ 16k in + ~8k out = 24k (a second pack +24k); verification of ~15 claims in 2 calls ≈ 14k; second opinions and audits ≈ 6k; snapshot and checks are code. About 53k for a one-pack paper, 77k for two packs.
 
-These numbers are estimates from X9 and the step designs. Task 1R.5 measures them, 1R.8 checks them end to end, and a decision entry moves the targets and reserves if needed; the 2.4M case cap and the daily ceiling don't move.
+These numbers are estimates from X9 and the step designs. Task 1R.5 measures them, 1R.8 checks them end to end, and a decision entry moves the targets and reserves if needed. The daily ceiling stays 2.4M while `HELIX_DAILY_QUOTA` is true; the case limit is chosen per case (above).
 
 ### B17.5 Mechanisms that `budget` adds
 

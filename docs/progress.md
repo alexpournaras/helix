@@ -6,6 +6,9 @@ live**. Fake-model tests guard regressions but are never proof.
 
 ## Left to do (M1)
 
+- [ ] Case limits on the create form (12-04, decisions.md): token limit 1M–10M (default 2M), max papers, USD limit;
+  papers and rounds scale with the limit; `HELIX_DAILY_QUOTA` true/false. Built with tests. Left: live check, a 1M case
+  end to end (≤ 1M tokens), and later one case over 2.4M across two quota days (rounds 3+ not run live yet)
 - [ ] B17.4 stage targets rewritten from the measured cases (read ~1.1M, assess ~0.4M; the 650k read target is not
   reachable at current efforts with 16 papers); reading-cost options in backlog.md *23
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4

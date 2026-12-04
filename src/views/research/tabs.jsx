@@ -27,6 +27,7 @@ function Kv({ rows }) {
 export function OverviewTab({ inv }) {
   const events = useData(() => api.research.data(inv.id, "events", { limit: 2000 }), [inv.id], pollFor(inv));
   const u = inv.usage ?? {};
+  const lim = inv.limits ?? {};
   const timeline = (events.data?.items ?? []).filter((e) => ["stage", "waiting", "resolved", "complete", "failed", "status", "guard", "round", "created"].includes(e.kind));
   return (
     <div className="split">
@@ -45,12 +46,12 @@ export function OverviewTab({ inv }) {
       <div>
         <Section title="Usage">
           <Kv rows={[
-            ["Tokens", `${fmtTokens(u.tokens)} (${fmtTokens(u.input_tokens)} in, ${fmtTokens(u.output_tokens)} out)`],
+            ["Tokens", `${fmtTokens(u.tokens)}${lim.max_tokens ? ` of ${fmtTokens(lim.max_tokens)}` : ""} (${fmtTokens(u.input_tokens)} in, ${fmtTokens(u.output_tokens)} out)`],
             ["Cached input", fmtTokens(u.cached_input_tokens)],
             ["Model calls", `${fmtInt(u.calls)} (${fmtInt(u.cached_calls)} from cache)`],
-            ["Cost at list price", fmtUsd(u.cost)],
+            ["Cost at list price", `${fmtUsd(u.cost)}${lim.max_cost_usd ? ` of ${fmtUsd(lim.max_cost_usd)} limit` : ""}`],
             ["Candidates / screened", `${fmtInt(u.candidates)} / ${fmtInt(u.screened)}`],
-            ["Papers read", fmtInt(u.papers_read)],
+            ["Papers read", `${fmtInt(u.papers_read)}${lim.max_papers ? ` of ${fmtInt(lim.max_papers)} max` : ""}${lim.max_rounds ? ` · up to ${lim.max_rounds} round${lim.max_rounds === 1 ? "" : "s"}` : ""}`],
             ["Active time", fmtSeconds(u.active_seconds)],
           ]} />
         </Section>

@@ -69,7 +69,9 @@ export function ResearchSettings({ link }) {
             {s.quota.map((q) => (
               <div key={q.provider}>
                 <dt>{q.provider} · {q.day_utc} UTC</dt>
-                <dd>{fmtTokens(q.used + q.reserved + q.external)} of {fmtTokens(q.ceiling)} used · resets {fmtTime(q.next_reset)} · {q.case_can_start ? <span className="ok">a case can start</span> : <span className="bad">not enough for a case</span>}</dd>
+                <dd>{q.daily_quota
+                  ? <>{fmtTokens(q.used + q.reserved + q.external)} of {fmtTokens(q.ceiling)} used · resets {fmtTime(q.next_reset)} · {q.case_can_start ? <span className="ok">a 2M case can start</span> : <span className="bad">not enough for a 2M case</span>} · HELIX_DAILY_QUOTA=true</>
+                  : <><span className="bad">daily quota off</span> (HELIX_DAILY_QUOTA=false): usage is billed, never stopped · {fmtTokens(q.used)} used today</>}</dd>
               </div>
             ))}
           </dl>

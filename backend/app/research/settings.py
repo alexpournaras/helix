@@ -189,13 +189,14 @@ QUALITY: dict[str, Any] = {
     "guards": {"max_total_papers": 120, "max_screened": 6000, "max_wall_minutes": 480, "reserve": 0.2,
                "max_tokens": None, "max_cost_usd": None},
     "concurrency": {"max_parallel_tasks": 8, "openai": 16, "anthropic": 16, "ollama": 1},
-    # Daily token ceiling enforced by Helix (PLAN B17.1, quota.py): OpenAI's complimentary quota is 2.5M per UTC
-    # day and anything beyond it is billed. `model_pin`: the dated snapshot eval runs use (set in 1R.0).
+    # Providers whose calls go through the daily ledger (PLAN B17.1, quota.py). The ceiling itself is process
+    # config (HELIX_DAILY_QUOTA, HELIX_DAILY_QUOTA_TOKENS), not a case setting. `model_pin`: the dated snapshot
+    # eval runs use (set in 1R.0).
     "verification": {"batch_size": 10, "audit_rate": 0.0, "second_opinion": []},
     "fit": {"max_claims": 40},
     # Case budget (PLAN B17.4): empty = no stage targets or protected reserves (only the guards apply).
     "budget": {},
-    "quota": {"providers": ["openai"], "daily_ceiling_tokens": 2400000, "model_pin": "gpt-5.4-mini-2026-03-17"},
+    "quota": {"providers": ["openai"], "model_pin": "gpt-5.4-mini-2026-03-17"},
 }
 
 
@@ -361,7 +362,7 @@ BUDGET_ROLES: dict[str, tuple[str, int]] = {
 
 
 def _budget() -> dict:
-    """The default profile (PLAN B17): one case within 2.4M tokens on gpt-5.4-mini."""
+    """The default profile (PLAN B17): gpt-5.4-mini, shaped by the case token limit (`case_shape`)."""
     roles: dict[str, dict] = {}
     for name in QUALITY_ROLES:
         effort, max_out = BUDGET_ROLES.get(name, ("medium", 16000))  # unused quality roles: medium, 16k
@@ -394,8 +395,10 @@ def _budget() -> dict:
         "weights": {"single_extractor": 1.0},
         "review": {"max_iterations": 1},
         "loop": {"max_rounds": 2, "min_novelty": 1, "round2_min_pool": 260000},
+        # max_total_papers, max_screened and max_wall_minutes follow max_tokens (`case_shape`); 2M by default,
+        # 1M–10M from the create form (decisions.md 2026-12-04).
         "guards": {"max_total_papers": 16, "max_screened": 400, "max_wall_minutes": 240, "reserve": 0,
-                   "max_tokens": 2400000, "max_cost_usd": None},
+                   "max_tokens": 2000000, "max_cost_usd": None},
         "concurrency": {"max_parallel_tasks": 8, "openai": 8},
         "budget": {"targets": {"intake_safety": 150000, "grounding": 400000, "plan": 80000, "screen": 200000,
                                "read": 650000},
@@ -403,7 +406,9 @@ def _budget() -> dict:
                    # Reservation per acquisition task, checked before it starts (B17.4 acquisition rule).
                    "task_estimates": {"ground": 400000, "screen": 15000, "read": 80000},
                    # Tokens the report stages need, by finalization level (B17.4; 1F live check: full 330–415k).
-                   "report_estimates": {"full": 400000, "compact": 150000}},
+                   "report_estimates": {"full": 400000, "compact": 150000},
+                   # The case shape follows the case token limit (`case_shape`); measured on investigation 2.
+                   "scale": True},
     }
 
 
@@ -411,7 +416,7 @@ PROFILE_OVERLAYS: dict[str, Callable[[], dict]] = {"budget": _budget, "quality":
                                                    "dev": _dev, "dev_openai": _dev_openai,
                                                    "dev_ollama": _dev_ollama}
 PROFILE_DESCRIPTIONS = {
-    "budget": "Default (PLAN B17): one case within 2.4M tokens on gpt-5.4-mini; single extraction and screening, second opinions on triggers, protected reserves, a second round from the pool.",
+    "budget": "Default (PLAN B17): gpt-5.4-mini within the case's token limit (1M–10M, default 2M; papers and rounds scale with it); single extraction and screening, second opinions on triggers, protected reserves, later rounds from the pool.",
     "quality": "Strongest model for every judgment, full ensembles, up to 5 rounds (PLAN v7, QUALITY.md).",
     "balanced": "sol and opus for most roles, single extraction, one critic, 3 rounds, 15 papers per round.",
     "economy": "One efficient model per role, no ensembles except the safety panel, 1 round, 10 papers.",
@@ -579,14 +584,94 @@ def deep_merge(base: dict, overlay: dict) -> dict:
     return out
 
 
+# ---------- case shape (budget profile; decisions.md 2026-12-04) ----------
+
+# Measured on investigation 2 (knee-runner, 2.10M, 16 papers): intake + grounding + plan + screen ≈ 350k (450k
+# with margin for a new complaint), read + verify + assess ≈ 95k per paper, report ≈ 210k (250k with margin).
+# At 2.4M these give the B17.4 shape exactly: 16 papers (10 + 6), reserves 650k + 144k, read 650k, screen 200k.
+SHAPE = {"fixed": 450_000, "report": 250_000, "per_paper": 95_000, "retry_share": 0.0625, "min_papers": 3,
+         "max_papers": 200, "round1_share": 0.6, "papers_per_extra_round": 24, "max_rounds": 5,
+         "finalization_per_paper": 25_000, "read_per_paper": 65_000, "screen_per_paper": 20_000,
+         "abstracts_round1": 30, "wall_minutes_at_2_4m": 240, "usd_per_million": 2.25}
+
+
+def _half_up(x: float) -> int:
+    return int(x + 0.5)
+
+
+def case_shape(max_tokens: int, papers: int | None = None, daily_ceiling: int | None = None) -> dict:
+    """How a `budget` case of `max_tokens` is shaped: papers (unless set by hand), rounds, papers per round,
+    protected reserves, stage targets, screening caps, wall time, plus a USD estimate (list price, measured blended
+    rate) and the quota days it needs under a daily ceiling. Tokens stay the hard cap: the acquisition rule (B17.4)
+    stops reading when the pool runs out, whatever the paper cap says."""
+    k = SHAPE
+    retry = _half_up(max_tokens * k["retry_share"])
+    if papers is None:
+        room = max_tokens - k["fixed"] - k["report"] - retry
+        papers = max(k["min_papers"], min(k["max_papers"], room // k["per_paper"]))
+    rounds = 2 if papers <= k["papers_per_extra_round"] else min(
+        k["max_rounds"], 2 + -(-(papers - k["papers_per_extra_round"]) // k["papers_per_extra_round"]))
+    round1 = min(papers, max(min(papers, k["min_papers"]), _half_up(papers * k["round1_share"])))
+    later = -(-(papers - round1) // (rounds - 1)) if papers > round1 else 0
+    if later == 0:
+        rounds = 1
+    abstracts_later = (100 * later) // 6  # 100 abstracts for 6 papers (B17.2 round_caps)
+    return {
+        "max_tokens": max_tokens, "papers": papers, "rounds": rounds, "round1_papers": round1,
+        "later_round_papers": later,
+        "finalization": k["report"] + k["finalization_per_paper"] * papers, "retry": retry,
+        "read_target": k["read_per_paper"] * round1, "screen_target": k["screen_per_paper"] * round1,
+        "round_caps": [k["abstracts_round1"] * round1, abstracts_later] if later else [k["abstracts_round1"] * round1],
+        "max_screened": k["abstracts_round1"] * round1 + abstracts_later * (rounds - 1),
+        "max_wall_minutes": max(k["wall_minutes_at_2_4m"], -(-k["wall_minutes_at_2_4m"] * max_tokens // 2_400_000)),
+        "usd_estimate": round(max_tokens / 1_000_000 * k["usd_per_million"], 2),
+        "quota_days": -(-max_tokens // daily_ceiling) if daily_ceiling else None,
+    }
+
+
+def _has(d: dict | None, *path: str) -> bool:
+    for key in path:
+        if not isinstance(d, dict) or key not in d:
+            return False
+        d = d[key]
+    return True
+
+
+def _apply_shape(merged: dict, overrides: dict) -> dict:
+    """Derive the case shape from guards.max_tokens; a value set explicitly in `overrides` wins."""
+    guards = merged.get("guards") or {}
+    if not ((merged.get("budget") or {}).get("scale") and guards.get("max_tokens")):
+        return merged
+    papers = guards["max_total_papers"] if _has(overrides, "guards", "max_total_papers") else None
+    sh = case_shape(int(guards["max_tokens"]), papers)
+    derived = {
+        ("guards", "max_total_papers"): sh["papers"], ("guards", "max_screened"): sh["max_screened"],
+        ("guards", "max_wall_minutes"): sh["max_wall_minutes"], ("loop", "max_rounds"): sh["rounds"],
+        ("selection", "max_fulltext_papers_per_round"): sh["round1_papers"],
+        ("selection", "round2_max_papers"): sh["later_round_papers"],
+        ("screening", "round_caps"): sh["round_caps"],
+        ("budget", "protected", "finalization"): sh["finalization"], ("budget", "protected", "retry"): sh["retry"],
+        ("budget", "targets", "read"): sh["read_target"], ("budget", "targets", "screen"): sh["screen_target"],
+    }
+    for path, value in derived.items():
+        if _has(overrides, *path):
+            continue
+        node = merged
+        for key in path[:-1]:
+            node = node.setdefault(key, {})
+        node[path[-1]] = value
+    return merged
+
+
 def build(profile: str = "budget", overrides: dict | None = None) -> ResearchSettings:
     if profile not in PROFILE_OVERLAYS:
         raise ValueError(f"Unknown profile {profile!r}.")
     merged = deep_merge(QUALITY, PROFILE_OVERLAYS[profile]())
     merged["profile"] = profile
+    overrides = {k: v for k, v in (overrides or {}).items() if k != "profile"}
     if overrides:
-        merged = deep_merge(merged, {k: v for k, v in overrides.items() if k != "profile"})
-    return ResearchSettings.model_validate(merged)
+        merged = deep_merge(merged, overrides)
+    return ResearchSettings.model_validate(_apply_shape(merged, overrides))
 
 
 def profiles() -> list[dict]:

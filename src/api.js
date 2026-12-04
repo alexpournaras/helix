@@ -135,6 +135,7 @@ export const api = {
     saveSettings: (body) => request("/research/settings", { method: "PUT", body: JSON.stringify(body) }),
     resetSettings: () => request("/research/settings/reset", { method: "POST" }),
     profiles: () => request("/research/profiles"),
+    caseShape: (params) => request(`/research/case-shape${qs(params)}`),
     models: () => request("/research/models"),
     probe: () => request("/research/models/probe", { method: "POST" }),
     knowledge: () => request("/research/knowledge"),

@@ -65,7 +65,7 @@ class Round2DecisionTests(Round2Base):
 
     def test_pool_left(self):
         inv_id = self.seed(used=500_000)
-        settings = S.build("budget").model_dump(mode="json")
+        settings = S.build("budget", {"guards": {"max_tokens": 2_400_000}}).model_dump(mode="json")
         self.assertEqual(budgets.pool_left(self.db, inv_id, settings), 2_400_000 - 500_000 - 800_000)
         self.assertIsNone(budgets.pool_left(self.db, inv_id, S.build("quality").model_dump(mode="json")))
 

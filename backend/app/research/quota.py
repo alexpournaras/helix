@@ -2,7 +2,7 @@
 
 OpenAI's complimentary quota (2.5M tokens per UTC day for the small models, data-sharing traffic only) is not a
 provider-side limit: usage beyond it is billed, and a request that crosses it is billed in full. Helix enforces its
-own no-overage ceiling (`quota.daily_ceiling_tokens`, 2.4M) here, before every provider call:
+own no-overage ceiling (`HELIX_DAILY_QUOTA_TOKENS`, 2.4M; off with `HELIX_DAILY_QUOTA=false`) here, before every provider call:
 
   reserve   estimated input (× 1.1) + the call's max output, in one BEGIN IMMEDIATE transaction; refused when
             used + held reservations + external adjustment + request would pass the ceiling → `QuotaExceeded`
@@ -257,13 +257,20 @@ def default_ledger() -> Ledger:
         return _default
 
 
-def ceiling_for(settings: Any, provider: str) -> int | None:
-    """The day's ceiling for `provider`, or None when the provider isn't under a quota (B17.1)."""
+def tracked(settings: Any, provider: str) -> bool:
+    """Calls to `provider` go through the ledger (`quota.providers`), whether or not a ceiling applies."""
     cfg = getattr(settings, "quota", None) or {}
-    if provider not in (cfg.get("providers") or []):
+    return provider in (cfg.get("providers") or [])
+
+
+def ceiling_for(settings: Any, provider: str) -> int | None:
+    """The day's ceiling for `provider`: `HELIX_DAILY_QUOTA_TOKENS` while `HELIX_DAILY_QUOTA` is true; None when
+    the provider isn't tracked or the daily quota is off (a billed project: usage is recorded, never refused).
+    Process config, not a case setting: one ledger, one ceiling (decisions.md 2026-12-04)."""
+    from app.config import settings as app_settings
+    if not tracked(settings, provider) or not app_settings.daily_quota:
         return None
-    value = cfg.get("daily_ceiling_tokens")
-    return int(value) if value else None
+    return int(app_settings.daily_quota_tokens)
 
 
 def counted(provider_obj: Any) -> bool:
@@ -282,7 +289,8 @@ def _local_reset(iso: str) -> str:
 
 def describe(st: Status) -> str:
     if st.ceiling is None:
-        return f"{st.provider}: no ceiling configured; used {st.used:,} today (UTC {st.day_utc})"
+        return (f"{st.provider}: daily quota off (HELIX_DAILY_QUOTA=false): usage is billed, never stopped; "
+                f"used {st.used:,} today (UTC {st.day_utc})")
     return (f"{st.provider} UTC {st.day_utc}: used {st.used:,} + reserved {st.reserved:,} + outside Helix "
             f"{st.external:,} of {st.ceiling:,}; remaining {st.remaining:,}; next reset {_local_reset(st.next_reset)}; "
             f"a full case can start: {'yes' if st.case_can_start() else 'no'}")

@@ -14,6 +14,7 @@ from fastapi import FastAPI
 
 from tests.research_testkit import ResearchTestCase
 from app import notes
+from app.config import settings as app_settings
 from app.research import api, quota
 from app.research.providers import FakeProvider
 from app.research.service import ResearchService, set_service
@@ -117,6 +118,49 @@ class CreateTests(ApiBase):
         self.assertEqual(r.status_code, 429)
         self.assertFalse(r.json()["detail"]["quota"]["case_can_start"])
         self.assertEqual(self.svc.db.list_investigations(), [])
+
+    async def test_case_limits_go_into_the_snapshot(self):
+        await self.share_data()
+        r = await self.create(max_tokens=5_000_000, max_papers=20, max_cost_usd=12.5)
+        self.assertEqual(r.status_code, 201, r.text)
+        g = self.svc.db.investigation(r.json()["id"])["settings_snapshot"]["guards"]
+        self.assertEqual((g["max_tokens"], g["max_total_papers"], g["max_cost_usd"]), (5_000_000, 20, 12.5))
+        limits = (await self.client.get(f"/api/investigations/{r.json()['id']}")).json()["limits"]
+        self.assertEqual(limits, {"max_tokens": 5_000_000, "max_papers": 20, "max_cost_usd": 12.5, "max_rounds": 2})
+
+    async def test_default_limit_is_2m(self):
+        inv_id = await self.created()
+        g = self.svc.db.investigation(inv_id)["settings_snapshot"]["guards"]
+        self.assertEqual((g["max_tokens"], g["max_total_papers"], g["max_cost_usd"]), (2_000_000, 12, None))
+
+    async def test_case_limits_are_validated(self):
+        await self.share_data()
+        for bad in ({"max_tokens": 999_999}, {"max_tokens": 10_000_001}, {"max_papers": 0}, {"max_cost_usd": 0}):
+            self.assertEqual((await self.create(**bad)).status_code, 422, bad)
+        self.assertEqual(self.svc.db.list_investigations(), [])
+
+    async def test_a_case_starts_when_the_day_has_room_for_its_first_part(self):
+        await self.share_data()
+        quota.default_ledger().add_external("openai", 1_300_000)  # 1.1M left today
+        self.assertEqual((await self.create()).status_code, 429)  # a 2M case needs 2M to start
+        r = await self.create(max_tokens=1_000_000)
+        self.assertEqual(r.status_code, 201, r.text)
+
+    async def test_no_start_check_when_the_daily_quota_is_off(self):
+        await self.share_data()
+        quota.default_ledger().add_external("openai", 2_390_000)
+        with patch.object(app_settings, "daily_quota", False):
+            self.assertEqual((await self.create()).status_code, 201)
+
+    async def test_case_shape_estimate(self):
+        r = await self.client.get("/api/research/case-shape", params={"max_tokens": 5_000_000})
+        self.assertEqual(r.status_code, 200, r.text)
+        e = r.json()
+        self.assertEqual((e["papers"], e["rounds"], e["quota_days"], e["daily_quota"]), (41, 3, 3, True))
+        r = await self.client.get("/api/research/case-shape", params={"max_tokens": 2_000_000, "max_papers": 30})
+        self.assertEqual((r.json()["papers"], r.json()["rounds"]), (30, 3))
+        self.assertEqual((await self.client.get("/api/research/case-shape",
+                                                params={"max_tokens": 500_000})).status_code, 422)
 
     async def test_no_problem_text_in_logs_or_events(self):
         await self.share_data()

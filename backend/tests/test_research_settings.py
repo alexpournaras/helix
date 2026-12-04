@@ -166,3 +166,49 @@ class StoreTests(ResearchTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CaseShapeTests(unittest.TestCase):
+    """The `budget` case shape follows the case token limit (decisions.md 2026-12-04)."""
+
+    def shape(self, s):
+        return (s.guards.max_tokens, s.guards.max_total_papers, s.loop["max_rounds"],
+                s.selection["max_fulltext_papers_per_round"], s.selection["round2_max_papers"])
+
+    def test_at_2_4m_the_shape_is_the_measured_one(self):
+        s = S.build("budget", {"guards": {"max_tokens": 2_400_000}})
+        self.assertEqual(self.shape(s), (2_400_000, 16, 2, 10, 6))
+        self.assertEqual(s.budget["protected"], {"finalization": 650_000, "retry": 150_000})
+        self.assertEqual((s.budget["targets"]["read"], s.budget["targets"]["screen"]), (650_000, 200_000))
+        self.assertEqual(s.screening["round_caps"], [300, 100])
+        self.assertEqual((s.guards.max_screened, s.guards.max_wall_minutes), (400, 240))
+
+    def test_default_is_2m(self):
+        self.assertEqual(self.shape(S.build("budget")), (2_000_000, 12, 2, 7, 5))
+
+    def test_small_and_large_limits(self):
+        small = S.build("budget", {"guards": {"max_tokens": 1_000_000}})
+        self.assertEqual(self.shape(small), (1_000_000, 3, 1, 3, 0))
+        big = S.build("budget", {"guards": {"max_tokens": 10_000_000}})
+        self.assertEqual(self.shape(big), (10_000_000, 91, 5, 55, 9))
+        self.assertEqual(big.guards.max_wall_minutes, 1000)
+        self.assertEqual(big.budget["protected"]["retry"], 625_000)
+
+    def test_papers_set_by_hand_shape_the_rounds(self):
+        s = S.build("budget", {"guards": {"max_tokens": 2_000_000, "max_total_papers": 30}})
+        self.assertEqual(self.shape(s), (2_000_000, 30, 3, 18, 6))
+
+    def test_an_explicit_value_wins_over_the_shape(self):
+        s = S.build("budget", {"selection": {"round2_max_papers": 2}, "loop": {"max_rounds": 2}})
+        self.assertEqual((s.selection["round2_max_papers"], s.loop["max_rounds"]), (2, 2))
+
+    def test_estimate(self):
+        e = S.case_shape(5_000_000, daily_ceiling=2_400_000)
+        self.assertEqual((e["papers"], e["rounds"], e["round1_papers"], e["later_round_papers"]), (41, 3, 25, 8))
+        self.assertAlmostEqual(e["usd_estimate"], 11.25)
+        self.assertEqual(e["quota_days"], 3)
+        self.assertIsNone(S.case_shape(5_000_000, daily_ceiling=None)["quota_days"])
+
+    def test_other_profiles_are_not_shaped(self):
+        q = S.build("quality", {"guards": {"max_tokens": 1_000_000}})
+        self.assertEqual((q.guards.max_total_papers, q.loop["max_rounds"]), (120, 5))

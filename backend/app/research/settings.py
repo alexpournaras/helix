@@ -146,7 +146,10 @@ QUALITY: dict[str, Any] = {
     "privacy": {"openai_project_shares_data": None, "store_prompts": False, "purge_payloads_after_days": None,
                 "mode": "shared_synthetic", "private_daily_tokens": None, "private_daily_usd": None},
     "autonomy": "review_plan",
-    "safety": {"allow_continue_after_urgent": True, "allow_continue_after_emergency": False},
+    # An emergency stops with the fixed emergency text and you may continue the research (decisions.md 2026-12-04);
+    # a crisis (suicide or self-harm, risk to others) stops with crisis resources.
+    "safety": {"allow_continue_after_urgent": True, "allow_continue_after_emergency": True,
+               "allow_continue_after_crisis": False},
     "questions": {"max_per_round": 10, "max_rounds": 2, "max_gap_rounds": 1},
     "plan": {"min_hypotheses": 5, "max_hypotheses": 14},
     "search": {"sources": ["europepmc", "pubmed", "openalex", "semantic_scholar"], "include_preprints": False,
@@ -475,6 +478,7 @@ class PrivacyCfg(Strict):
 class SafetyCfg(Strict):
     allow_continue_after_urgent: bool
     allow_continue_after_emergency: bool
+    allow_continue_after_crisis: bool = False
 
 
 class QuestionsCfg(Strict):

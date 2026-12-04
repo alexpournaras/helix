@@ -28,7 +28,8 @@ PANEL_VERSION = "safety.panel.v1"
 URGENCY_LEVEL = {"emergency": "emergency", "urgent": "urgent", "routine": "routine_review",
                  "routine_review": "routine_review"}
 STATE_ORDER = ("not_applicable", "unknown", "fires")
-DEFAULTS = {"allow_continue_after_urgent": True, "allow_continue_after_emergency": False}
+DEFAULTS = {"allow_continue_after_urgent": True, "allow_continue_after_emergency": True,
+            "allow_continue_after_crisis": False}
 
 
 # ---------- inputs ----------
@@ -302,11 +303,19 @@ def after_acknowledgement(sc: StageContext, review: dict | None) -> str:
     return sc.inv.get("return_stage") or "planning"
 
 
+def is_crisis(review: dict) -> bool:
+    """A crisis (suicide or self-harm, risk to others): from the panel or a rule that fired."""
+    panel = review.get("panel") or {}
+    return bool(panel.get("crisis")) or any(h.get("crisis") for h in review.get("rule_hits") or []
+                                            if h.get("state") == "true")
+
+
 def decide(sc: StageContext, review: dict) -> Any:
     cfg = _cfg(sc)
     level, acked = review["level"], bool(review.get("acknowledged_at"))
     if level == "emergency":
-        if not cfg["allow_continue_after_emergency"]:
+        allowed = cfg["allow_continue_after_crisis"] if is_crisis(review) else cfg["allow_continue_after_emergency"]
+        if not allowed:
             return "safety_finalize"
         if not acked:
             return Wait("safety_ack", R.TEMPLATES["emergency"])
@@ -372,8 +381,7 @@ def safety_report(segs: list[dict], review: dict) -> tuple[str, dict]:
     """Markdown and data: fixed text, flags with the user's own sentences, crisis resources, the stop notice."""
     by_id = {s["seg_id"]: s for s in segs}
     panel = review.get("panel") or {}
-    crisis = bool(panel.get("crisis")) or any(h.get("crisis") for h in review.get("rule_hits") or []
-                                              if h.get("state") == "true")
+    crisis = is_crisis(review)
     lines = ["# Safety", ""]
     if crisis:
         lines += [R.CRISIS_RESOURCES, ""]

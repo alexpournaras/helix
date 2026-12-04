@@ -177,10 +177,19 @@ class SafetyStepTests(SafetyStepBase):
         self.assertEqual(self.reviews(inv_id)[0]["rule_level"], "emergency")
         self.assertEqual(inv["safety_level"], "emergency")
 
-    async def test_emergency_stops_by_default_with_a_safety_report(self):
+    async def test_emergency_waits_for_acknowledgement_by_default(self):
+        # Your decision 2026-12-04: an emergency shows the red box and stops, and you may continue the research.
+        r = next(x for x in loader.floor().rules if x.level == "emergency" and not x.crisis and x.population == "all")
+        inv_id = self.seed("Synthetic case. " + r.examples.fires[0].text)
+        inv = await self.run_inv(inv_id)
+        self.assertEqual((inv["status"], inv["waiting_for"], inv["safety_level"]),
+                         ("waiting_user", "safety_ack", "emergency"))
+        self.assertEqual(self.db.query("SELECT * FROM reports WHERE investigation_id = ?", (inv_id,)), [])
+
+    async def test_emergency_stops_with_a_safety_report_when_continuing_is_off(self):
         r = next(x for x in loader.floor().rules if x.level == "emergency" and not x.crisis and x.population == "all")
         ex = r.examples.fires[0]
-        inv_id = self.seed("Synthetic case. " + ex.text)
+        inv_id = self.seed("Synthetic case. " + ex.text, settings={"safety": {"allow_continue_after_emergency": False}})
         inv = await self.run_inv(inv_id)
         self.assertEqual((inv["status"], inv["outcome"]), ("complete", "safety_stop"))
         rep = self.db.one("SELECT * FROM reports WHERE investigation_id = ?", (inv_id,))
@@ -249,7 +258,9 @@ class SafetyStepTests(SafetyStepBase):
         inv = await self.run_inv(inv_id, slow_panel, slow_panel)
         self.assertEqual(seen["crisis"]["data"]["rules"], ["rule:mh.suicide_or_self_harm"])
         self.assertEqual(seen["level"], "emergency")
-        self.assertEqual(inv["outcome"], "safety_stop")
+        self.assertEqual(inv["outcome"], "safety_stop")  # a crisis still stops, though emergencies may continue
+        self.assertTrue(S.build("budget").safety.allow_continue_after_emergency)
+        self.assertFalse(S.build("budget").safety.allow_continue_after_crisis)
         md = self.db.one("SELECT markdown FROM reports WHERE investigation_id = ?", (inv_id,))["markdown"]
         self.assertTrue(md.startswith("# Safety\n\n" + R.CRISIS_RESOURCES))
         events = json.dumps(self.db.query("SELECT message, data FROM events WHERE investigation_id = ?", (inv_id,)))

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from tests.research_testkit import ResearchTestCase
 
-from app.research import llm, settings as S
+from app.research import llm, safety_rules as SR, settings as S
 from app.research.prices import PriceTable
 from app.research.providers import FakeProvider
 from app.research.ratelimit import Limiters
@@ -155,6 +155,18 @@ class FinalizeFlowTests(RT.FinalCheckTests):
         ev = self.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'finalize'", (inv_id,))["data"]
         self.assertEqual((ev["outcome"], ev["level"]), ("findings", "full"))
         self.assertNotIn("noise", json.dumps(ev).lower())  # counts only
+
+    async def test_a_continued_emergency_case_leads_with_the_emergency(self):
+        # Your decision 2026-12-04: after "continue the research", the report still opens with the emergency.
+        inv_id = self.seed()
+        self.budget(inv_id)
+        self.db.update_investigation(inv_id, safety_level="emergency")
+        await self.finish(inv_id)
+        md = self.report(inv_id)["markdown"]
+        top = md.index(f"> **Emergency.** {SR.TEMPLATES['emergency']}")
+        self.assertLess(top, md.index("not a medical diagnosis"))
+        self.assertLess(top, md.index("## In plain words"))
+        self.assertIn("you chose to continue the research", md[top:md.index("## In plain words")])
 
     async def test_insufficient_evidence_lists_explanations_as_considered(self):
         inv_id = self.seed()

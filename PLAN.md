@@ -418,7 +418,7 @@ The database uses WAL, foreign keys, `busy_timeout` 10 s and `secure_delete=ON`.
 | `safety_finalize` | `safety_finalize:s{seg}` | `complete` (`safety_stop`) |
 
 **Safety rule** (applied in this order):
-1. **Emergency** → wait `safety_ack` if continuing is allowed, otherwise `safety_finalize`.
+1. **Emergency** → wait `safety_ack` if continuing is allowed (the default: the fixed emergency text in a red box, with "Stop here" and "I understand – continue the research"), otherwise `safety_finalize`. A **crisis** (suicide or self-harm, risk to others) goes to `safety_finalize` with crisis resources unless `allow_continue_after_crisis` is true (default false). A continued emergency case's report opens with the emergency text, above everything else (decisions.md 2026-12-04).
 2. **Urgent**, not yet acknowledged for this brief and knowledge version → wait `safety_ack`.
 3. **Grounding needed:** some current complaint has no grounding for the current special-population key → `grounding`.
 4. **Questions:** all of these must hold:
@@ -1419,7 +1419,7 @@ grounding: {enabled: true, max_complaints: 5, max_sources_per_complaint: 6, year
 knowledge: {curated_packs: auto, universal_floor_version: latest}
 privacy: {openai_project_shares_data: null, store_prompts: false, purge_payloads_after_days: null}
 autonomy: review_plan
-safety: {allow_continue_after_urgent: true, allow_continue_after_emergency: false}
+safety: {allow_continue_after_urgent: true, allow_continue_after_emergency: true, allow_continue_after_crisis: false}   # 2026-12-04
 questions: {max_per_round: 10, max_rounds: 2, max_gap_rounds: 1}
 plan: {min_hypotheses: 5, max_hypotheses: 14}
 search: {sources: [europepmc, pubmed, openalex, semantic_scholar], include_preprints: false,

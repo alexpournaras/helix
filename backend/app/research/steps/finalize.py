@@ -345,6 +345,16 @@ def banners(inv: dict, outcome: str, data: dict | None, ready: dict[str, str], c
     return [f"> {b}" for b in out]
 
 
+def emergency_lead(inv: dict) -> list[str]:
+    """A case rated emergency that you chose to continue opens with the fixed emergency text (decisions.md
+    2026-12-04); the case page shows it as a red box."""
+    if inv.get("safety_level") != "emergency":
+        return []
+    return [f"> **Emergency.** {safety.R.TEMPLATES['emergency']}", ">",
+            "> The safety review rated this case an emergency; you chose to continue the research. Nothing below "
+            "replaces urgent medical care.", ""]
+
+
 def render_report(conn: sqlite3.Connection, inv: dict, settings: dict, closed: dict, outcome: str, *,
                   review_incomplete: bool, budget_cut: bool, ready: dict[str, str]) -> str:
     data, iid = closed["data"], inv["id"]
@@ -363,7 +373,7 @@ def render_report(conn: sqlite3.Connection, inv: dict, settings: dict, closed: d
     clearance = safety.latest_clearance(conn, iid)
     ranked = bool(data.get("ranked"))
 
-    md = ["# Research report", "", NOTICE, "",
+    md = ["# Research report", "", *emergency_lead(inv), NOTICE, "",
           *banners(inv, outcome, data, ready, clearance, indep, review_incomplete, budget_cut), "",
           "## In plain words", *_bullets(data["plain_summary"], refs), "",
           "## Case summary", *_bullets(data["case_summary"], refs), "",

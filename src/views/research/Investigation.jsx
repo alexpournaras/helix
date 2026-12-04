@@ -36,7 +36,10 @@ function StageProgress({ stage, status }) {
 
 function Banners({ inv }) {
   const out = [];
-  if (inv.safety_level && !["none", "routine_review"].includes(inv.safety_level)) {
+  if (inv.safety_level === "emergency") {
+    // Shown for as long as the case exists, also after you chose to continue the research (decisions.md 2026-12-04).
+    out.push(["bad", `Emergency. ${inv.safety?.recommendation || "Some of what you describe can be a sign of a medical emergency. Call your local emergency number now."}`]);
+  } else if (inv.safety_level && !["none", "routine_review"].includes(inv.safety_level)) {
     out.push(["bad", `Safety: ${human(inv.safety_level)}. Read the safety review in the Case tab before anything else.`]);
   }
   if (inv.outcome === "safety_stop") out.push(["bad", "The research stopped for safety. The report is withheld; see the safety review."]);
@@ -156,16 +159,32 @@ function AnswersPanel({ inv, onDone }) {
 
 function SafetyPanel({ inv, onDone }) {
   const [state, setState] = useState({ busy: false, error: null });
-  const ack = async () => {
+  const emergency = inv.safety_level === "emergency";
+  const run = async (fn) => {
     setState({ busy: true, error: null });
-    try { await api.research.acknowledge(inv.id); onDone(); } catch (e) { setState({ busy: false, error: e.message }); }
+    try { await fn(); onDone(); } catch (e) { setState({ busy: false, error: e.message }); }
   };
+  const stop = () => window.confirm("Stop this investigation here? It can't be resumed.") &&
+    run(() => api.research.control(inv.id, "cancel"));
   return (
     <>
-      {inv.safety && <Markdown>{inv.safety.recommendation}</Markdown>}
+      {emergency ? (
+        <div className="notice notice-bad mb" role="alert">
+          <AlertTriangle size={15} /><span><strong>Emergency.</strong> {inv.safety?.recommendation}</span>
+        </div>
+      ) : inv.safety && <Markdown>{inv.safety.recommendation}</Markdown>}
+      {emergency && (
+        <p className="muted small">
+          You can stop here, or continue the research. If you continue, the report opens with this emergency notice.
+          Research doesn't replace urgent care.
+        </p>
+      )}
       <div className="panel-actions">
         <ErrorLine error={state.error} />
-        <button className="btn btn-primary" disabled={state.busy} onClick={ack}>I have read this</button>
+        {emergency && <button className="btn" disabled={state.busy} onClick={stop}>Stop here</button>}
+        <button className="btn btn-primary" disabled={state.busy} onClick={() => run(() => api.research.acknowledge(inv.id))}>
+          {emergency ? "I understand – continue the research" : "I have read this"}
+        </button>
       </div>
     </>
   );

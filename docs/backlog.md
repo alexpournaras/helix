@@ -51,3 +51,7 @@ Deferred from PLAN v9; none is needed for the M1 gate.
   `privacy.private_daily_usd` set, the UI showing which mode and key a case uses and its cost, and the doctor checking
   the setup. The privacy gate stays: real text never goes to a data-sharing project. Decide when (before the MVP gate
   or after) and record it in decisions.md.
+- **Reading cost options (2026-12-03, docs/spikes.md "Reading cost: where the tokens go"):** fewer round-2 papers
+  (6 → 4) or one pack per paper in round 2; `verify.second` at `medium` (check on the stored batches, ~30–50k);
+  a truncation with no visible output retries one effort lower instead of at the doubled cap; a `read.claims` prompt
+  that reasons less, checked against X3. Second-opinion trigger changes (R1–R4) were simulated: ≤ 50k, not taken.

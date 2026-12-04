@@ -6,13 +6,12 @@ live**. Fake-model tests guard regressions but are never proof.
 
 ## Left to do (M1)
 
-- [ ] Reading cost: the warm 1R.8 case read for 1.40M (target 650k). Fix built 12-03: the 19 repairs came from
-  over-tight checker limits (loosened, claims salvage; replay of both kept cases 19 → 0); `low` effort failed X3
-  coverage (21/27), so efforts stay. Left: measured live by the next full case (investigation 2) *23
+- [ ] B17.4 stage targets rewritten from the measured cases (read ~1.1M, assess ~0.4M; the 650k read target is not
+  reachable at current efforts with 16 papers); reading-cost options in backlog.md *23
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
-- [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems (16 across 11 systems, 12-01), ≥ 5 full investigations (one per system), then E5 *6
+- [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems (16 across 11 systems, 12-01), ≥ 5 full investigations (one per system; 2 so far: neurology (1R.8 warm), musculoskeletal (12-04)), then E5 *6
 
 ## Waiting for live runs
 
@@ -68,6 +67,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 - [x] 1G.1 Research API · 1G.2 UI · 1G.3 Notes bridge and Notes Markdown (live smoke through the UI 12-03) *22
 
 ### 1R Budget rework (PLAN B17)
+- [x] Reading-cost fix (repairs), live 12-04: investigation 2 read 1.11M (warm 1R.8 case 1.40M) *23
 - [x] 1R.8 End-to-end quota validation: cold 1.54M full report (12-01), warm 2.11M compact report (12-02), 0 ledger violations *3
 - [x] 1R.6 Second round: round 2 read and re-fit, citation chasing inside a full case (12-02) *21
 - [x] 1R.0 Daily quota ledger
@@ -109,6 +109,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-01 | Fixed citation chasing on a copy of that case (Europe PMC, PubMed only) | 0 | 75 new candidates *21 |
 | 12-01 | 6 new cases to the first safety review on `budget` | 86k | E1 6/6 *6 |
 | 12-02 | 1R.8 case day 2: `neurology.headache-afternoons`, warm grounding, intake to report | 2.11M | `findings`, compact report, round 2 *3 |
+| 12-03 | 1G smoke in the UI, then investigation 2 (`musculoskeletal.knee-runner`) to `revise` | 121k; 1.90M | stopped by the daily ceiling, as designed *23 |
+| 12-04 | Investigation 2: revise to finalize; review rerun with `critic.*.v2` | 65k; 12k | `safety_stop` (critic bug, fixed), then `findings`, full report *23 |
 
 ## Notes
 
@@ -204,6 +206,9 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     `measure` and `p` ≤ 80, over-limit claims dropped as rejected items, and a set with ≤ 25% invalid claims keeps
     the rest without a repair; `read.claims.v3`, `read.assess.v2`. Replay: 19 repairs → 0. Expected warm read ≈ 1.1M.
     X3 at `low` effort: 103k instead of 486k but 21/27 findings (gate 24/27), so `read.claims` stays `medium`.
+    Offline breakdown of both cases (12-03, docs/spikes.md "Reading cost: where the tokens go"): what is left is
+    reasoning (`read.claims` ~82% of its output, `verify.second` at `high` ~85%); second-opinion trigger rules save
+    ≤ 50k; options: fewer round-2 papers, `verify.second` at `medium`, lower-effort truncation retry.
     Live spend 12-03: 421k (UI smoke 121k; X3 at `low` 299k in three attempts, spikes.md).
     1G smoke attempt (12-02, case-start check off by your choice, 250k case cap): found two bugs (decisions.md
     12-02: saved settings used instead of the case's; budget-skipped grounding looped with safety), 21k tokens, no
@@ -215,3 +220,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     routine review, 8 hypotheses (patellofemoral pain first, stress fracture as must-rule-out), no task errors, no console errors,
     0 reserved after the stop. Left waiting at plan approval by your choice: it becomes the 1H musculoskeletal full
     investigation once the reading cost is fixed (the Notes bridge then runs live at its end).
+    Investigation 2 full run (12-03/12-04, docs/spikes.md "1H musculoskeletal"): 2.10M; read 1.11M (fix confirmed),
+    assess 427k, report 209k; 16 papers, round 2; repairs 113k. First outcome `safety_stop`: the recheck critic saw
+    only the changed sections and raised `missing_medical_attention` with the medical_attention section out of view
+    (decisions.md 12-04: recheck critics see the whole report, `critic.*.v2`). Review rerun: `findings`, full report,
+    report Note pinned. Also lost 25.9k to a spurious dev-launcher restart mid-call (fixed, decisions.md 12-04).

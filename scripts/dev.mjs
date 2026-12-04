@@ -2,7 +2,7 @@
 // The backend restarts when a file in backend/app changes. We do this here instead of
 // using uvicorn's --reload, which hangs on Windows when the process has no console.
 import { spawn } from "node:child_process";
-import { existsSync, watch } from "node:fs";
+import { existsSync, statSync, watch } from "node:fs";
 import net from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,10 +43,24 @@ const children = { api: start("api"), web: start("web") };
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => shutdown(0));
 
 // ---- backend auto-restart ----
+// Windows reports watch events for files that were only read (2026-12-04: weights.py, main.py, notes.py, ... with no
+// edit), and each restart kills the research worker mid-call. Restart only when a file's mtime is newer than the last
+// one seen (or than the launcher's start).
 let restartTimer = null;
 let restarting = false;
-watch(join(root, "backend", "app"), { recursive: true }, (_event, file) => {
+const startedAt = Date.now();
+const seen = new Map();
+const appDir = join(root, "backend", "app");
+watch(appDir, { recursive: true }, (_event, file) => {
   if (!file || !/\.(py|json)$/.test(file) || file.includes("__pycache__")) return;
+  let mtime;
+  try {
+    mtime = statSync(join(appDir, file)).mtimeMs;
+  } catch {
+    mtime = Infinity; // deleted or renamed: restart
+  }
+  if (mtime <= (seen.get(file) ?? startedAt)) return;
+  seen.set(file, mtime);
   clearTimeout(restartTimer);
   restartTimer = setTimeout(() => restartApi(file), 250);
 });

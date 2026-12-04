@@ -3,10 +3,11 @@
 On entering the stage, code runs the regexes (`report.regex_issues`) and queues:
 critic:v{n}:{name}    one task per `ensembles.critics` entry (`combined` in budget: one critic with the evidence,
                       safety and reasoning checklists; quality: `evidence`, `safety`, `reasoning`), role
-                      `critic.{name}`, prompt `critic.{name}.v1`. Issues name a statement (`R{n}`) or none (something
+                      `critic.{name}`, prompt `critic.{name}.v2`. Issues name a statement (`R{n}`) or none (something
                       missing); unknown statement IDs get one repair, then are dropped. Members' issues are merged by
                       (statement, category), the most severe kept. Safety issues: a safety category, or any issue
-                      from the safety critic.
+                      from the safety critic. A recheck shows the whole report with the changed sections' statements
+                      marked `under review`; its issues on other statements are out of scope (dropped, counted).
 support:v{n}:b{k}     statements with their cited claims, a new batch once one cites `review.support_batch` (20)
                       claims, role `support_check`, prompt `support.v2`: one verdict per statement on all its claims
                       together, plus the cited claims unrelated to it. Each claim's quote and paragraph context is
@@ -49,7 +50,7 @@ PRIORITY = re.compile(r"\d|\b(high|moderate|low|very low|certain\w*|strong\w*|we
 
 
 def critic_version(name: str) -> str:
-    return f"critic.{name}.v1"
+    return f"critic.{name}.v2"
 
 
 def latest_draft(conn: sqlite3.Connection, investigation_id: int) -> dict | None:
@@ -72,21 +73,35 @@ def _items(conn: sqlite3.Connection, ids: set[int]) -> dict[int, dict]:
         f"SELECT * FROM knowledge_items WHERE id IN ({','.join('?' * len(ids))})", sorted(ids))}
 
 
-def report_material(conn: sqlite3.Connection, data: dict, paths: list[str] | None = None) -> str:
-    """The draft as the critics see it: every statement (or those under `paths`, a recheck) with its ID, section,
-    kind and citations, then the cited claims, the cited knowledge items and the safety flags."""
+RECHECK_NOTE = ("Recheck: a revision changed the sections whose statements are marked `under review`; the others were "
+                "reviewed before. Raise statement issues only on statements under review. Judge anything missing "
+                "(statement_id null) against the whole report.")
+
+
+def report_material(conn: sqlite3.Connection, data: dict, paths: list[str] | None = None,
+                    investigation_id: int | None = None) -> str:
+    """The draft as the critics see it: every statement with its ID, section, kind and citations (on a recheck the
+    statements under `paths` marked `under review`), then the cited claims, the cited knowledge items, the safety
+    flags and the person's own words that statements cite. (critic.*.v1 saw only the sections under `paths` on a
+    recheck, so "missing" issues were judged on a fragment: 12-04 live, a `missing_medical_attention` raised with
+    the medical_attention section out of view withheld investigation 2's report. v1 also listed cited segments by
+    ID only.)"""
     cited: set[int] = set()
     items: set[int] = set()
+    segs: set[str] = set()
     lines = [f"Hypotheses are {'ranked' if data.get('ranked') else 'considered, not ranked'}; outcome check: "
-             f"{data.get('outcome_check')}.", "", "Report statements:"]
+             f"{data.get('outcome_check')}.", ""]
+    if paths is not None:
+        lines += [RECHECK_NOTE, ""]
+    lines.append("Report statements:")
     for path, s in iter_statements(data):
-        if paths is not None and path not in paths:
-            continue
         cited.update(s.get("claim_ids") or [])
         items.update(s.get("item_ids") or [])
+        segs.update(s.get("seg_ids") or [])
         refs = [f"claim {c}" for c in s.get("claim_ids") or []] + list(s.get("seg_ids") or []) + \
                [f"item {k}" for k in s.get("item_ids") or []] + list(s.get("flag_ids") or [])
-        lines.append(f"{s['id']} [{path}; {s['kind']}; cites {', '.join(refs) or 'nothing'}] {s['text']}")
+        mark = "; under review" if paths is not None and path in paths else ""
+        lines.append(f"{s['id']} [{path}; {s['kind']}; cites {', '.join(refs) or 'nothing'}{mark}] {s['text']}")
     lines += ["", "Cited claims:"]
     for cid, c in _claims(conn, cited).items():
         lines.append(f"claim {cid}: {claim_text(c)} | design {c.get('design') or 'unknown'} | quote: {c['quote']}")
@@ -94,6 +109,9 @@ def report_material(conn: sqlite3.Connection, data: dict, paths: list[str] | Non
                                                for k, it in _items(conn, items).items()]]
     lines += ["", "Safety review:", *[f"{k}: {v.get('flag')}: {v.get('reason')}"
                                       for k, v in (data.get("safety_flags") or {}).items()]]
+    if investigation_id is not None and segs:
+        lines += ["", "The person's own words:", *[f"{x['seg_id']}: {person_text(x)}"
+                                                    for x in segments(conn, investigation_id) if x["seg_id"] in segs]]
     return llm.material("\n".join(lines), kind="report_review")
 
 
@@ -154,19 +172,26 @@ async def run_critic(tc) -> Any:
     name = tc.payload["critic"]
     with tc.db.read() as conn:
         rep = _decode(conn.execute("SELECT * FROM reports WHERE id = ?", (tc.payload["report_id"],)).fetchone())
-        text = report_material(conn, rep["draft_data"], tc.payload.get("paths"))
+        paths = tc.payload.get("paths")
+        text = report_material(conn, rep["draft_data"], paths, inv["id"])
     ids = {s["id"] for _, s in iter_statements(rep["draft_data"])}
     ctx = tc.services.with_task(task_id=tc.task["id"], step="critic", investigation_id=inv["id"])
     version = critic_version(name)
     res = await ensemble.panel(ctx, f"critic.{name}", IssueSet, llm.prompt(version),
                                text, prompt_version=version, validate=critic_validator(ids))
     issues, dropped = merge_issues(res.values, ids, f"critic.{name}")  # type: ignore[arg-type]
+    out_of_scope = 0
+    if paths is not None:  # a recheck judges the changed statements; the others keep their earlier review
+        review = {s["id"] for path, s in iter_statements(rep["draft_data"]) if path in paths}
+        kept = [i for i in issues if i["statement_id"] is None or i["statement_id"] in review]
+        out_of_scope, issues = len(issues) - len(kept), kept
 
     def commit(conn: sqlite3.Connection) -> None:
         row = _decode(conn.execute("SELECT issues FROM reports WHERE id = ?", (rep["id"],)).fetchone())
         conn.execute("UPDATE reports SET issues = ? WHERE id = ?", (json.dumps(row["issues"] + issues), rep["id"]))
         tc.db.event(inv["id"], "critic", tc.task["key"], stage="critique", conn=conn, data={
-            "critic": name, "issues": len(issues), "dropped": dropped, "independence": res.independence,
+            "critic": name, "issues": len(issues), "dropped": dropped, "out_of_scope": out_of_scope,
+            "independence": res.independence,
             **{s: sum(i["severity"] == s for i in issues) for s in SEVERITY}})
     return commit
 

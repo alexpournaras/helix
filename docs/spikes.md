@@ -397,3 +397,90 @@ grounding cache (key checked before the run). Results `r8-warm-2026-12-02`. **Pa
   read 16 papers for 798k in total. To find out before the 1H full runs: why the repairs (which validation fails),
   and why output is this large; until fixed, full investigations end with a compact report.
 - **Time:** 2,879 s wall.
+
+## Reading cost: where the tokens go (offline, both 1R.8 cases, 2026-12-03)
+
+No model calls: `llm_calls` and `claim_votes` of the kept cases (warm `neurology.headache-afternoons`, cold
+`pregnancy.heartburn-pregnant`). "Hidden" = output tokens minus the visible response (characters / 4), i.e. reasoning.
+
+| Part (warm case) | Calls | Input | Output | Hidden of output |
+|---|---|---|---|---|
+| `read.claims` first calls (`medium`) | 25 | 274k | 330k | ~270k (82%) |
+| `read.assess` first calls (`medium`) | 17 | 67k | 57k | ~45k |
+| `verify` (`medium`, incl. adjudication) | 49 | 104k | 71k | ~41k |
+| `verify.second` (`high`) | 27 | 103k | 90k | ~76k |
+
+The cold case has the same shape (`read.claims` 131k in, 177k out, ~148k hidden; `verify.second` 105k in, 74k out).
+**Reasoning tokens, not repairs, rules or input, are what is left after the 12-03 fixes.** The verify system prompt is
+~350 tokens, so larger verify batches would save little.
+
+- **Truncation:** the warm case's one `read.claims` truncation (task `read:69`, 11k in) spent all 32k on reasoning
+  with no visible output; the retry at the doubled cap took 37k more. Both cold-case truncations were `verify.second`.
+- **Second opinions** (warm 167 of 359 claims, cold 130 of 194): the first and second verifier agree 92% / 87%.
+  Changed status: warm 2 (claim 284 rejected via `effect_cleared`, 145 kept via `n_cleared`), cold 4 (4, 95, 101
+  rejected via `code_flag`; 14 kept via `causal`). `code_flag` (`n_cleared`, `effect_cleared`) does real work; most
+  others are `strong_link` / `red_flag` (from `claim_links`).
+- **Simulated trigger rules** on the stored votes (none changed any claim's status; savings at the measured
+  ~1.1k (warm) / ~1.6k (cold) tokens per second-opinion pair):
+
+  | Rule | Saved warm / cold | Effect |
+  |---|---|---|
+  | R1: a first `partial` counts as clear (no `unsure` second) | ~7k / ~9k | 2 claims per case stay `partial` |
+  | R2: R1 + no `recommendation` trigger | ~34k / ~24k | same |
+  | R3: R1 + supported/partial disputes → `partial` without adjudication | ~17k / ~35k | 8–10 claims downgraded (weight × 0.6) |
+  | R4: R2 + R3 | ~44k / ~50k | same as R3 |
+
+  Too small next to a ~1.1M read; no rule changed. (Adding the PLAN's "a code rule changed the first vote" to
+  `code_flag`, not implemented today, would *add* ~44 second opinions on the warm case.)
+- **Per paper:** ~70k without repairs vs the B17.4 estimate of 53k (one pack) behind the 650k target for 12 papers;
+  with 16 papers the read group cannot meet 650k at current efforts.
+
+**Options** (none taken yet):
+1. Fewer papers (no tokens): round 2 from 6 to 4 papers, or one pack per paper in round 2 (PLAN + decisions.md).
+2. `verify.second` at `medium` instead of `high` (~40k per case), checked by re-running the stored batches of both
+   cases at both efforts and comparing verdicts (~30–50k tokens).
+3. Truncation with no visible output (reasoning ran away): retry at one effort lower at the same cap instead of the
+   doubled cap (~30k when it happens, about once per case).
+4. Cut `read.claims` reasoning (~270k, the biggest lever): only via a prompt change checked against X3 (`low` effort
+   failed, 21/27 vs the 24/27 gate).
+
+## 1H musculoskeletal full investigation: `musculoskeletal.knee-runner` (investigation 2, 12-03 and 12-04)
+
+Synthetic case created in the UI (1G smoke, 12-03), `budget` profile, plan approved, then run with the reading-cost
+fixes (`read.claims.v3`, `read.assess.v2`, claims salvage). It hit the 12-03 ceiling at `revise` (task 209 waited
+for the reset) and finished on 12-04 after a restart (the queued task was picked up as designed).
+
+| Group | Tokens | Calls |
+|---|---|---|
+| intake_safety | 25k | 11 |
+| grounding | 71k | 16 |
+| plan | 66k | 20 |
+| screen | 190k | 20 |
+| read | **1,110k** | 123 |
+| assess | 427k | 61 |
+| report | 209k | 13 |
+| **total** | **2.10M** (12-03: 2.02M; 12-04: 77k incl. the rerun below) | 264 |
+
+- **Read 1.11M vs 1.40M on the warm 1R.8 case**: the 12-03 fix holds live. Repairs: 113k in 10 calls in the whole
+  case (read.assess 4 = 32k, synthesis 1 = 52k, analysis 3 = 14k, verify 1 = 15k), one truncation retry
+  (`verify.second`, 17k). Read = read 638k + verify 433k + reread 38k. 16 papers, round 2 ran. Still over the B17.4
+  650k read target: what is left is reasoning (see "Reading cost: where the tokens go").
+- **First outcome `safety_stop` (a bug, 12-04):** after `revise` changed R80–R83, the recheck critic
+  (`critic.combined.v1`) saw only the four changed hypothesis sections plus the safety review, so with the
+  `medical_attention` section (R10 "…brought up at a routine appointment…", R11 when to seek care sooner) out of view
+  it raised `missing_medical_attention` (major, no statement), which finalize cannot fix by removing a statement:
+  the full report was withheld. It also flagged R49 because the cited answer segments (A7, A11) were listed by ID
+  only. Fixed (decisions.md 2026-12-04, `critic.*.v2`).
+- **Rerun of the review with the fix** (one-off: the v1i1 critic, support, final check and finalize tasks and the
+  `regex v1i1` event renamed `…:superseded-12-04`, today's recheck and final-check issues removed from report 1,
+  investigation back to `critique`; DB backed up first): critic 8k in / 3.9k out, support and final check from
+  the cache (same input). No safety issue; two real majors (R81 population mismatch: OA cohort for a runner's
+  chondral defect; R49 overreach: the person's words don't establish catching or giving way). Outcome **`findings`**,
+  report level full, 16 Known limitations, 1 statement replaced by a caveat.
+- **Lost tokens:** the dev launcher restarted the API on file events with no edit (Windows), killing the first
+  final-check call; its reservation stayed held and was booked in full (25.9k on 12-04). Fixed in `scripts/dev.mjs`
+  (decisions.md 2026-12-04).
+- **Notes bridge:** ran at completion on 12-04: 33 Notes (brief, questions, matrix, 11 analyses, 16 papers, plan,
+  safety, search). The withheld report got no Note (by design: the safety review Note stands in for it). After the
+  rerun the `final_report report:v1` outbox row was set back to pending and flushed: report Note 48, pinned.
+- **Time:** 75,163 s active by the clock (it includes the overnight quota wait).

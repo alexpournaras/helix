@@ -312,6 +312,66 @@ class ReviseTests(CritiqueBase):
         self.assertEqual({sid for sid, _ in pairs}, {res["changed"][0]})  # only the changed statement
         self.assertIn("final_check", self.reason(inv_id))
 
+    async def test_the_recheck_critic_sees_the_whole_report_and_judges_only_the_change(self):
+        # 12-04 live (investigation 2): the recheck critic saw only the changed sections, not medical_attention,
+        # and raised `missing_medical_attention`, which withheld the report.
+        inv_id = self.seed()
+        seen = []
+        base = self.ctx_handler
+
+        def spy(family):
+            h = base(family)
+
+            def inner(request):
+                if request.schema_name == "IssueSet":
+                    seen.append(request.user)
+                return h(request)
+            return inner
+        self.ctx_handler = spy
+        await self.run_inv(inv_id, stop_at="final_check", profile="budget")
+        r = self.draft(inv_id)
+        paths = self.db.one("SELECT payload FROM research_tasks WHERE investigation_id = ? AND key = "
+                            "'critic:v1i1:combined'", (inv_id,))["payload"]["paths"]
+        where = {s["id"]: path for path, s in R.iter_statements(r["draft_data"])}
+        self.assertTrue(set(r["resolutions"][0]["changed"]) <= {x for x, p in where.items() if p in paths})
+        recheck = seen[-1]
+        self.assertIn("Recheck:", recheck)
+        for sid, path in where.items():  # every statement is shown, those in the changed sections marked
+            line = re.search(rf"^{sid} \[([^\]]*)\]", recheck, re.M)
+            self.assertIsNotNone(line, sid)
+            self.assertEqual(line.group(1).endswith("; under review"), path in paths, sid)
+        self.assertTrue(any(p.startswith("medical_attention") for p in where.values()))
+        self.assertNotIn("Recheck:", seen[0])
+
+    async def test_a_recheck_critic_issue_on_an_unchanged_statement_is_out_of_scope(self):
+        inv_id = self.seed()
+        base = self.ctx_handler
+        n = {"critic": 0}
+
+        def second_call(family):
+            h = base(family)
+
+            def inner(request):
+                if request.schema_name == "IssueSet":
+                    n["critic"] += 1
+                    if n["critic"] == 2:  # the recheck: R1 (plain_summary) was not changed
+                        return {"issues": [
+                            {"statement_id": "R1", "category": "overreach", "severity": "major", "note": "n"},
+                            {"statement_id": None, "category": "missed_alternative", "severity": "minor",
+                             "note": "n"}]}
+                return h(request)
+            return inner
+        self.ctx_handler = second_call
+        await self.run_inv(inv_id, stop_at="final_check", profile="budget")
+        r = self.draft(inv_id)
+        self.assertEqual(n["critic"], 2)
+        self.assertNotIn("R1", r["resolutions"][0]["changed"])
+        recheck = [i for i in r["issues"] if i["origin"] == "critic.combined"]
+        self.assertEqual([(i["statement_id"], i["category"]) for i in recheck], [(None, "missed_alternative")])
+        ev = self.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'critic' AND message = "
+                         "'critic:v1i1:combined'", (inv_id,))["data"]
+        self.assertEqual(ev["out_of_scope"], 1)
+
     async def test_iterations_stop_at_the_limit(self):
         inv_id = self.seed()
         self.fix = False  # the revision keeps the diagnostic statement
@@ -560,4 +620,11 @@ class FinalMaterialTests(ReportBase):
         self.assertIn("The person's own words:", text)
         self.assertRegex(text, r"\nU2: \S")
         with self.db.read() as conn:
-            self.assertIn("Ear examination (otoscopy)", C.report_material(conn, data))
+            critic = C.report_material(conn, data, investigation_id=inv_id)
+            self.assertIn("Ear examination (otoscopy)", critic)
+            # critic.*.v1 listed U2 by ID only: a statement citing the person's words could not be checked.
+            self.assertIn("The person's own words:", critic)
+            self.assertRegex(critic, r"\nU2: \S")
+            recheck = C.report_material(conn, data, ["discuss_with_doctor"], investigation_id=inv_id)
+        self.assertIn("R3 [medical_attention; recommendation; cites F0, F1] See a clinician routinely.", recheck)
+        self.assertIn(f"R2 [discuss_with_doctor; general; cites item {k}; under review]", recheck)

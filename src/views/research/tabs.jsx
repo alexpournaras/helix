@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Download, FileText, RotateCcw } from "lucide-react";
 import { api } from "../../api.js";
+import { downloadReportPdf } from "./reportPdf.js";
 import { Card } from "../../components/ui.jsx";
 import {
   Badge, Cited, ErrorLine, Json, Loading, Markdown, SAFETY_TONE, TRUST_TONE, Table, fmtInt, fmtSeconds, fmtTime,
@@ -469,35 +470,6 @@ export function MatrixTab({ inv }) {
 
 // ---------- Report: versions, rendered Markdown, issues, final check, support, download ----------
 
-// PDF through the browser's print dialog ("Save as PDF"): the rendered report in a clean print layout, in a hidden
-// frame. The HTML is react-markdown's output (no raw HTML from the report), so it is safe to copy.
-const PRINT_CSS = `
-  @page { margin: 18mm 16mm; }
-  body { font: 11pt/1.5 Georgia, "Times New Roman", serif; color: #111; background: #fff; margin: 0; }
-  h1 { font-size: 20pt; margin: 0 0 8pt; } h2 { font-size: 14pt; margin: 16pt 0 6pt; border-bottom: 1px solid #ccc; }
-  h3 { font-size: 12pt; margin: 12pt 0 4pt; } h2, h3 { break-after: avoid; }
-  p, li { orphans: 3; widows: 3; } a { color: #111; text-decoration: none; }
-  blockquote { margin: 8pt 0; padding: 6pt 10pt; border-left: 3pt solid #999; background: #f5f5f5; }
-  blockquote:first-of-type:has(strong:first-child) { border-left-color: #c00; background: #fdecec; }
-  table { border-collapse: collapse; width: 100%; font-size: 9.5pt; } th, td { border: 1px solid #ccc; padding: 3pt 5pt; }
-  code { font-size: 9.5pt; } sup { font-size: 7pt; }`;
-
-const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-
-function printReport(html, title) {
-  const frame = document.createElement("iframe");
-  Object.assign(frame.style, { position: "fixed", right: "0", bottom: "0", width: "0", height: "0", border: "0" });
-  document.body.appendChild(frame);
-  const doc = frame.contentDocument;
-  doc.open();
-  doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>` +
-            `<style>${PRINT_CSS}</style></head><body>${html}</body></html>`);
-  doc.close();
-  const win = frame.contentWindow;
-  win.addEventListener("afterprint", () => setTimeout(() => frame.remove(), 0));
-  setTimeout(() => { win.focus(); win.print(); }, 50);
-}
-
 export function ReportTab({ inv }) {
   const list = useData(() => api.research.data(inv.id, "reports"), [inv.id], pollFor(inv));
   const versions = list.data ?? [];
@@ -519,8 +491,7 @@ export function ReportTab({ inv }) {
         </select>
         {r?.markdown && <a className="btn btn-sm" href={api.research.markdownUrl(inv.id, version)} download><Download size={14} /> Download Markdown</a>}
         {r?.markdown && (
-          <button className="btn btn-sm" onClick={() => printReport(reportRef.current?.innerHTML ?? "",
-            `Helix report – ${inv.title || `investigation ${inv.id}`} – v${version}`)}>
+          <button className="btn btn-sm" onClick={() => downloadReportPdf({ html: reportRef.current?.innerHTML ?? "", inv, report: r, version })}>
             <FileText size={14} /> Download PDF
           </button>
         )}

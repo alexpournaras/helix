@@ -496,7 +496,7 @@ def report_pdf_file(investigation_id: int, version: int, inline: bool = False,
     meta = report_pdf.Meta(
         title=inv.get("title") or f"Investigation {investigation_id}", investigation_id=investigation_id,
         version=version, date=report_pdf.nice_date(inv.get("updated_at")), outcome=inv.get("outcome"),
-        level=data.get("level"), kind=row.get("kind"), safety_level=inv.get("safety_level"),
+        level=data.get("level"), safety_level=inv.get("safety_level"),
         synthetic=bool(inv.get("synthetic")), profile=inv.get("profile"), papers_read=usage["papers_read"],
         tokens=usage["tokens"], max_tokens=(snapshot.get("guards") or {}).get("max_tokens"),
         rounds=inv.get("round"), cost=usage["cost"])

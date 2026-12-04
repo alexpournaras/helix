@@ -14,7 +14,9 @@ live**. Fake-model tests guard regressions but are never proof.
 - [ ] Stroke rule `neuro.stroke_signs` fires on facial numbness with no onset (investigation 3, 12-04): draft an
   onset-based version (sudden → emergency; unknown → rule-out question) for you to review and merge (knowledge file)
 - [x] Report PDF (12-04): Download PDF builds a designed dark A4 PDF on the server from the report Markdown
-  (reportlab + markdown-it-py), cover with figures, red emergency box, cards with assessment pills, page numbers
+  (reportlab + markdown-it-py), cover with figures, red emergency box, cards with assessment pills, page numbers; the
+  dashboard helix (the DnaHelix component, still, captured as images: docs/pdf-art.md) top right of the cover and
+  edge to edge on the last page; "Open PDF" opens it in a new tab
 - [ ] B17.4 stage targets rewritten from the measured cases (read ~1.1M, assess ~0.4M; the 650k read target is not
   reachable at current efforts with 16 papers); reading-cost options in backlog.md *23
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4

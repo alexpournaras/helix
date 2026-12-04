@@ -1,0 +1,14 @@
+/* Dev only: pdf-art.html. The backgrounds are the PDF's (report_pdf.py DARK and PAGE). */
+html, body { margin: 0; height: 100%; overflow: hidden; }
+.art { position: fixed; inset: 0; }
+.art-cover { background: #08080b; }
+.art-end { background: #0e0e13; }
+.art .dna-field.dna-field { --color-primary: #22d3ee; --color-secondary: #e040fb; --color-tertiary: #fde047; }
+.art .dna-field .helix-container { right: auto; left: 50%; top: 50%; margin: 0; transform: translate(-50%, -50%); }
+.art-cover .dna-field .helix-container { transform: translate(-50%, -50%) scale(1.25); }
+.art-end .dna-field .helix-container { transform: translate(-50%, -50%) scale(1.1); }
+.art-cover .dna-field .dna { rotate: -45deg; }
+.art-end .dna-field .dna { rotate: 90deg; }
+/* A long horizontal helix: weaker perspective, so loops far from the centre are not warped (dashboard unchanged). */
+.art-end .dna-field .dna { perspective: 400rem; }
+.art-cover .dna-field .dna { perspective: 400rem; }

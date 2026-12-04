@@ -10,7 +10,8 @@ const rand = (min, max) => min + Math.random() * (max - min);
  * Animated DNA double helix. Rungs listed in `mutations` render in the mutation colour.
  * Absolutely positioned: place it inside a relatively positioned, overflow-hidden box.
  */
-export function DnaHelix({ density = 1, mutations = DEFAULT_MUTATIONS, still = false }) {
+// `turns` (default 1, the dashboard) and `bases` (the flying letters) are for the report PDF art (pdf-art.html).
+export function DnaHelix({ density = 1, mutations = DEFAULT_MUTATIONS, still = false, turns = 1, bases = true }) {
   const rungCount = Math.max(34, Math.round(DEFAULT_RUNGS * density));
   const mutationSet = useMemo(() => new Set(mutations), [mutations]);
 
@@ -34,14 +35,16 @@ export function DnaHelix({ density = 1, mutations = DEFAULT_MUTATIONS, still = f
 
   return (
     <div className={"dna-field" + (still ? " is-still" : "")} aria-hidden="true">
-      <div className="base-stream">
-        {particles.map((p) => (
-          <span key={p.id} className="base-particle" style={p.style}>{p.letter}</span>
-        ))}
-      </div>
+      {bases && (
+        <div className="base-stream">
+          {particles.map((p) => (
+            <span key={p.id} className="base-particle" style={p.style}>{p.letter}</span>
+          ))}
+        </div>
+      )}
 
       <div className="helix-container">
-        <div className="dna" style={{ "--count": rungCount }}>
+        <div className="dna" style={{ "--count": rungCount / turns }}>
           {Array.from({ length: rungCount }, (_, i) => (
             <div key={i} className={"item" + (mutationSet.has(i) ? " is-mut" : "")} style={{ "--i": i }}>
               <div />

@@ -274,7 +274,6 @@ class Meta:
     date: str = ""
     outcome: str | None = None
     level: str | None = None
-    kind: str | None = None
     safety_level: str | None = None
     synthetic: bool = False
     profile: str | None = None
@@ -325,7 +324,7 @@ class Hero:
         f, fb = fonts()
         self.title = Paragraph(escape(meta.title), ParagraphStyle("hero", fontName=fb, fontSize=27, leading=32,
                                                                    textColor=colors.white))
-        _, self.title_h = self.title.wrap(W, 120 * mm)
+        _, self.title_h = self.title.wrap(W - 62 * mm, 120 * mm)  # the helix has the top-right corner
         o = meta.outcome
         self.chips = [c for c in [
             o and (_human(o).capitalize(), "ok" if o == "findings" else "bad" if o == "safety_stop" else "warn"),
@@ -367,6 +366,17 @@ class Hero:
         f, fb = fonts()
         c.setFillColor(DARK)
         c.rect(0, self.bottom, PW, self.height, stroke=0, fill=1)
+        c.saveState()
+        p = c.beginPath()
+        p.rect(0, self.bottom, PW, self.height)
+        c.clipPath(p, stroke=0, fill=0)
+        # top-left → down into the right corner: the mirror of the last page's helix
+        h = self.height  # the whole cover band: touching the top and the right edge of the page
+        w = h * 769 / 698  # the image's own proportions, never stretched
+        c.drawImage(str(HELIX_COVER), PW - w, self.bottom, w, h)  # runs off the top and out of the right edge
+        draw_bases(c, PW - 118 * mm, self.y_fig_top + 3 * mm, PW - 4 * mm, PH - 7 * mm, 30,
+                   self.meta.investigation_id)
+        c.restoreState()
         _gradient(c, lambda p: p.rect(0, PH - 4, PW, 4), 0, 0, PW, 0)
         _gradient(c, lambda p: p.rect(0, self.bottom, PW, 0.8), 0, 0, PW, 0)
         # brand
@@ -408,6 +418,59 @@ class Hero:
             c.setFont(fb, 19)
             c.drawString(x + 10, self.y_fig_top - 28, n)
             _spaced(c, x + 10, self.y_fig_top - 41, label.upper(), f, 7.2, DARK_TEXT, 0.7)
+
+
+
+# ---------- the helix: the dashboard's DnaHelix, still, captured from pdf-art.html (assets/, docs/pdf-art.md) ----------
+
+ASSETS = Path(__file__).parent / "assets"
+HELIX_COVER, HELIX_END = ASSETS / "helix-cover.png", ASSETS / "helix-end.png"
+
+HELIX_A, HELIX_B, HELIX_MUT = colors.HexColor("#22d3ee"), colors.HexColor("#e040fb"), colors.HexColor("#fde047")
+
+
+def draw_bases(c, x0: float, y0: float, x1: float, y1: float, count: int, seed: int) -> None:
+    """Loose A/T/C/G letters in a box, like the dashboard's flying bases."""
+    import random
+
+    rnd = random.Random(seed * 31 + 5)
+    for _ in range(count):
+        c.saveState()
+        c.translate(rnd.uniform(x0, x1), rnd.uniform(y0, y1))
+        c.rotate(rnd.uniform(-70, 70))
+        c.setFillColor(rnd.choice((HELIX_A, HELIX_A, HELIX_B, HELIX_B, HELIX_MUT)))
+        c.setFillAlpha(rnd.uniform(0.22, 0.62))
+        c.setFont("Courier-Bold", rnd.uniform(6.5, 12))
+        c.drawCentredString(0, 0, rnd.choice("ATCG"))
+        c.restoreState()
+
+
+class EndHelix(Flowable):
+    """The closing helix: horizontal, edge to edge across the bottom of the last page, just above the footer."""
+
+    def __init__(self, seed: int = 7):
+        super().__init__()
+        self.seed = seed
+
+    def wrap(self, aw, ah):
+        self.aw = aw
+        self.h = ah if ah >= 60 * mm else 72 * mm  # the rest of the page; too little room: the next page
+        return aw, self.h
+
+    def draw(self):
+        c = self.canv
+        below = BOTTOM - FOOT_H - 1.4  # down to the footer band
+        band_w = PW  # edge to edge: four loops, a strand crossing at each edge
+        band_h = band_w * 205 / 1255  # the image's own proportions, never stretched
+        base = -below + 8 * mm  # a gap above the footer
+        c.saveState()
+        p = c.beginPath()
+        p.rect(-M, -below, self.aw + 2 * M, self.h + below)
+        c.clipPath(p, stroke=0, fill=0)
+        c.drawImage(str(HELIX_END), -M, base, band_w, band_h)
+        draw_bases(c, -M + 4 * mm, base + band_h + 2 * mm, self.aw + M - 4 * mm, base + band_h + 26 * mm, 44,
+                   self.seed)
+        c.restoreState()
 
 
 class _NumberedCanvas(rl_canvas.Canvas):
@@ -702,7 +765,7 @@ def _story(parsed: Parsed) -> list:
             continue
         story += _flow(b, st)
         k += 1
-    return story
+    return story + [Spacer(1, 6 * mm), EndHelix()]
 
 
 def render(markdown: str, meta: Meta) -> bytes:

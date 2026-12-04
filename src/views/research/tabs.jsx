@@ -489,8 +489,8 @@ export function ReportTab({ inv }) {
         </select>
         {r?.markdown && <a className="btn btn-sm" href={api.research.markdownUrl(inv.id, version)} download><Download size={14} /> Download Markdown</a>}
         {r?.markdown && (
-          <a className="btn btn-sm" href={api.research.pdfUrl(inv.id, version)} download>
-            <FileText size={14} /> Download PDF
+          <a className="btn btn-sm" href={`${api.research.pdfUrl(inv.id, version)}?inline=true`} target="_blank" rel="noreferrer">
+            <FileText size={14} /> Open PDF
           </a>
         )}
       </div>

@@ -55,3 +55,7 @@ Deferred from PLAN v9; none is needed for the M1 gate.
   (6 → 4) or one pack per paper in round 2; `verify.second` at `medium` (check on the stored batches, ~30–50k);
   a truncation with no visible output retries one effort lower instead of at the doubled cap; a `read.claims` prompt
   that reasons less, checked against X3. Second-opinion trigger changes (R1–R4) were simulated: ≤ 50k, not taken.
+- **Dev launcher: no API restart while research tasks run (2026-12-04).** Editing `backend/app` during a live case
+  restarts the API and kills calls in flight; their held reservations are booked in full (12-04: three `verify`
+  calls of investigation 4, ~59k). `scripts/dev.mjs` could defer the restart until no task is `running` (ask the
+  API or the DB), with a "restart pending" line, and restart at once only on a second change or a key press.

@@ -224,6 +224,12 @@ class QueryAndSelectionTests(GroundingBase):
         only_narrative, gap = G.select([cand(1, "narrative_review"), cand(2, "narrative_review", rel=2)], cfg)
         self.assertEqual([c.local_id for c in only_narrative], ["P1"])  # narrative needs relevance 3
         self.assertIn("No clinical guideline", gap)
+        # 12-05 live (3 cases): newer guidance that only covers the complaint among others (relevance 2: chronic
+        # pruritus for hand eczema, localized scleroderma for facial numbness) won over guidance on the complaint.
+        direct = [cand(11, "guideline", rel=2, year=2026), cand(12, "systematic_review", rel=3, year=2018),
+                  cand(13, "guideline", rel=3, year=2016), cand(14, "guideline", rel=2, year=2025)]
+        chosen, _ = G.select(direct, G._cfg({"grounding": {"max_sources_per_complaint": 2}}))
+        self.assertEqual([c.local_id for c in chosen], ["P13", "P12"])  # relevance first, then design, then year
 
     def test_verify_rules(self):
         def vote(verdict, pop="same", over=False, ctx=False):

@@ -735,8 +735,8 @@ Note: `final_report`.
 **2. Screening.** Dual screening (A sol + B sonnet) for "authoritative guidance on assessing or managing this complaint in this population". The schema is `ScreeningBatch` with the grounding prompt.
 
 **3. Selection (code).** Up to `grounding.max_sources_per_complaint` (6) sources:
-- order: guidelines first, then systematic reviews, then narrative reviews in high-relevance journals;
-- newest first within each kind;
+- order: screening relevance 3 before 2 (decisions.md 2026-12-05), then guidelines, systematic reviews, narrative reviews in high-relevance journals;
+- newest first within each kind (`grounding.select.v2`, in the reuse key);
 - at most 2 sources from the same organisation or author group.
 
 **4. Fetch and read** with the standard machinery (B8.13, B8.14 snapshot): full text where available, abstract otherwise (labelled).
@@ -753,7 +753,7 @@ Note: `final_report`.
 
 **Budget:** reuse first (B17.6); on a miss, 2 sources with ≤ 2 packs each, one screener, one extractor, one verifier plus the second opinion on triggers (B17.5).
 
-**9. Reuse.** Grounding papers are marked `purpose = both`. If the main research selects them, their snapshot and profile are reused, and only claim extraction runs.
+**9. Reuse.** Grounding papers are marked `purpose = both`. If the main research selects them, their snapshot and profile are reused, and only claim extraction runs. A grounding read with no text (a record without an abstract) is not reused: the research candidate is loaded and read itself (decisions.md 2026-12-05).
 
 ### B8.4 questions
 

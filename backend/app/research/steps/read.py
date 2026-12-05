@@ -324,14 +324,17 @@ async def run(tc) -> Any:
     if found is None:
         raise RuntimeError("reading needs a case brief")
     brief = found[1]
+    cfg, ens = _cfg(tc.settings), _ens(tc.settings)
     if shared is not None:
         snap = Snapshot.from_dict(_decode(shared)["segments"])
         fulltext_source = None
-    else:
+        if not pack_snapshot(snap, int(cfg["max_pack_tokens"]), cfg.get("max_packs_per_paper")).packs:
+            # 12-05 live: grounding read the paper from a record with no abstract; this candidate may have one.
+            shared = None
+    if shared is None:
         fetched = await sources_for(tc.services).load(int(cand["literature_id"]))
         snap = paper_snapshot(fetched.article.abstract or cand["abstract"], fetched.details)
         fulltext_source = (fetched.details.full_text_from if fetched.details else "") or None
-    cfg, ens = _cfg(tc.settings), _ens(tc.settings)
     packed = pack_snapshot(snap, int(cfg["max_pack_tokens"]), cfg.get("max_packs_per_paper"),
                            priority=bool(cfg.get("pack_priority")))
     packs = packed.packs

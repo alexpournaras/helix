@@ -312,6 +312,21 @@ class ReadFlowTests(ReadBase):
                                      (inv_id,))["n"], 1)
         self.assertTrue(all(c["read_id"] == self.shared for c in self.claims(inv_id)))
 
+    async def test_an_empty_grounding_read_is_not_shared(self):
+        # 12-05 live (respiratory.child-night-cough): grounding found a guideline through a PubMed record with no
+        # abstract and read nothing; the research search found it again with an abstract, but the read reused the
+        # empty grounding snapshot and was skipped ("the paper has no text to read").
+        inv_id = self.seed(shared_read=True)
+        with self.db.tx() as conn:
+            conn.execute("UPDATE paper_reads SET segments = ? WHERE id = ?",
+                         (json.dumps(paper_snapshot("", None).to_dict()), self.shared))
+        await self.run_inv(inv_id)
+        self.assertEqual(self.sources.loads, [501])  # loaded from the library instead
+        task = self.db.one("SELECT status FROM research_tasks WHERE investigation_id = ? AND step = 'read'", (inv_id,))
+        self.assertEqual(task["status"], "done")
+        self.assertTrue(self.claims(inv_id))
+        self.assertTrue(all(c["read_id"] != self.shared for c in self.claims(inv_id)))
+
     async def test_a_paper_that_cannot_be_loaded_is_skipped(self):
         self.sources.fail = True
         inv_id = self.seed()

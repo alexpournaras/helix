@@ -5,7 +5,8 @@ ground:{complaint}:{population}
      systematic-review filters, language and date limits; Europe PMC and PubMed;
   2. search, dedup, prefilter (retracted, empty title, language, year, no abstract unless a guideline);
   3. dual screening (grounding.screen): relevance = max, include if either includes;
-  4. selection (code): guidelines → systematic reviews → narrative reviews (relevance 3 only), newest first,
+  4. selection (code): relevance 3 before 2, then guidelines → systematic reviews → narrative reviews
+     (relevance 3 only), newest first,
      ≤ max_per_organisation per first author, ≤ max_sources_per_complaint; no guideline and no systematic
      review → a gap;
   5. fetch (library first) and snapshot; a paper another complaint already read is reused;
@@ -55,6 +56,7 @@ EXTRACT_VERSION = "grounding.extract.v3"
 VERIFY_VERSION = "grounding.verify.v2"
 MERGE_VERSION = "grounding.merge.v2"
 QUERY_VERSION = "grounding.queries.v1"  # build_queries (code); bump when the queries change (cache key, B17.6)
+SELECT_VERSION = "grounding.select.v2"  # select (code): relevance before design and year (cache key, B17.6)
 BUDGET_GAP = "not grounded: token budget"
 SCREEN_BATCH = 8
 POP_TERMS = {
@@ -233,7 +235,9 @@ def select(cands: list[Cand], cfg: dict) -> tuple[list[Cand], str | None]:
     kinds = list(cfg["kinds"])
     eligible = [c for c in cands if c.prefilter is None and c.decision == "include" and c.relevance >= 2
                 and c.design in kinds and (c.design != "narrative_review" or c.relevance >= 3)]
-    eligible.sort(key=lambda c: (kinds.index(c.design), -(c.article.year or 0), -c.relevance, c.rank))
+    # Relevance first (12-05 live: newer guidance that only covered the complaint among others won), then design,
+    # then the newest; `SELECT_VERSION` is in the cache key.
+    eligible.sort(key=lambda c: (-c.relevance, kinds.index(c.design), -(c.article.year or 0), c.rank))
     chosen: list[Cand] = []
     per_group: dict[str, int] = {}
     for c in eligible:
@@ -471,7 +475,8 @@ def cache_key(complaint: dict, population: str, settings: dict) -> tuple[str, st
     roles = (settings or {}).get("roles") or {}
     ens = (settings or {}).get("ensembles") or {}
     versions = {
-        "prompts": [SCREEN_VERSION, EXTRACT_VERSION, VERIFY_VERSION, MERGE_VERSION, QUERY_VERSION],
+        "prompts": [SCREEN_VERSION, EXTRACT_VERSION, VERIFY_VERSION, MERGE_VERSION, QUERY_VERSION,
+                    SELECT_VERSION],
         "grounding": {k: cfg.get(k) for k in ("years", "kinds", "max_per_organisation", "max_results_per_query",
                                               "max_screened", "max_sources_per_complaint", "pack_tokens",
                                               "max_packs_per_source")},

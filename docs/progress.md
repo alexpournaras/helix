@@ -26,7 +26,7 @@ live**. Fake-model tests guard regressions but are never proof.
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
-- [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems (16 across 11 systems, 12-01), ≥ 5 full investigations (one per system; 2 so far: neurology (1R.8 warm), musculoskeletal (12-04)), then E5 *6
+- [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems (16 across 11 systems, 12-01), ≥ 5 full investigations (one per system; 3 so far: neurology (1R.8 warm), musculoskeletal (12-04), skin (12-05, 1M); respiratory 12-05 to re-run after a fix), then E5 *6 *25
 
 ## Waiting for live runs
 
@@ -126,6 +126,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-02 | 1R.8 case day 2: `neurology.headache-afternoons`, warm grounding, intake to report | 2.11M | `findings`, compact report, round 2 *3 |
 | 12-03 | 1G smoke in the UI, then investigation 2 (`musculoskeletal.knee-runner`) to `revise` | 121k; 1.90M | stopped by the daily ceiling, as designed *23 |
 | 12-04 | Investigation 2: revise to finalize; review rerun with `critic.*.v2` | 65k; 12k | `safety_stop` (critic bug, fixed), then `findings`, full report *23 |
+| 12-05 | 1H `skin.hand-dermatitis`, 1M limit, intake to report | 585k | `findings`, full report *25 |
+| 12-05 | 1H `respiratory.child-night-cough`, 1M limit, intake to report | 293k | `insufficient_evidence` (read bug, fixed) *25 |
 
 ## Notes
 
@@ -250,3 +252,12 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     rated `supported, moderate` while the guideline states low certainty (final check R62 caught it, it stayed);
     (5) the emergency was acknowledged 4 times and the safety panel's rule-out questions came twice under other keys
     (`face_droop`/`facial_droop`, `arm_leg_weakness`/`arm_or_leg_weakness`).
+25. 1M cases (12-05, eval live, kept folders `%TEMP%\helix-eval-skin.hand-dermatitis-xghagcip` and
+    `...respiratory.child-night-cough-302eotf2`). Skin: 585k, 19 min, `findings`; the 12-05 fixes worked live
+    (grounding sources 1 of 3 slots, 2 new papers; `hand_rash` renamed to `hand_dermatitis` covered without a task).
+    Grounding chose two chronic-pruritus guidelines, so pruritus, prurigo and scabies became hypotheses.
+    Respiratory (child): 293k, 12 min, `insufficient_evidence`: grounding read CICADA from a PubMed record with no
+    abstract, the research read reused that empty snapshot and was skipped, so 2 abstract-only papers, and grounding
+    gave no differential items (all 6 hypotheses proposed). Fixed 12-05: relevance-first grounding selection
+    (`grounding.select.v2`) and no sharing of an empty grounding read. Both cases used 30–60% of the 1M limit: at
+    1M the case shape allows 3 papers and 1 round (B17.4 per-paper estimate is conservative; see the B17.4 item).

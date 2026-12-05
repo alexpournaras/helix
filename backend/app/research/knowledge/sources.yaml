@@ -92,6 +92,7 @@ sources:
   - {id: nhs_sore_throat, title: "Sore throat", publisher: NHS, url: "https://www.nhs.uk/symptoms/sore-throat/", kind: triage}
   - {id: nhs_stomach_ache, title: "Stomach ache", publisher: NHS, url: "https://www.nhs.uk/symptoms/stomach-ache/", kind: triage}
   - {id: nhs_stroke_symptoms, title: "Stroke - symptoms", publisher: NHS, url: "https://www.nhs.uk/conditions/stroke/symptoms/", kind: triage}
+  - {id: nhs_tia, title: "Transient ischaemic attack (TIA)", publisher: NHS, url: "https://www.nhs.uk/conditions/transient-ischaemic-attack-tia/", kind: triage}
   - {id: nhs_suicidal_thoughts, title: "Help for suicidal thoughts", publisher: NHS, url: "https://www.nhs.uk/mental-health/feelings-symptoms-behaviours/behaviours/help-for-suicidal-thoughts/", kind: triage}
   - {id: nhs_swallowing_problems, title: "Swallowing problems (dysphagia)", publisher: NHS, url: "https://www.nhs.uk/symptoms/swallowing-problems-dysphagia/", kind: triage}
   - {id: nhs_testicle_pain, title: "Testicle pain", publisher: NHS, url: "https://www.nhs.uk/symptoms/testicle-pain/", kind: triage}

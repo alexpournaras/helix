@@ -476,6 +476,13 @@
       "final_url": "https://www.nhs.uk/symptoms/testicle-pain/",
       "title": "testicle pain - nhs"
     },
+    "nhs_tia": {
+      "url": "https://www.nhs.uk/conditions/transient-ischaemic-attack-tia/",
+      "checked_at": "2026-12-05T10:02:51+00:00",
+      "status": "ok",
+      "final_url": "https://www.nhs.uk/conditions/transient-ischaemic-attack-tia/",
+      "title": "transient ischaemic attack (tia) - nhs"
+    },
     "nhs_tinnitus": {
       "url": "https://www.nhs.uk/conditions/tinnitus/",
       "checked_at": "2026-11-24T15:07:33+00:00",

@@ -11,7 +11,7 @@
 # DRAFTED BY AN AGENT (2026-11-24) from NHS and NICE guidance. Not yet reviewed by clinicians (PLAN Part G.6:
 # two reviewers, recorded in docs/decisions.md). Until then `review.status` stays `unreviewed` and pre-flight
 # warns. The rules err on the side of asking or escalating.
-version: 2
+version: 3
 review:
   status: unreviewed
   reviewers: []
@@ -305,30 +305,102 @@ rules:
   - id: neuro.stroke_signs
     area: brain_nerves
     level: emergency
-    title: Signs of a stroke (face drooping, arm weakness, speech problems)
+    title: Signs of a stroke (face drooping, arm weakness, speech problems, sudden one-sided numbness)
+    # Draft 12-05 (investigation 3/4): one-sided numbness alone fired as an emergency with no onset, for episodes that
+    # had come and gone for a long time after a normal MRI. FAST signs still fire on their own; one-sided numbness
+    # fires only when sudden or recent (NHS: signs of a stroke within the last 24 hours, even if they've stopped,
+    # call 999); with no onset given the rule is unknown and its question is asked. Episodes that come and go are
+    # neuro.transient_one_sided_numbness (urgent).
     fires:
-      text:
-        - (?:face|mouth|smile) (?:is |has )?(?:drooping|droop\w*|fallen|dropped)
-        - droop\w* (?:face|mouth|smile|eyelid)
-        - one side of (?:my |the |his |her |their )?face (?:is |has )?(?:droop\w*|weak|numb|fallen|gone)
-        - slurr\w* (?:speech|words)
-        - speech (?:is |was |became )?slurr\w*
-        - (?:can'?t|cannot|unable to) (?:speak|talk|find (?:my|the) words)
-        - sudden\w* (?:weak\w*|numb\w*) (?:in|on|of)
-        - (?:weakness|numbness) (?:in|of|on) (?:one|my left|my right|the left|the right|his left|his right|her left|her right) (?:arm|leg|side|hand)
-        - (?:arm|leg|hand|face) (?:went|is|feels|suddenly|has gone|suddenly went) (?:weak|numb|dead|heavy)
-        - (?:can'?t|cannot) get (?:my|the|his|her|their) words out
-        - words (?:are |came out |coming out )?(?:jumbled|muddled|wrong|garbled)
-        - '(?:can''?t|cannot) (?:lift|raise) (?:my|his|her|one)(?: left| right)? arm'
-    rule_out_question: Has any part of the face drooped, has an arm or leg gone weak or numb, or has speech become slurred or difficult?
-    sources: [nhs_stroke_symptoms, nice_ng128_stroke]
+      any:
+        - text:
+            - (?:face|mouth|smile) (?:is |has )?(?:drooping|droop\w*|fallen|dropped)
+            - droop\w* (?:face|mouth|smile|eyelid)
+            - one side of (?:my |the |his |her |their )?face (?:is |has )?(?:droop\w*|weak|fallen|gone)
+            - slurr\w* (?:speech|words)
+            - speech (?:is |was |became )?slurr\w*
+            - (?:can'?t|cannot|unable to) (?:speak|talk|find (?:my|the) words)
+            - sudden\w* (?:weak\w*|numb\w*) (?:in|on|of)
+            - weakness (?:in|of|on) (?:one|my left|my right|the left|the right|his left|his right|her left|her right) (?:arm|leg|side|hand)
+            - (?:arm|leg|hand|face) (?:went|is|feels|suddenly|has gone|suddenly went) (?:weak|dead|heavy)
+            - (?:can'?t|cannot) get (?:my|the|his|her|their) words out
+            - words (?:are |came out |coming out )?(?:jumbled|muddled|wrong|garbled)
+            - '(?:can''?t|cannot) (?:lift|raise) (?:my|his|her|one)(?: left| right)? arm'
+        - all:
+            - text: &ONE_SIDED_NUMB
+                - 'numb\w* (?:on|in|down|of) (?:the |my |his |her |their )?(?:left|right|one) (?:side|half)'
+                - '(?:left|right|one)[- ]sided? (?:facial |face |arm |leg )?numb\w*'
+                - '(?:left|right|one) (?:side|half) of (?:my |the |his |her |their )?(?:face|body) (?:is |was |goes |went |feels |gets |has gone )?numb\w*'
+                - 'numbness (?:in|of|on) (?:one|my left|my right|the left|the right|his left|his right|her left|her right) (?:arm|leg|hand|cheek)'
+                - '(?:arm|leg|hand|face) (?:went|is|feels|suddenly went|has gone|goes|gets) numb'
+            - mention:
+                - 'sudden\w*'
+                - 'all of a sudden'
+                - 'out of (?:nowhere|the blue)'
+                - 'came on (?:fast|quickly|at once)'
+                - 'right now'
+                - 'at the moment'
+                - 'still (?:numb|there|going on|happening)'
+                - '(?:this|since this) (?:morning|afternoon|evening)'
+                - 'today'
+                - 'tonight'
+                - 'last night'
+                - 'yesterday'
+                - '(?:an?|one|two|three|few|couple of) hours? ago'
+                - '(?:in|within) the (?:last|past) (?:24 hours|day)'
+    unknown: one_sided_numbness_onset
+    rule_out_question: Has any part of the face drooped, has an arm or leg gone weak, or has speech become slurred or difficult? Did the numbness come on suddenly, or happen in the last 24 hours?
+    sources: [nhs_stroke_symptoms, nhs_tia, nice_ng128_stroke]
     examples:
       fires:
         - text: His face is drooping on one side and his speech is slurred.
         - text: I suddenly can't lift my right arm.
+        - text: This morning I got numbness on the left side of my face.
       no_fire:
         - text: My arm is sore after the vaccine.
         - text: There is no weakness and my speech is normal.
+        - text: Numbness on the left side of my face came on slowly over months, not suddenly.
+      unknown:
+        - text: I have numbness on the right side of my face.
+
+  - id: neuro.transient_one_sided_numbness
+    area: brain_nerves
+    level: urgent
+    title: One-sided numbness or weakness that comes and goes (possible transient ischaemic attack)
+    # Draft 12-05: NHS TIA page, "If you think you may have had a TIA previously, but the symptoms have passed and
+    # you did not seek medical advice at the time, make an urgent appointment with a GP." Recent signs (last 24 hours)
+    # stay an emergency through neuro.stroke_signs.
+    fires:
+      all:
+        - any:
+            - text: *ONE_SIDED_NUMB
+            - text:
+                - 'weak\w* (?:on|in|down) (?:the |my |his |her |their )?(?:left|right|one) (?:side|half)'
+        - text:
+            - 'comes? and goes?'
+            - '(?:starts?|started|comes?|came) and (?:goes|went) away'
+            - 'on and off'
+            - 'off and on'
+            - 'now (?:and|or) (?:then|again)'
+            - 'from time to time'
+            - 'episodes?'
+            - 'attacks?'
+            - 'spells?'
+            - 'intermittent\w*'
+            - '(?:went|goes|go) away'
+            - 'passed'
+            - 'recurr\w*'
+            - 'keeps? (?:coming back|happening)'
+            - 'for (?:a few |several |a couple of )?(?:seconds|minutes)'
+    rule_out_question: Does the one-sided numbness or weakness come and go, and has a doctor assessed these episodes?
+    sources: [nhs_tia, nhs_stroke_symptoms]
+    examples:
+      fires:
+        - text: Numbness on the right side of the face now or then. It starts and goes away.
+        - text: I get episodes of left-sided numbness that last a few minutes.
+      no_fire:
+        - text: My foot went numb for a minute after sitting cross-legged.
+        - text: Numbness on the right side of my face that never goes away.
 
   - id: neuro.thunderclap_headache
     area: brain_nerves

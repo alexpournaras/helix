@@ -15,10 +15,8 @@ live**. Fake-model tests guard regressions but are never proof.
   complaint keeps its grounding; every fired emergency/urgent safety rule needs a red-flag hypothesis (`plan.*.v2`).
   Built with tests. Left: live check on the next full case. Still open from the same review: niche grounding
   sources, certainty from guideline wording, repeated safety acknowledgements *24
-- [ ] Stroke rule `neuro.stroke_signs` (investigation 3/4): onset-based draft written 12-05, uncommitted, waiting for your
-  review and merge: FAST signs stay emergency; one-sided numbness is emergency only when sudden or recent (NHS: signs
-  in the last 24 hours, call 999), else the rule is unknown and asks; new `neuro.transient_one_sided_numbness`
-  (urgent, NHS TIA page: passed symptoms → urgent GP appointment); source `nhs_tia` added and checked; floor v3
+- [ ] Stroke rule by onset (12-05, decisions.md, floor v3): merged with your approval. Left: live check on a numbness
+  case; clinician review with the rest of the floor (1B)
 - [x] Report PDF (12-04): Download PDF builds a designed dark A4 PDF on the server from the report Markdown
   (reportlab + markdown-it-py), cover with figures, red emergency box, cards with assessment pills, page numbers; the
   dashboard helix (the DnaHelix component, still, captured as images: docs/pdf-art.md) top right of the cover and

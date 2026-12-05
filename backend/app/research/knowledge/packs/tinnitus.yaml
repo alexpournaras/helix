@@ -5,14 +5,18 @@
 # draft → code verifies sources → human review) needs the grounding step (1C.3); this v0 is the hand-built
 # starting point it will be compared against. Not reviewed by a clinician yet (PLAN Part G.6).
 # Management topics are discussion points only: never instructions, never doses.
-version: 1
+version: 2
 complaint: tinnitus
 mesh: [D014012]
 built_by: agent draft v0 from NICE NG155 / NG98 and NHS; build_pack.py pending grounding (1C.3)
 review:
-  status: unreviewed
-  reviewers: []
-  notes: Levels follow NG155 section 1.2. Needs clinician review.
+  status: agent_reviewed
+  reviewers: ["agent (Claude), approved by the project owner"]
+  date: "2026-12-05"
+  notes: >-
+    Levels follow NG155 section 1.2. 12-05 agent review (decisions.md): vertigo attacks for years no longer raise an
+    emergency (severe or uncontrolled only), "driving me crazy" alone is not disabling distress. Not reviewed by
+    clinicians: needed before real cases.
 
 red_flags:
   - id: tinnitus.with_neurological_or_vestibular_symptoms
@@ -33,10 +37,17 @@ red_flags:
                 - double vision
                 - slurr\w*
                 - sudden\w* (?:weak\w*|numb\w*)
-            - mention:
-                - vertigo
-                - (?:room|everything) (?:is )?spinning
-                - (?:can'?t|cannot) (?:stand|walk) (?:up )?(?:because of|from|with) (?:the )?(?:dizziness|spinning|vertigo)
+            - all:  # 12-05 review: severe or uncontrolled vertigo only; attacks for years (e.g. Meniere's) are not
+                - mention:
+                    - vertigo
+                    - (?:room|everything) (?:is )?spinning
+                    - dizz\w*
+                - any:
+                    - text:
+                        - (?:severe|constant|non-?stop|uncontrolled|sudden\w*) (?:vertigo|spinning|dizziness)
+                        - (?:vertigo|spinning|dizziness) (?:that )?(?:won'?t|will not|does ?n'?t) stop
+                    - text:
+                        - (?:can'?t|cannot|unable to) (?:stand|walk|get up)
     unknown: neurological_symptoms
     rule_out_question: Along with the tinnitus, have you had any sudden facial weakness, double vision, slurred speech, numbness, or severe spinning dizziness?
     sources: [nice_ng155_tinnitus, nice_ng128_stroke]
@@ -48,6 +59,7 @@ red_flags:
         - text: Constant tinnitus for years. No vertigo, no facial weakness, no double vision, no slurred speech, no numbness.
       unknown:
         - text: I have had tinnitus in my left ear for a week.
+        - text: I have had tinnitus and occasional vertigo attacks for years.
 
   - id: tinnitus.with_disabling_distress
     area: mental_health
@@ -65,7 +77,6 @@ red_flags:
             - (?:ruining|destroying|taking over) my life
             - (?:can'?t|cannot) (?:work|function|concentrate|sleep at all)
             - (?:severe|extreme) (?:distress|anxiety)
-            - driving me (?:mad|crazy|insane)
             - (?:stopped|stopping) me (?:from )?(?:working|going out|doing)
     rule_out_question: Is the tinnitus so distressing that it stops you working, sleeping or doing your usual daily activities?
     sources: [nice_ng155_tinnitus]
@@ -74,6 +85,7 @@ red_flags:
         - text: The ringing in my ears is unbearable and I can't work any more.
       no_fire:
         - text: My tinnitus is mildly annoying at night but I sleep and work fine.
+        - text: The ringing in my ears is driving me crazy but I still work.
 
   - id: tinnitus.one_sided_persistent
     area: ent

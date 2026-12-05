@@ -204,7 +204,7 @@ Text that isn't a human health problem (including animal health) leads to a requ
 - `limited`: 1–9 such cases;
 - `untested`: none.
 
-The label is shown on the investigation page and in the report banner, for example "Helix has been evaluated on 4 test cases in this area". It never blocks anything. **Accepting every problem is not the same as being reliable for every problem:** in a `limited` or `untested` area the report is marked **experimental** ("Helix has not been validated in this area; treat the ranking as exploratory research"), and the stricter safety gates of B17.5 (items 6 and 11) apply everywhere. Clinician review of the universal floor and the tinnitus pack (1B) is a prerequisite for any `private_real` use (decision 2026-11-28).
+The label is shown on the investigation page and in the report banner, for example "Helix has been evaluated on 4 test cases in this area". It never blocks anything. **Accepting every problem is not the same as being reliable for every problem:** in a `limited` or `untested` area the report is marked **experimental** ("Helix has not been validated in this area; treat the ranking as exploratory research"), and the stricter safety gates of B17.5 (items 6 and 11) apply everywhere. Clinician review of the universal floor and the tinnitus pack (1B) is a prerequisite for any `private_real` use (decision 2026-11-28); the M1 agent review (2026-12-05) does not replace it.
 
 **Emergencies in any system stop the research** (B8.2).
 
@@ -568,7 +568,7 @@ This is the most safety-critical curated asset.
 
 - **Rule format:** `{id, level (emergency/urgent/routine_review), population (all/infant/child/pregnancy/older/immunocompromised), fires (structured brief conditions + English patterns on text_en), unknown (attribute to ask when unknown), rule_out_question, sources[]}`.
 - **Conditions** (`knowledge/conditions.py`) are three-state: a `mention` feature that was never mentioned makes the rule `unknown`, so its rule-out question is asked. Each rule carries `examples` (fires / no_fire / unknown) that are its unit tests.
-- **Review:** every rule is sourced from clinical triage or red-flag guidance and checked by two human reviewers, ideally clinicians.
+- **Review:** every rule is sourced from clinical triage or red-flag guidance. For M1 it is checked by an agent review against its sources and a phrase battery of benign and serious wordings, approved by you (`review.status: agent_reviewed`, decisions.md 2026-12-05); a review by two clinicians (`reviewed`) comes before any real case.
 - **Testing:** every rule has a positive and a negative unit test, and the set is measured on the triage benchmark (E3.7).
 
 **Categories** (the final list is built in task 1B and reviewed):
@@ -1839,7 +1839,7 @@ Tests (dummy pipeline):
 - verified sources (triage and red-flag guidance);
 - a positive and a negative unit test.
 
-It is reviewed by two people, ideally clinicians, and the review is recorded in `docs/decisions.md`.
+It is reviewed and the review is recorded in `docs/decisions.md`: for M1 an agent review against the sources and a phrase battery (`tests/test_research_floor_phrases.py`), approved by you (2026-12-05); two clinicians before any real case.
 
 **1B.2 Tinnitus pack v0 (M):** built with `build_pack.py` and reviewed. `build_pack.py` runs within the daily limit: it stops at 2.4M and resumes the next day from the cache (B17.8).
 

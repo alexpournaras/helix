@@ -38,8 +38,11 @@ class FloorTests(unittest.TestCase):
         self.assertTrue(all(r.level == "emergency" and r.area == "mental_health" for r in crisis))
 
     def test_review_status_is_recorded(self):
-        # Agent draft: stays unreviewed until two humans review it (PLAN Part G.6).
-        self.assertIn(self.floor.review.status, ("unreviewed", "reviewed"))
+        # Agent draft, then the agent review against sources and phrases (decisions.md 2026-12-05); "reviewed" needs
+        # two humans (PLAN Part G.6).
+        self.assertIn(self.floor.review.status, ("unreviewed", "agent_reviewed", "reviewed"))
+        if self.floor.review.status == "agent_reviewed":
+            self.assertTrue(self.floor.review.reviewers and self.floor.review.date)
         if self.floor.review.status == "reviewed":
             self.assertGreaterEqual(len(self.floor.review.reviewers), 2)
 

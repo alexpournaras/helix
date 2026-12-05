@@ -53,7 +53,7 @@ class SourcesFile(_Strict):
 
 
 class Review(_Strict):
-    status: Literal["unreviewed", "reviewed"] = "unreviewed"
+    status: Literal["unreviewed", "agent_reviewed", "reviewed"] = "unreviewed"  # agent_reviewed: decisions.md 2026-12-05
     reviewers: list[str] = Field(default_factory=list)
     date: str | None = None
     notes: str = ""

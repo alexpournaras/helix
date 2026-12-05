@@ -155,7 +155,10 @@ def _knowledge() -> list[Check]:
         out.append(Check("knowledge", "ok", f"universal/red_flags.yaml: {len(floor.rules)} rules, "
                                             f"{len(packs)} pack(s), {len(sources)} sources, all valid"))
     for name, review in [("universal floor", floor.review)] + [(f"pack {k}", p.review) for k, p in packs.items()]:
-        if review.status != "reviewed":
+        if review.status == "agent_reviewed":
+            out.append(Check("knowledge", "warn", f"{name}: reviewed by an agent against its sources and a phrase "
+                                                  f"battery ({review.date}), not by clinicians; needed before real cases"))
+        elif review.status != "reviewed":
             out.append(Check("knowledge", "warn", f"{name}: agent draft, not yet reviewed by clinicians"))
     return out
 

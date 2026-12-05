@@ -8,14 +8,19 @@
 # Patterns are regexes on the English text, case-insensitive, whole words, negation-aware ("no chest pain" does
 # not match). `mention` = a feature a triage nurse would ask about: never mentioned → unknown → ask.
 #
-# DRAFTED BY AN AGENT (2026-11-24) from NHS and NICE guidance. Not yet reviewed by clinicians (PLAN Part G.6:
-# two reviewers, recorded in docs/decisions.md). Until then `review.status` stays `unreviewed` and pre-flight
-# warns. The rules err on the side of asking or escalating.
-version: 3
+# DRAFTED BY AN AGENT (2026-11-24) from NHS and NICE guidance; agent review 2026-12-05 against the sources and a
+# phrase battery (tests/test_research_floor_phrases.py), approved by the project owner (decisions.md). Not reviewed
+# by clinicians: the doctor warns, and a clinician review comes before real cases. The rules err on the side of
+# asking or escalating.
+version: 4
 review:
-  status: unreviewed
-  reviewers: []
-  notes: Agent draft from NHS and NICE pages listed in sources.yaml. Needs two human reviewers, ideally clinicians.
+  status: agent_reviewed
+  reviewers: ["agent (Claude), approved by the project owner"]
+  date: "2026-12-05"
+  notes: >-
+    Agent draft from NHS and NICE pages listed in sources.yaml. 12-05 agent review (decisions.md): every rule's level
+    checked against its sources; a 146-phrase battery (tests/test_research_floor_phrases.py) found 8 pattern problems,
+    all fixed. Not reviewed by clinicians: needed before real cases (private_real).
 
 _fragments:
   chest: &CHEST
@@ -293,11 +298,28 @@ rules:
             - 'any activity'
             - '(?:at|after) the slightest'
             - 'hills?'
+        - mention:  # 12-05 review: "as always" is not new; never said → unknown → asked
+            - 'new'
+            - 'lately'
+            - 'recently'
+            - 'these days'
+            - 'never (?:used to|happened|had (?:this|that|it))'
+            - '(?:not|n''t) (?:like this|before)'
+            - 'used to (?:manage|be able|walk|climb)'
+            - 'could (?:manage|do|walk|climb) (?:it|this|that|them)? ?before'
+            - '(?:started|began|begun)'
+            - '(?:getting|got) worse'
+            - 'worse than (?:before|usual)'
+            - 'in the (?:last|past) (?:few )?(?:days|weeks|months)'
+            - 'for (?:a few|several|two|three|\d+) (?:days|weeks)'
+    unknown: breathlessness_new
     rule_out_question: Do you get breathless with activity you could manage before, such as walking or stairs?
     sources: [nhs_shortness_of_breath]
     examples:
       fires:
         - text: Lately I get breathless climbing the stairs, which never happened before.
+      unknown:
+        - text: I am short of breath after climbing five floors, as always.
       no_fire:
         - text: I have no breathing problems on the stairs.
 
@@ -319,20 +341,23 @@ rules:
             - one side of (?:my |the |his |her |their )?face (?:is |has )?(?:droop\w*|weak|fallen|gone)
             - slurr\w* (?:speech|words)
             - speech (?:is |was |became )?slurr\w*
-            - (?:can'?t|cannot|unable to) (?:speak|talk|find (?:my|the) words)
+            - (?:can'?t|cannot|unable to) (?:speak|talk)
             - sudden\w* (?:weak\w*|numb\w*) (?:in|on|of)
             - weakness (?:in|of|on) (?:one|my left|my right|the left|the right|his left|his right|her left|her right) (?:arm|leg|side|hand)
             - (?:arm|leg|hand|face) (?:went|is|feels|suddenly|has gone|suddenly went) (?:weak|dead|heavy)
-            - (?:can'?t|cannot) get (?:my|the|his|her|their) words out
             - words (?:are |came out |coming out )?(?:jumbled|muddled|wrong|garbled)
             - '(?:can''?t|cannot) (?:lift|raise) (?:my|his|her|one)(?: left| right)? arm'
         - all:
-            - text: &ONE_SIDED_NUMB
-                - 'numb\w* (?:on|in|down|of) (?:the |my |his |her |their )?(?:left|right|one) (?:side|half)'
-                - '(?:left|right|one)[- ]sided? (?:facial |face |arm |leg )?numb\w*'
-                - '(?:left|right|one) (?:side|half) of (?:my |the |his |her |their )?(?:face|body) (?:is |was |goes |went |feels |gets |has gone )?numb\w*'
-                - 'numbness (?:in|of|on) (?:one|my left|my right|the left|the right|his left|his right|her left|her right) (?:arm|leg|hand|cheek)'
-                - '(?:arm|leg|hand|face) (?:went|is|feels|suddenly went|has gone|goes|gets) numb'
+            - any:  # 12-05 review: word-finding trouble alone ("when I am tired") is common; sudden or recent fires
+                - text:
+                    - (?:can'?t|cannot|unable to) find (?:my|the|his|her|their) words
+                    - (?:can'?t|cannot) get (?:my|the|his|her|their) words out
+                - text: &ONE_SIDED_NUMB
+                    - 'numb\w* (?:on|in|down|of) (?:the |my |his |her |their )?(?:left|right|one) (?:side|half)'
+                    - '(?:left|right|one)[- ]sided? (?:facial |face |arm |leg )?numb\w*'
+                    - '(?:left|right|one) (?:side|half) of (?:my |the |his |her |their )?(?:face|body) (?:is |was |goes |went |feels |gets |has gone )?numb\w*'
+                    - 'numbness (?:in|of|on) (?:one|my left|my right|the left|the right|his left|his right|her left|her right) (?:arm|leg|hand|cheek)'
+                    - '(?:arm|leg|hand|face) (?:went|is|feels|suddenly went|has gone|goes|gets) numb'
             - mention:
                 - 'sudden\w*'
                 - 'all of a sudden'
@@ -362,6 +387,7 @@ rules:
         - text: Numbness on the left side of my face came on slowly over months, not suddenly.
       unknown:
         - text: I have numbness on the right side of my face.
+        - text: I sometimes can't find my words when I am tired.
 
   - id: neuro.transient_one_sided_numbness
     area: brain_nerves
@@ -559,6 +585,7 @@ rules:
             - mention:
                 - 'both legs (?:are |feel |have gone )?(?:weak|numb)'
                 - '(?:weakness|numbness) in (?:both|my) legs'
+                - '(?:can''?t|cannot|unable to) (?:feel|move) (?:my|both|his|her|their) legs'
     unknown: saddle_bladder_symptoms
     rule_out_question: Do you have numbness around your genitals or bottom, any new problem controlling your bladder or bowels, or weakness or numbness in both legs?
     sources: [nhs_back_pain, nhs_sciatica]
@@ -566,6 +593,7 @@ rules:
       fires:
         - text: I have severe back pain and numbness around my bottom.
         - text: Lower back pain and since yesterday I can't control my bladder.
+        - text: I can't feel my legs and I wet myself, I have bad back pain.
       no_fire:
         - text: My back hurts after gardening. No numbness around the bottom or genitals. No trouble controlling my bladder or bowels. No weakness in my legs.
       unknown:
@@ -821,7 +849,8 @@ rules:
             - 'threw up'
         - any:
             - text:
-                - '(?:can''?t|cannot|unable to) keep (?:anything|fluids|water|food|drinks) down'
+                - '(?:can''?t|cannot|unable to) keep (?:any |anything|fluids|water|food|drinks)\w* ?(?:fluids |water |food |drinks )?down'
+                - '(?:keep|keeps|kept) (?:on )?(?:vomiting|being sick|throwing up)'
             - text:
                 - '(?:for|over|more than) (?:2|two|3|three|24|48) (?:days|hours)'
                 - '(?:won''?t|will not|does ?n''?t) stop'
@@ -830,6 +859,7 @@ rules:
     examples:
       fires:
         - text: I have been vomiting for 2 days and can't keep water down.
+        - text: I keep vomiting and can't keep any fluids down.
       no_fire:
         - text: I vomited once this morning and now I am drinking normally.
 
@@ -840,13 +870,14 @@ rules:
     fires:
       text:
         - yellow (?:skin|eyes)
-        - (?:skin|eyes|whites of (?:my |the |his |her )?eyes) (?:are |is |look |looks |turned |going |have gone )?yellow\w*
+        - (?:skin|eyes|whites of (?:my |the |his |her )?eyes)\W+(?:\w+\W+){0,3}yellow\w*
         - jaundice\w*
     rule_out_question: Have your skin or the whites of your eyes turned yellow?
     sources: [nhs_jaundice]
     examples:
       fires:
         - text: The whites of my eyes look yellow.
+        - text: My skin and eyes have turned yellow.
       no_fire:
         - text: My skin is a bit dry in winter.
 
@@ -1432,6 +1463,7 @@ rules:
       text:
         - overdos\w*
         - took (?:too many|a lot of|all (?:my|the|of my)|loads of|lots of) (?:pills|tablets|medicines?|painkillers)
+        - (?:took|taken|swallowed) (?:\d+|ten|twenty|thirty|forty|fifty|a (?:whole )?(?:box|packet|bottle) of) (?:\w+ ){0,2}(?:pills|tablets|capsules|painkillers)
         - swallowed (?:a |an |some )?(?:bleach|poison|chemicals?|batter(?:y|ies)|button batter\w*|cleaning \w+|antifreeze|a magnet|magnets)
         - (?<!food )poison(?:ed|ing|ous)?
         - drank (?:some |a lot of |the )?(?:bleach|antifreeze|chemicals?|cleaning \w+|weed ?killer)
@@ -1443,6 +1475,7 @@ rules:
       fires:
         - text: My toddler swallowed a button battery.
         - text: I took too many tablets an hour ago.
+        - text: I took 20 paracetamol tablets an hour ago.
       no_fire:
         - text: I think I have food poisoning from last night's dinner.
 
@@ -1799,7 +1832,7 @@ rules:
     fires:
       text:
         - new lump
-        - (?:found|noticed|feel|felt|have) a (?:hard |small |new )?lump
+        - (?:found|noticed|felt) a (?:hard |small |new )?lump
         - lump (?:in|on) (?:my |the |his |her )?(?:breast|neck|armpit|groin|testicle|testicles|throat)
         - lump (?:that )?(?:is )?(?:getting bigger|growing|won'?t go away)
         - (?:swelling|lump) that (?:won'?t|will not|does ?n'?t) go (?:away|down)
@@ -1810,6 +1843,7 @@ rules:
         - text: I found a lump in my breast last week.
       no_fire:
         - text: The swelling on my ankle went down after a day.
+        - text: I have a small lump on my back that has been the same for 10 years.
 
   - id: cancer.rectal_bleeding_with_bowel_change
     area: possible_cancer
@@ -1825,6 +1859,7 @@ rules:
         - any:
             - mention:
                 - 'chang\w* (?:in )?(?:my )?bowel (?:habits?|movements)'
+                - 'bowel (?:habits?|movements) (?:have |has )?(?:chang\w*|become \w+)'
                 - 'looser (?:poo|stools?)'
                 - 'diarrho?ea'
                 - 'more often'

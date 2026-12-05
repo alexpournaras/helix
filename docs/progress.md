@@ -6,8 +6,8 @@ live**. Fake-model tests guard regressions but are never proof.
 
 ## Left to do (M1)
 
-- [ ] 1H M1 gate: ≥ 5 full investigations, one per system (4 of 5: neurology, musculoskeletal, skin, respiratory),
-  then E5 *6 *25
+- [ ] 1H M1 gate: 5 of 5 full investigations done (neurology, musculoskeletal, skin, respiratory, cardiovascular).
+  Left: E5 *6 *25
 - [ ] Red-flag hypothesis for every fired emergency/urgent safety rule (`plan.*.v2`, 12-05). Built with tests. Left:
   live check on a case where such a rule fires *24
 - [ ] Stroke rule by onset (floor v3, 12-05). Merged with your approval. Left: live check on a numbness case *24
@@ -19,7 +19,6 @@ live**. Fake-model tests guard regressions but are never proof.
 - [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
 - [ ] B17.4 stage targets rewritten from the measured cases *23 *25
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
-- [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
 
 ## Waiting for live runs
@@ -29,7 +28,6 @@ only. The order is decided day by day.
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| 5th full investigation (cardiovascular `older-dizzy-standing` or digestive), 1M | ~0.5–0.8M | 1H |
 | A one-sided numbness case (like investigation 4), 1M | ~0.5–0.8M | stroke rule, red-flag hypothesis, grounding selection |
 | A case over 2.4M (e.g. 3M) across two quota days | 3M over 2 days | case limits |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
@@ -104,6 +102,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 - [x] Report PDF from the server (dark A4, cover helix, Open PDF) (12-04)
 - [x] Grounding sources take at most half the selection slots; a renamed complaint keeps its grounding (live 12-05) *25
 - [x] An empty grounding read is not shared with the research read (live 12-05, respiratory re-run) *25
+- [x] 1B review of the floor and the tinnitus pack for M1: agent review against sources and 153 phrases, approved by
+  you (12-05, decisions.md); a clinician review stays a prerequisite for real cases *26
 
 ### Live runs done
 | Date | Run | Tokens | Result |
@@ -133,6 +133,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-05 | 1H `skin.hand-dermatitis`, 1M limit, intake to report | 585k | `findings`, full report *25 |
 | 12-05 | 1H `respiratory.child-night-cough`, 1M limit, intake to report | 293k | `insufficient_evidence` (read bug, fixed) *25 |
 | 12-05 | 1H `respiratory.child-night-cough` re-run, 1M, 5 papers (fixes in) | 435k | `findings`, full report *25 |
+| 12-05 | 1H `cardiovascular.older-dizzy-standing`, 1M, 5 papers | 772k | `findings`, full report *25 |
 
 ## Notes
 
@@ -269,3 +270,11 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     Re-run (12-05, min 5 papers, `...child-night-cough-ws8661jo`): 435k, 11 min, `findings`; 5 papers (2 grounding,
     3 from the search), CICADA read in full this time; asthma/cough-variant asthma supported (moderate). Still open:
     the cough grounding gave no differential items (only management topics), so all 6 hypotheses were proposed.
+    Cardiovascular (12-05, `...older-dizzy-standing-s8r3ks_x`): 772k, 17 min, `findings`; 5 papers, all full text;
+    orthostatic hypotension first (good fit); safety `urgent` from the panel, no floor rule fired, so the red-flag
+    hypothesis check from safety findings was not exercised.
+26. Floor v4 and tinnitus pack v2 (12-05): no level changed; pattern fixes in `neuro.stroke_signs` (word-finding),
+    `lungs.new_exertional_breathlessness` and `cancer.new_lump` (must be new), `inj.poisoning_or_overdose`,
+    `cancer.rectal_bleeding_with_bowel_change`, `gut.jaundice`, `gut.persistent_vomiting`, `neuro.cauda_equina`;
+    pack: severe or uncontrolled vertigo only, "driving me crazy" removed. Battery: 96 phrases (7 problems) + 50
+    held-out (1 problem) + 7 pack phrases, all in `tests/test_research_floor_phrases.py`.

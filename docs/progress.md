@@ -26,7 +26,7 @@ live**. Fake-model tests guard regressions but are never proof.
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
-- [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems (16 across 11 systems, 12-01), ≥ 5 full investigations (one per system; 3 so far: neurology (1R.8 warm), musculoskeletal (12-04), skin (12-05, 1M); respiratory 12-05 to re-run after a fix), then E5 *6 *25
+- [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems (16 across 11 systems, 12-01), ≥ 5 full investigations (one per system; 4 so far: neurology (1R.8 warm), musculoskeletal (12-04), skin and respiratory (12-05, 1M)), then E5 *6 *25
 
 ## Waiting for live runs
 
@@ -128,6 +128,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-04 | Investigation 2: revise to finalize; review rerun with `critic.*.v2` | 65k; 12k | `safety_stop` (critic bug, fixed), then `findings`, full report *23 |
 | 12-05 | 1H `skin.hand-dermatitis`, 1M limit, intake to report | 585k | `findings`, full report *25 |
 | 12-05 | 1H `respiratory.child-night-cough`, 1M limit, intake to report | 293k | `insufficient_evidence` (read bug, fixed) *25 |
+| 12-05 | 1H `respiratory.child-night-cough` re-run, 1M, 5 papers (fixes in) | 435k | `findings`, full report *25 |
 
 ## Notes
 
@@ -261,3 +262,6 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     gave no differential items (all 6 hypotheses proposed). Fixed 12-05: relevance-first grounding selection
     (`grounding.select.v2`) and no sharing of an empty grounding read. Both cases used 30–60% of the 1M limit: at
     1M the case shape allows 3 papers and 1 round (B17.4 per-paper estimate is conservative; see the B17.4 item).
+    Re-run (12-05, min 5 papers, `...child-night-cough-ws8661jo`): 435k, 11 min, `findings`; 5 papers (2 grounding,
+    3 from the search), CICADA read in full this time; asthma/cough-variant asthma supported (moderate). Still open:
+    the cough grounding gave no differential items (only management topics), so all 6 hypotheses were proposed.

@@ -790,13 +790,14 @@ Note: `final_report`.
 - The hypothesis count is within limits; keys are unique; feature references exist.
 - Every case feature is either explained or listed as uncovered with a reason.
 - At least one red-flag hypothesis.
+- **Every serious safety finding has a red-flag hypothesis:** each floor or pack rule of level `emergency` or `urgent` that fired in the latest safety review is given to the planners as a safety finding, and some `red_flag` hypothesis names its ref in `safety_refs` (for the condition it points to, e.g. TIA or stroke for stroke signs). User edits are not held to this (decisions.md 2026-12-05).
 - **Every active `differential` knowledge item appears in the coverage list,** and every exclusion cites segments.
 - Hypotheses without a knowledge item are labelled `proposed`.
 - Any failed check triggers repair.
 
 **Saves.** Hypotheses, coverage, uncovered features. Note: `research_plan`.
 
-**Hypothesis fields.** `kind`: `red_flag` (serious, must be ruled out), `common` or `less_common`; `prior`: `high`, `moderate` or `low`; `item_id` is a differential item's `K{id}`. Origin: `knowledge` (from an item, named by the hypothesis or by its coverage decision), `proposed` (no item) or `user`.
+**Hypothesis fields.** `kind`: `red_flag` (serious, must be ruled out), `common` or `less_common`; `prior`: `high`, `moderate` or `low`; `item_id` is a differential item's `K{id}`; `safety_refs` are the safety findings a red-flag hypothesis answers. Origin: `knowledge` (from an item, named by the hypothesis or by its coverage decision), `proposed` (no item) or `user`.
 
 **Approval (`PUT /plan`).** The user may edit, add or retire hypotheses. The same checks apply (count, unique keys never reused, feature references), and removing the last red-flag hypothesis needs confirmation. A case feature that only a retired hypothesis explained becomes uncovered, and the retired hypothesis's knowledge items become `excluded` (by the user).
 

@@ -12,11 +12,13 @@ live**. Fake-model tests guard regressions but are never proof.
 - [ ] Emergency → stop with the red box and "continue the research" (12-04, decisions.md; crisis still stops). Built with
   tests. Left: live check, a synthetic emergency case continued to its report (the report opens with the emergency)
 - [ ] Investigation 4 review (12-05, decisions.md): grounding sources take at most half the selection slots; a renamed
-  complaint keeps its grounding. Built with tests. Left: live check on the next full case. Next from the same review:
-  emergency-level floor rules as red-flag hypotheses (TIA was missing), niche grounding sources, certainty from
-  guideline wording, repeated safety acknowledgements *24
-- [ ] Stroke rule `neuro.stroke_signs` fires on facial numbness with no onset (investigation 3, 12-04): draft an
-  onset-based version (sudden → emergency; unknown → rule-out question) for you to review and merge (knowledge file)
+  complaint keeps its grounding; every fired emergency/urgent safety rule needs a red-flag hypothesis (`plan.*.v2`).
+  Built with tests. Left: live check on the next full case. Still open from the same review: niche grounding
+  sources, certainty from guideline wording, repeated safety acknowledgements *24
+- [ ] Stroke rule `neuro.stroke_signs` (investigation 3/4): onset-based draft written 12-05, uncommitted, waiting for your
+  review and merge: FAST signs stay emergency; one-sided numbness is emergency only when sudden or recent (NHS: signs
+  in the last 24 hours, call 999), else the rule is unknown and asks; new `neuro.transient_one_sided_numbness`
+  (urgent, NHS TIA page: passed symptoms → urgent GP appointment); source `nhs_tia` added and checked; floor v3
 - [x] Report PDF (12-04): Download PDF builds a designed dark A4 PDF on the server from the report Markdown
   (reportlab + markdown-it-py), cover with figures, red emergency box, cards with assessment pills, page numbers; the
   dashboard helix (the DnaHelix component, still, captured as images: docs/pdf-art.md) top right of the cover and

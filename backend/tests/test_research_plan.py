@@ -201,6 +201,59 @@ class PlanFlowTests(PlanBase):
         self.assertEqual(inv["waiting_for"], "plan_approval")
         self.assertIn("red_flag hypothesis is required", self.models.users["Plan"][-1])
 
+    def add_safety_review(self, hits):
+        with self.db.tx() as conn:
+            self.db.insert(conn, "safety_reviews", {"investigation_id": self.inv_id, "brief_version": 1,
+                                                    "knowledge_version": 1, "rule_hits": hits, "level": "emergency"})
+
+    async def test_every_serious_safety_rule_that_fired_needs_a_red_flag_hypothesis(self):
+        # 12-04 live (investigation 4): the floor's stroke rule made the case an emergency, but the plan's only
+        # red-flag hypothesis was "cerebral ischaemia from localized scleroderma"; TIA was not a hypothesis.
+        self.add_safety_review([
+            {"ref": "rule:neuro.stroke_signs", "level": "emergency", "title": "Signs of a stroke", "state": "true"},
+            {"ref": "rule:neuro.transient_one_sided_numbness", "level": "urgent", "title": "Comes and goes",
+             "state": "unknown"},  # not fired: no requirement
+            {"ref": "rule:ent.pulsatile_tinnitus", "level": "routine_review", "title": "Pulsatile", "state": "true"}])
+        seen = {}
+
+        def planner(request, family):  # the first answer names no safety finding
+            seen[family] = seen.get(family, 0) + 1
+            out = base_plan()
+            if seen[family] > 1:
+                out["hypotheses"][0]["safety_refs"] = ["rule:neuro.stroke_signs"]
+            return out
+
+        def cons(request):
+            out = self.models.covering(request)
+            out["hypotheses"][0]["safety_refs"] = ["rule:neuro.stroke_signs"]
+            return out
+        self.models.planner, self.models.consolidate = planner, cons
+        inv = await self.start()
+        self.assertEqual(seen, {"openai": 2, "anthropic": 2})
+        self.assertIn("rule:neuro.stroke_signs", self.models.users["Plan"][-1])
+        self.assertIn("needs a red_flag hypothesis", self.models.users["Plan"][-1])
+        first = self.models.users["Plan"][0]
+        self.assertIn('"safety_findings"', first)
+        self.assertIn("Signs of a stroke", first)
+        self.assertNotIn("rule:ent.pulsatile_tinnitus", first)  # routine review: no requirement
+        self.assertNotIn("rule:neuro.transient_one_sided_numbness", first)
+        self.assertEqual(inv["waiting_for"], "plan_approval")
+        ev = self.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'plan'", (self.inv_id,))
+        self.assertEqual(ev["data"]["safety_findings"], 1)
+
+    def test_a_safety_ref_must_be_on_a_red_flag_hypothesis_and_known(self):
+        h = [Hypothesis.model_validate(hyp("raised_pressure", "red_flag")),
+             Hypothesis.model_validate(hyp("tension", safety_refs=["rule:a"]))]
+        kw = {"feature_keys": {"afternoon_headache"}, "item_refs": set(), "lim": (1, 5)}
+        with self.assertRaisesRegex(ValueError, "rule:a needs a red_flag hypothesis"):
+            P.check_hypotheses(h, [], safety_refs={"rule:a"}, **kw)
+        h[1] = Hypothesis.model_validate(hyp("tension", safety_refs=["rule:zzz"]))
+        with self.assertRaisesRegex(ValueError, "rule:zzz is not a safety finding"):
+            P.check_hypotheses(h, [], **kw)
+        h[0] = Hypothesis.model_validate(hyp("raised_pressure", "red_flag", safety_refs=["rule:a"]))
+        h[1] = Hypothesis.model_validate(hyp("tension"))
+        P.check_hypotheses(h, [], safety_refs={"rule:a"}, **kw)
+
     async def test_one_planner_failing_reduces_independence(self):
         def planner(request, family):
             if family == "anthropic":

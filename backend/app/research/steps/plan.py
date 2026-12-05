@@ -25,8 +25,9 @@ from ..pipeline import StageContext, StageDef, StepDef, Wait
 from ..schemas import CaseBrief, ConsolidatedPlan, Hypothesis, Plan
 from . import safety
 
-GENERATE_VERSION = "plan.generate.v1"
-CONSOLIDATE_VERSION = "plan.consolidate.v1"
+GENERATE_VERSION = "plan.generate.v2"
+CONSOLIDATE_VERSION = "plan.consolidate.v2"
+SERIOUS = ("emergency", "urgent")
 
 
 # ---------- inputs ----------
@@ -51,13 +52,26 @@ def red_flag_items(conn: sqlite3.Connection, investigation_id: int, kv: int) -> 
     return list(dict.fromkeys(r["text"] for r in rows))
 
 
+def safety_findings(conn: sqlite3.Connection, investigation_id: int) -> list[dict]:
+    """The serious safety rules (emergency or urgent) that fired in the latest safety review: each needs a red-flag
+    hypothesis (12-04 live, investigation 4: TIA was missing from an emergency case's plan)."""
+    row = conn.execute("SELECT rule_hits FROM safety_reviews WHERE investigation_id = ? ORDER BY id DESC LIMIT 1",
+                       (investigation_id,)).fetchone()
+    hits = (_decode(row)["rule_hits"] or []) if row else []
+    out: dict[str, dict] = {}
+    for h in hits:
+        if h.get("state") == "true" and h.get("level") in SERIOUS and h.get("ref"):
+            out.setdefault(h["ref"], {"ref": h["ref"], "level": h["level"], "title": h.get("title") or ""})
+    return list(out.values())
+
+
 def limits(settings: dict) -> tuple[int, int]:
     cfg = {"min_hypotheses": 5, "max_hypotheses": 14, **((settings or {}).get("plan") or {})}
     return int(cfg["min_hypotheses"]), int(cfg["max_hypotheses"])
 
 
 def material(brief: CaseBrief, segs: list[dict], items: list[dict], red_flags: list[str], lim: tuple[int, int],
-             plans: list[Plan] | None = None) -> str:
+             plans: list[Plan] | None = None, findings: list[dict] | None = None) -> str:
     body: dict[str, Any] = {
         "brief": brief.model_dump(mode="json", exclude_none=True, exclude={"case_features"}),
         "case_features": [{"key": f.key, "text": f.text} for f in brief.case_features],
@@ -65,6 +79,7 @@ def material(brief: CaseBrief, segs: list[dict], items: list[dict], red_flags: l
         "differential_items": [{"item": i["ref"], "text": i["text"], "key_features": i["key_features"],
                                 "population": i["population"]} for i in items],
         "red_flags": red_flags,
+        "safety_findings": findings or [],
         "hypotheses": {"min": lim[0], "max": lim[1]},
     }
     if plans is not None:
@@ -75,8 +90,10 @@ def material(brief: CaseBrief, segs: list[dict], items: list[dict], red_flags: l
 # ---------- checks ----------
 
 def check_hypotheses(hyps: list[Hypothesis], uncovered: list[str], *, feature_keys: set[str], item_refs: set[str],
-                     lim: tuple[int, int], every_feature: bool = True, red_flag: bool = True) -> None:
-    """The B8.6 checks shared by planners, consolidation and user edits. `uncovered` are feature keys.
+                     lim: tuple[int, int], every_feature: bool = True, red_flag: bool = True,
+                     safety_refs: set[str] | frozenset = frozenset()) -> None:
+    """The B8.6 checks shared by planners, consolidation and user edits. `uncovered` are feature keys;
+    `safety_refs` are the serious safety findings that each need a red-flag hypothesis naming them.
     Raises ValueError (→ repair)."""
     if not lim[0] <= len(hyps) <= lim[1]:
         raise ValueError(f"the plan needs {lim[0]} to {lim[1]} hypotheses, not {len(hyps)}")
@@ -98,17 +115,29 @@ def check_hypotheses(hyps: list[Hypothesis], uncovered: list[str], *, feature_ke
         raise ValueError(f"case features neither explained nor listed as uncovered: {', '.join(missing)}")
     if red_flag and not any(h.kind == "red_flag" for h in hyps):
         raise ValueError("at least one red_flag hypothesis is required")
+    for h in hyps:
+        unknown = [r for r in h.safety_refs if r not in safety_refs]
+        if unknown:
+            raise ValueError(f"{h.key}: {', '.join(unknown)} is not a safety finding in the material")
+    answered = {r for h in hyps if h.kind == "red_flag" for r in h.safety_refs}
+    for ref in sorted(set(safety_refs) - answered):
+        raise ValueError(f"safety finding {ref} needs a red_flag hypothesis for the serious condition it points to, "
+                         f"with {ref} in its safety_refs")
 
 
-def planner_validator(feature_keys: set[str], item_refs: set[str], lim: tuple[int, int]):
+def planner_validator(feature_keys: set[str], item_refs: set[str], lim: tuple[int, int],
+                      safety_refs: set[str] | frozenset = frozenset()):
     def check(p: Plan) -> None:
-        check_hypotheses(p.hypotheses, [u.key for u in p.uncovered_features], feature_keys=feature_keys, item_refs=item_refs, lim=lim)
+        check_hypotheses(p.hypotheses, [u.key for u in p.uncovered_features], feature_keys=feature_keys,
+                         item_refs=item_refs, lim=lim, safety_refs=safety_refs)
     return check
 
 
-def consolidation_validator(feature_keys: set[str], item_refs: set[str], seg_ids: set[str], lim: tuple[int, int]):
+def consolidation_validator(feature_keys: set[str], item_refs: set[str], seg_ids: set[str], lim: tuple[int, int],
+                            safety_refs: set[str] | frozenset = frozenset()):
     def check(p: ConsolidatedPlan) -> None:
-        check_hypotheses(p.hypotheses, [u.key for u in p.uncovered_features], feature_keys=feature_keys, item_refs=item_refs, lim=lim)
+        check_hypotheses(p.hypotheses, [u.key for u in p.uncovered_features], feature_keys=feature_keys,
+                         item_refs=item_refs, lim=lim, safety_refs=safety_refs)
         keys = {h.key for h in p.hypotheses}
         seen: set[str] = set()
         for c in p.knowledge_coverage:
@@ -142,6 +171,7 @@ async def run(tc) -> Any:
         segs = safety.segments(conn, inv["id"])
         items = differential_items(conn, inv["id"], kv)
         flags = red_flag_items(conn, inv["id"], kv)
+        findings = safety_findings(conn, inv["id"])
     if found is None:
         raise RuntimeError("the plan needs a case brief")
     brief_version, brief = found
@@ -150,10 +180,11 @@ async def run(tc) -> Any:
     feature_keys = {f.key for f in brief.case_features}
     item_refs = {i["ref"] for i in items}
     seg_ids = {s["seg_id"] for s in segs}
+    finding_refs = {f["ref"] for f in findings}
     ctx = tc.services.with_task(task_id=tc.task["id"], step="plan", investigation_id=inv["id"])
     gen_system = llm.prompt(GENERATE_VERSION)
-    gen_material = material(brief, segs, items, flags, lim)
-    check = planner_validator(feature_keys, item_refs, lim)
+    gen_material = material(brief, segs, items, flags, lim, findings=findings)
+    check = planner_validator(feature_keys, item_refs, lim, finding_refs)
     planners = int(((settings.get("ensembles") or {}).get("planners")) or 2)
     if planners <= 1:
         m = await ensemble.single(ctx, "plan", Plan, gen_system, gen_material, prompt_version=GENERATE_VERSION,
@@ -165,8 +196,9 @@ async def run(tc) -> Any:
         plans, independence = result.values, result.independence
     con = await ensemble.single(
         ctx, "plan.consolidate", ConsolidatedPlan, llm.prompt(CONSOLIDATE_VERSION),
-        material(brief, segs, items, flags, lim, plans=plans),  # type: ignore[arg-type]
-        prompt_version=CONSOLIDATE_VERSION, validate=consolidation_validator(feature_keys, item_refs, seg_ids, lim))
+        material(brief, segs, items, flags, lim, plans=plans, findings=findings),  # type: ignore[arg-type]
+        prompt_version=CONSOLIDATE_VERSION,
+        validate=consolidation_validator(feature_keys, item_refs, seg_ids, lim, finding_refs))
     final: ConsolidatedPlan = con.value  # type: ignore[assignment]
     by_ref = {i["ref"]: i["id"] for i in items}
 
@@ -206,6 +238,7 @@ async def run(tc) -> Any:
             "segment": seg, "brief_version": brief_version, "knowledge_version": kv, "planners": len(plans),
             "independence": independence, "hypotheses": len(final.hypotheses),
             "red_flag": sum(1 for h in final.hypotheses if h.kind == "red_flag"),
+            "safety_findings": len(findings),
             "proposed": sum(1 for h in final.hypotheses if not (h.item_id or cover_item.get(h.key))),
             "covered": sum(1 for c in final.knowledge_coverage if c.decision == "hypothesis"),
             "excluded": sum(1 for c in final.knowledge_coverage if c.decision == "excluded"),

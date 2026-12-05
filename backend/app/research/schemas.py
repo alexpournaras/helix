@@ -337,6 +337,8 @@ class Hypothesis(_Out):
     discriminators: list[str] = Field(default_factory=list, max_length=8)  # what would tell it apart
     prior: Literal["high", "moderate", "low"]
     prior_reason: str = Field(default="", max_length=500)
+    # refs of the serious safety findings (fired floor or pack rules, `rule:…`) this red-flag hypothesis answers
+    safety_refs: list[str] = Field(default_factory=list, max_length=6)
 
 
 class UncoveredFeature(_Out):

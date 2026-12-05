@@ -909,7 +909,8 @@ multi_query = min(1, (n_queries − 1)/3); seed or grounding source +0.1; popula
 
 - **Eligible:** not excluded, relevance ≥ 2, not already selected.
 - **Count:** `n = min(max_fulltext_papers_per_round, max_total_papers − selected)`.
-- **Quota pass, round-robin:** each hypothesis below 3 papers takes its best paper. Grounding sources relevant to a hypothesis are always selected.
+- **Grounding sources first:** grounding sources relevant to a hypothesis are selected first, in at most half the round's slots (at least one), so the screened abstracts always get the rest (decisions.md 2026-12-05).
+- **Quota pass, round-robin:** each hypothesis below 3 papers takes its best paper.
 - **Fill pass:** by score. When two scores are within 0.05, prefer full text (disclosed in the report).
 - **Unmet quotas** are recorded.
 - **Replacement mode** for failed fetches.
@@ -1690,6 +1691,7 @@ Guideline knowledge depends on the complaint and the population, not on the pers
 - **Invalidation:** any version in the key changes → a miss. `npm run research:doctor -- --clear-knowledge-cache` clears it, and the doctor shows the cache size and the oldest entry; the API endpoint `POST /api/research/knowledge/cache/clear` comes with the research API (1G).
 - **Curated pack first:** a complaint with a reviewed pack still runs grounding (B7.3), but only once per key thanks to the cache.
 - **The Knowledge tab** shows "reused from an earlier grounding on <date>" for reused items.
+- **Renamed complaint:** within one investigation, a complaint whose MeSH descriptors include the descriptor of an earlier `ok` (or searched `gap`) grounding run for the same population is covered by that run: the stage records a `grounding_runs` row for the new key (same sources, status and knowledge version) and an event `grounding covered`, with no task and no new knowledge version. A budget gap or a failed run covers nothing (decisions.md 2026-12-05).
 
 ### B17.7 What `budget` gives up, and how that is checked
 

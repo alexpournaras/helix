@@ -347,6 +347,23 @@ class SelectionTests(SearchBase):
                                                                         "full_text_tiebreak": 0.0})
         self.assertEqual([r for _, r in got], ["grounding source", "quota:a", "score"])
 
+    def test_grounding_sources_take_at_most_half_the_slots(self):
+        # 12-04 live (investigation 4, 3 slots): the 4 grounding sources took every slot and more (4 selected), so
+        # the 138 screened abstracts gave no new paper.
+        def g(i, score, keys):
+            return {"id": i, "score": score, "hypothesis_keys": keys, "full_text_likely": 1, "found_via": "grounding"}
+        pool = [g(11, .95, ["a"]), g(12, .94, ["b"]), g(13, .93, ["a"]), g(14, .92, ["c"]), *self.pool()]
+        cfg = {"min_papers_per_hypothesis": 1, "full_text_tiebreak": 0.05}
+        got = SC.plan_selection(pool, ["a", "b", "c"], {}, 3, cfg)
+        self.assertEqual(len(got), 3)
+        self.assertEqual([r for _, r in got].count("grounding source"), 1)
+        got = SC.plan_selection(pool, ["a", "b", "c"], {}, 8, cfg)
+        self.assertEqual([r for _, r in got].count("grounding source"), 4)
+        self.assertEqual(len(got), 8)
+        got = SC.plan_selection(pool, ["a"], {}, 1, cfg)
+        self.assertEqual([(c["id"], r) for c, r in got], [(11, "grounding source")])
+        self.assertEqual(SC.plan_selection(pool, ["a"], {}, 0, cfg), [])
+
     async def test_select_then_fetch_with_a_replacement(self):
         self.sources.by_source = {"europepmc": [art(i) for i in range(1, 6)], "pubmed": []}  # 4 slots, 5 papers
         self.sources.fail_fetch = {"1"}

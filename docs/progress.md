@@ -11,6 +11,10 @@ live**. Fake-model tests guard regressions but are never proof.
   end to end (≤ 1M tokens), and later one case over 2.4M across two quota days (rounds 3+ not run live yet)
 - [ ] Emergency → stop with the red box and "continue the research" (12-04, decisions.md; crisis still stops). Built with
   tests. Left: live check, a synthetic emergency case continued to its report (the report opens with the emergency)
+- [ ] Investigation 4 review (12-05, decisions.md): grounding sources take at most half the selection slots; a renamed
+  complaint keeps its grounding. Built with tests. Left: live check on the next full case. Next from the same review:
+  emergency-level floor rules as red-flag hypotheses (TIA was missing), niche grounding sources, certainty from
+  guideline wording, repeated safety acknowledgements *24
 - [ ] Stroke rule `neuro.stroke_signs` fires on facial numbness with no onset (investigation 3, 12-04): draft an
   onset-based version (sudden → emergency; unknown → rule-out question) for you to review and merge (knowledge file)
 - [x] Report PDF (12-04): Download PDF builds a designed dark A4 PDF on the server from the report Markdown
@@ -236,3 +240,13 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     only the changed sections and raised `missing_medical_attention` with the medical_attention section out of view
     (decisions.md 12-04: recheck critics see the whole report, `critic.*.v2`). Review rerun: `findings`, full report,
     report Note pinned. Also lost 25.9k to a spurious dev-launcher restart mid-call (fixed, decisions.md 12-04).
+24. Investigation 4 (12-04, synthetic `Numbness vol2`, 1M limit, emergency continued): 719k tokens, $1.62,
+    `findings`, full report kind with the compact banner. Findings: (1) 4 papers read for 3 slots, all of them the
+    grounding sources, so 26 queries and 138 screened abstracts added nothing (fixed 12-05); (2) grounding for facial
+    numbness picked a localized-scleroderma systematic review, so 4 of 8 hypotheses are scleroderma and TIA is not a
+    hypothesis although the safety review rated the case an emergency; the sleep grounding picked a shift-work
+    guideline (shift questions asked without any shift work); (3) the brief update renamed both complaints and the
+    regrounding was budget-skipped, so the report said no guideline grounding was found (fixed 12-05); (4) insomnia
+    rated `supported, moderate` while the guideline states low certainty (final check R62 caught it, it stayed);
+    (5) the emergency was acknowledged 4 times and the safety panel's rule-out questions came twice under other keys
+    (`face_droop`/`facial_droop`, `arm_leg_weakness`/`arm_or_leg_weakness`).

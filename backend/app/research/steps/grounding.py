@@ -891,6 +891,22 @@ def wanted(inv: dict, settings: dict) -> list[tuple[str, str]]:
     return [(c["key"], pop) for c in (inv.get("complaints") or [])[:int(cfg["max_complaints"])]]  # chief first
 
 
+def covering_run(conn: sqlite3.Connection, inv: dict, key: str, population: str) -> dict | None:
+    """An earlier grounding run of this investigation for the same complaint under another key: a brief update may
+    rename a complaint (12-04 live: right_facial_numbness → facial_numbness) while its MeSH descriptors stay. A run
+    matches when its descriptor is one of the complaint's and the population is the same; a budget gap or a failed
+    run covers nothing (the complaint may still get its own grounding)."""
+    complaint = complaint_of(inv, key)
+    uis = [m["ui"] for m in (complaint or {}).get("mesh") or []]
+    if not uis:
+        return None
+    row = conn.execute(
+        f"SELECT * FROM grounding_runs WHERE investigation_id = ? AND population = ? AND complaint_key != ? AND "
+        f"status IN ('ok', 'gap') AND COALESCE(gap_reason, '') != ? AND mesh_ui IN ({','.join('?' * len(uis))}) "
+        f"ORDER BY id LIMIT 1", (inv["id"], population, key, BUDGET_GAP, *uis)).fetchone()
+    return dict(row) if row else None
+
+
 def stage() -> StageDef:
     def on_enter(sc: StageContext) -> None:
         pending = []
@@ -898,6 +914,18 @@ def stage() -> StageDef:
         for key, pop in wanted(sc.inv, sc.settings):
             if sc.conn.execute("SELECT 1 FROM grounding_runs WHERE investigation_id = ? AND complaint_key = ? "
                                "AND population = ?", (sc.id, key, pop)).fetchone():
+                continue
+            prior = covering_run(sc.conn, sc.inv, key, pop)
+            if prior is not None:
+                # Same complaint, new key: its knowledge items are already in the case; record the coverage, no task.
+                sc.conn.execute(
+                    "INSERT OR IGNORE INTO grounding_runs (investigation_id, complaint_key, mesh_ui, population, "
+                    "queries, candidate_ids, selected_ids, status, gap_reason, knowledge_version, reused_from) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (sc.id, key, prior["mesh_ui"], pop, prior["queries"], prior["candidate_ids"], prior["selected_ids"],
+                     prior["status"], prior["gap_reason"], prior["knowledge_version"], prior["reused_from"]))
+                sc.event("grounding", "covered",
+                         data={"complaint": key, "covered_by": prior["complaint_key"], "population": pop})
                 continue
             skipped = sc.conn.execute("SELECT 1 FROM research_tasks WHERE investigation_id = ? AND key = ? AND "
                                       "status = 'skipped'", (sc.id, f"ground:{key}:{pop}")).fetchone()

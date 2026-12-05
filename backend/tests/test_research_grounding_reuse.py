@@ -133,6 +133,38 @@ class ReuseTests(GroundingBase):
         self.assertIsNotNone(run["reused_from"])
         self.assertEqual(len(self.grounding_calls()), 0)
 
+    async def test_a_renamed_complaint_keeps_its_grounding_in_the_same_investigation(self):
+        # 12-04 live (investigation 4): the brief update renamed right_facial_numbness to facial_numbness (same MeSH
+        # descriptor); grounding queued a new task for it, the case budget skipped it, and the report said "no
+        # guideline grounding was found" although the k1 items were there.
+        inv = self.seed(complaints=(TINNITUS,))
+        await self.run_inv(inv)
+        renamed = dict(TINNITUS, key="ringing_left_ear", text="Ringing in the left ear")
+        with self.db.tx() as conn:
+            self.db.update_investigation(inv, conn=conn, status="active", waiting_for=None, stage="grounding", complaints=[renamed])
+        await self.run_inv(inv)
+        tasks = self.db.query("SELECT key FROM research_tasks WHERE investigation_id = ? AND step = 'ground'", (inv,))
+        self.assertEqual([t["key"] for t in tasks], [f"ground:{TINNITUS['key']}:general"])  # no second task
+        runs = {r["complaint_key"]: r for r in self.db.query(
+            "SELECT * FROM grounding_runs WHERE investigation_id = ?", (inv,))}
+        first, covered = runs[TINNITUS["key"]], runs["ringing_left_ear"]
+        self.assertEqual((covered["status"], covered["gap_reason"]), (first["status"], first["gap_reason"]))
+        self.assertEqual(covered["selected_ids"], first["selected_ids"])
+        self.assertEqual(covered["knowledge_version"], first["knowledge_version"])  # no new knowledge version
+        ev = self.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'grounding' AND "
+                         "message = 'covered'", (inv,))
+        self.assertEqual(ev["data"], {"complaint": "ringing_left_ear", "covered_by": TINNITUS["key"],
+                                      "population": "general"})
+
+    async def test_a_different_complaint_is_not_covered(self):
+        inv = self.seed(complaints=(TINNITUS,))
+        await self.run_inv(inv)
+        with self.db.tx() as conn:
+            self.db.update_investigation(inv, conn=conn, status="active", waiting_for=None, stage="grounding", complaints=[TINNITUS, DIZZY])
+        await self.run_inv(inv)
+        tasks = self.db.query("SELECT key FROM research_tasks WHERE investigation_id = ? AND step = 'ground'", (inv,))
+        self.assertIn(f"ground:{DIZZY['key']}:general", [t["key"] for t in tasks])
+
     async def test_cache_holds_no_case_text_and_survives_deletion(self):
         inv = self.seed()
         await self.run_inv(inv)

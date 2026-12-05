@@ -227,7 +227,12 @@ def plan_selection(pool: list[dict], hyp_keys: list[str], have: dict[str, int], 
         taken.add(c["id"])
         for k in c["hypothesis_keys"]:
             have[k] = have.get(k, 0) + 1
-    for c in pool:  # grounding sources relevant to a hypothesis are always selected
+    # Grounding sources relevant to a hypothesis first, but in at most half the slots (at least one): 12-04 live,
+    # 3 slots, 4 grounding sources took them all and the screened abstracts gave no new paper.
+    grounding_slots = min(n, max(1, n // 2))
+    for c in pool:
+        if len(chosen) >= grounding_slots:
+            break
         if c["found_via"] == "grounding" and c["hypothesis_keys"]:
             take(c, "grounding source")
     quota = int(cfg["min_papers_per_hypothesis"])

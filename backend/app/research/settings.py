@@ -593,7 +593,7 @@ def deep_merge(base: dict, overlay: dict) -> dict:
 # Measured on investigation 2 (knee-runner, 2.10M, 16 papers): intake + grounding + plan + screen ≈ 350k (450k
 # with margin for a new complaint), read + verify + assess ≈ 95k per paper, report ≈ 210k (250k with margin).
 # At 2.4M these give the B17.4 shape exactly: 16 papers (10 + 6), reserves 650k + 144k, read 650k, screen 200k.
-SHAPE = {"fixed": 450_000, "report": 250_000, "per_paper": 95_000, "retry_share": 0.0625, "min_papers": 3,
+SHAPE = {"fixed": 450_000, "report": 250_000, "per_paper": 95_000, "retry_share": 0.0625, "min_papers": 5,
          "max_papers": 200, "round1_share": 0.6, "papers_per_extra_round": 24, "max_rounds": 5,
          "finalization_per_paper": 25_000, "read_per_paper": 65_000, "screen_per_paper": 20_000,
          "abstracts_round1": 30, "wall_minutes_at_2_4m": 240, "usd_per_million": 2.25}

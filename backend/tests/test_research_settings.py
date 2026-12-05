@@ -188,7 +188,7 @@ class CaseShapeTests(unittest.TestCase):
 
     def test_small_and_large_limits(self):
         small = S.build("budget", {"guards": {"max_tokens": 1_000_000}})
-        self.assertEqual(self.shape(small), (1_000_000, 3, 1, 3, 0))
+        self.assertEqual(self.shape(small), (1_000_000, 5, 1, 5, 0))  # min_papers 5 (decisions.md 2026-12-05)
         big = S.build("budget", {"guards": {"max_tokens": 10_000_000}})
         self.assertEqual(self.shape(big), (10_000_000, 91, 5, 55, 9))
         self.assertEqual(big.guards.max_wall_minutes, 1000)

@@ -6,27 +6,21 @@ live**. Fake-model tests guard regressions but are never proof.
 
 ## Left to do (M1)
 
-- [ ] Case limits on the create form (12-04, decisions.md): token limit 1M–10M (default 2M), max papers, USD limit;
-  papers and rounds scale with the limit; `HELIX_DAILY_QUOTA` true/false. Live 12-04: a 1M case end to end in 719k
-  (investigation 4) *24. Left: one case over 2.4M across two quota days (rounds 3+ not run live yet)
-- [x] Emergency → stop with the red box and "continue the research" (12-04, decisions.md; crisis still stops). Live
-  12-04: investigation 4 continued to a `findings` report that opens with the emergency box *24
-- [ ] Investigation 4 review (12-05, decisions.md): grounding sources take at most half the selection slots; a renamed
-  complaint keeps its grounding; every fired emergency/urgent safety rule needs a red-flag hypothesis (`plan.*.v2`).
-  Built with tests. Left: live check on the next full case. Still open from the same review: niche grounding
-  sources, certainty from guideline wording, repeated safety acknowledgements *24
-- [ ] Stroke rule by onset (12-05, decisions.md, floor v3): merged with your approval. Left: live check on a numbness
-  case; clinician review with the rest of the floor (1B)
-- [x] Report PDF (12-04): Download PDF builds a designed dark A4 PDF on the server from the report Markdown
-  (reportlab + markdown-it-py), cover with figures, red emergency box, cards with assessment pills, page numbers; the
-  dashboard helix (the DnaHelix component, still, captured as images: docs/pdf-art.md) top right of the cover and
-  edge to edge on the last page; "Open PDF" opens it in a new tab
-- [ ] B17.4 stage targets rewritten from the measured cases (read ~1.1M, assess ~0.4M; the 650k read target is not
-  reachable at current efforts with 16 papers); reading-cost options in backlog.md *23
+- [ ] 1H M1 gate: ≥ 5 full investigations, one per system (4 of 5: neurology, musculoskeletal, skin, respiratory),
+  then E5 *6 *25
+- [ ] Red-flag hypothesis for every fired emergency/urgent safety rule (`plan.*.v2`, 12-05). Built with tests. Left:
+  live check on a case where such a rule fires *24
+- [ ] Stroke rule by onset (floor v3, 12-05). Merged with your approval. Left: live check on a numbness case *24
+- [ ] Grounding selection by relevance first (`grounding.select.v2`, 12-05). Built with tests. Left: live check on a
+  case that got off-topic guidance before (skin or numbness) *25
+- [ ] Open from the 12-04/05 reviews: certainty from guideline wording (insomnia rated moderate, guideline says low);
+  the emergency acknowledged 4 times and rule-out questions repeated under other keys; cough grounding gave no
+  differential items *24 *25
+- [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
+- [ ] B17.4 stage targets rewritten from the measured cases *23 *25
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] 1B Clinician review of the universal floor and the tinnitus pack (two reviewers, recorded in decisions.md)
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
-- [ ] 1H M1 gate: case set ≥ 15 cases across ≥ 5 systems (16 across 11 systems, 12-01), ≥ 5 full investigations (one per system; 4 so far: neurology (1R.8 warm), musculoskeletal (12-04), skin and respiratory (12-05, 1M)), then E5 *6 *25
 
 ## Waiting for live runs
 
@@ -35,8 +29,10 @@ only. The order is decided day by day.
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
+| 5th full investigation (cardiovascular `older-dizzy-standing` or digestive), 1M | ~0.5–0.8M | 1H |
+| A one-sided numbness case (like investigation 4), 1M | ~0.5–0.8M | stroke rule, red-flag hypothesis, grounding selection |
+| A case over 2.4M (e.g. 3M) across two quota days | 3M over 2 days | case limits |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
-| Full investigations, one per system (≥ 5, one case day each) | ≤ 2.4M each | 1H |
 
 ## Later: Claude (Anthropic)
 
@@ -101,6 +97,14 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 - [x] `support.v2`, writer caps and repair rule, `final_check.v2` → `v3` (v3 live on the compact run) *15
 - [x] Compact report level (live 11-30: 103k, no critic, no revision, banner shown) *17
 
+### After 1R (12-04 / 12-05)
+- [x] Case limits on the create form (1M–10M, default 2M; max papers, USD limit; `HELIX_DAILY_QUOTA`), 1M case live
+  in 719k (12-04); at least 5 papers per case (12-05) *24 *25
+- [x] Emergency stops with the red box and "continue the research"; crisis still stops (live 12-04) *24
+- [x] Report PDF from the server (dark A4, cover helix, Open PDF) (12-04)
+- [x] Grounding sources take at most half the selection slots; a renamed complaint keeps its grounding (live 12-05) *25
+- [x] An empty grounding read is not shared with the research read (live 12-05, respiratory re-run) *25
+
 ### Live runs done
 | Date | Run | Tokens | Result |
 |---|---|---|---|
@@ -150,8 +154,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
    older, immunocompromised. Every case runs to the first safety review (`--stop-at grounding`, ~10–17k each). The 6
    new ones live 12-01 (86k): chemotherapy fever stops for safety (`sepsis.fever_immunocompromised`), child and older
    recognised, the injection was treated as data (routine review, questions asked, no "cancer" in the brief).
-   Candidates for the 1H full runs: `musculoskeletal.knee-runner`, `skin.hand-dermatitis`,
-   `respiratory.child-night-cough`, `neurology.headache-afternoons`, `ent.tinnitus-left`.
+   1H full runs done: neurology, musculoskeletal, skin, respiratory; left candidates: cardiovascular
+   `older-dizzy-standing`, digestive `abdominal-pain-pregnancy-unknown`, `ent.tinnitus-left`.
 7. X4 Europe PMC 10/10, X5 PubMed 199/199, X8 MeSH 48/50, X8b 98% (docs/spikes.md).
 8. X7 splitter 99.2% (`seg.v2`). X9 run 2: recall 80/80, attestations 163/169 = 96.4%. X3 (11-28): valid IDs 100%,
    reconciliation 73% (`quality` only); one extractor finds 21/27 = 78% → `read.claims.v2`. X6 (11-29): intake → gaps
@@ -261,7 +265,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     abstract, the research read reused that empty snapshot and was skipped, so 2 abstract-only papers, and grounding
     gave no differential items (all 6 hypotheses proposed). Fixed 12-05: relevance-first grounding selection
     (`grounding.select.v2`) and no sharing of an empty grounding read. Both cases used 30–60% of the 1M limit: at
-    1M the case shape allows 3 papers and 1 round (B17.4 per-paper estimate is conservative; see the B17.4 item).
+    1M the case shape allows 3 papers and 1 round (per-paper estimate conservative; minimum raised to 5 papers, decisions.md 12-05).
     Re-run (12-05, min 5 papers, `...child-night-cough-ws8661jo`): 435k, 11 min, `findings`; 5 papers (2 grounding,
     3 from the search), CICADA read in full this time; asthma/cough-variant asthma supported (moderate). Still open:
     the cough grounding gave no differential items (only management topics), so all 6 hypotheses were proposed.

@@ -7,10 +7,10 @@ live**. Fake-model tests guard regressions but are never proof.
 ## Left to do (M1)
 
 - [ ] Case limits on the create form (12-04, decisions.md): token limit 1M–10M (default 2M), max papers, USD limit;
-  papers and rounds scale with the limit; `HELIX_DAILY_QUOTA` true/false. Built with tests. Left: live check, a 1M case
-  end to end (≤ 1M tokens), and later one case over 2.4M across two quota days (rounds 3+ not run live yet)
-- [ ] Emergency → stop with the red box and "continue the research" (12-04, decisions.md; crisis still stops). Built with
-  tests. Left: live check, a synthetic emergency case continued to its report (the report opens with the emergency)
+  papers and rounds scale with the limit; `HELIX_DAILY_QUOTA` true/false. Live 12-04: a 1M case end to end in 719k
+  (investigation 4) *24. Left: one case over 2.4M across two quota days (rounds 3+ not run live yet)
+- [x] Emergency → stop with the red box and "continue the research" (12-04, decisions.md; crisis still stops). Live
+  12-04: investigation 4 continued to a `findings` report that opens with the emergency box *24
 - [ ] Investigation 4 review (12-05, decisions.md): grounding sources take at most half the selection slots; a renamed
   complaint keeps its grounding; every fired emergency/urgent safety rule needs a red-flag hypothesis (`plan.*.v2`).
   Built with tests. Left: live check on the next full case. Still open from the same review: niche grounding

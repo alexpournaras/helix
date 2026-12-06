@@ -10,12 +10,16 @@ contributing ≥ strong_unit_min); contradicted mirrors it; insufficient = fewer
 guideline / SR unit; otherwise mixed.
 Certainty (n/a when insufficient): start from the driving unit (the heaviest in the dominant direction): guideline,
 SR of RCTs or RCT → high; SR of other designs, cohort, case-control, diagnostic → low; else very low. Downgrade one
-level each for bias, inconsistency, indirectness and imprecision (B8.19). No upgrades.
+level each for bias, inconsistency, indirectness and imprecision (B8.19). No upgrades. When the driving paper states
+its own certainty for the claims behind it ("low certainty of evidence", GRADE wording in the quote or the claim's
+limitations), the rating is never above the highest level it states for them (`stated`, decisions.md
+2026-12-06): the source's own best evidence on the hypothesis is the ceiling.
 Everything is deterministic: the same inputs give the same ratings.
 """
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from dataclasses import dataclass, field
 
@@ -25,6 +29,14 @@ from .db import _decode
 LEVELS = ["very_low", "low", "moderate", "high"]
 REVIEWS = ("guideline", "review_sr")
 HIGH_START = {"rct"}
+_LEVEL = r"\b(very[\s-]+low|low|moderate|high)"
+STATED = [  # GRADE wording a source uses about its own evidence
+    re.compile(_LEVEL + r"[\s-]+(?:certainty|quality)(?:\s+of(?:\s+the)?)?\s+evidence\b", re.I),
+    re.compile(_LEVEL + r"\s+certainty\b", re.I),
+    re.compile(r"\b(?:certainty|quality)\s+of(?:\s+the)?\s+evidence\s*(?::|was|is|were)?\s*(?:rated|graded|judged)?"
+               r"\s*(?:as\s+)?" + _LEVEL + r"\b", re.I),
+    re.compile(r"\bGRADE\s*[:=]?\s*" + _LEVEL + r"\b", re.I),
+]
 LOW_START = {"cohort", "case_control", "diagnostic_accuracy"}
 
 
@@ -45,6 +57,7 @@ class Item:
     weight: float
     directness: float  # applicability × case match
     n: int | None
+    stated: str | None = None  # the certainty the source states for this claim (`stated_certainty`)
 
 
 @dataclass
@@ -70,8 +83,9 @@ def load(conn: sqlite3.Connection, investigation_id: int, settings: dict | None 
         for hid, link in links.items():
             weight, parts = W.claim_weight(c, link, rd, settings=settings, concern=rd.get("concern", False))
             n = c.get("n") or W.parse_n(((rd.get("profile") or {}).get("n") or {}).get("value"))
+            stated = stated_certainty(f"{c.get('quote') or ''} {c.get('limitations') or ''}")
             items.setdefault(hid, []).append(Item(cid, c["read_id"], link["direction"], weight,
-                                                  parts["applicability"] * parts["case_match"], n))
+                                                  parts["applicability"] * parts["case_match"], n, stated))
     study_of: dict[int, int] = {}
     kind: dict[int, str] = {}
     for r in conn.execute("SELECT s.id, s.kind, m.read_id FROM studies s JOIN study_members m ON m.study_id = s.id "
@@ -95,6 +109,15 @@ def load(conn: sqlite3.Connection, investigation_id: int, settings: dict | None 
         inc = (((rd.get("profile") or {}).get("review_included_designs") or {}).get("value") or "").lower()
         sr_rct[rid] = "random" in inc or "rct" in inc
     return Data(items, study_of, kind, designs, risk, sr_rct, included)
+
+
+def stated_certainty(text: str) -> str | None:
+    """The lowest certainty level the text states about its evidence, or None."""
+    found = []
+    for rx in STATED:
+        for m in rx.finditer(text or ""):
+            found.append(re.sub(r"[\s-]+", "_", m.group(1).lower()))
+    return min(found, key=LEVELS.index) if found else None
 
 
 def paper_weight(ws: list[float]) -> float:
@@ -174,7 +197,7 @@ def rate(items: list[Item], data: Data, settings: dict | None = None) -> dict:
         direction = "mixed"
     out = {"direction": direction, "S": S, "C": C,
            "units": {"supports": [_unit_dict(u) for u in sup], "contradicts": [_unit_dict(u) for u in con]},
-           "certainty": None, "start": None, "downgrades": []}
+           "certainty": None, "start": None, "downgrades": [], "stated": None}
     if direction == "insufficient":
         return out
     if direction == "supported":
@@ -200,7 +223,13 @@ def rate(items: list[Item], data: Data, settings: dict | None = None) -> dict:
     if participants < cfg["cert_imprecision_min_participants"] or len(dominant) < cfg["min_units"]:
         downgrades.append("imprecision")
     out["downgrades"] = downgrades
-    out["certainty"] = LEVELS[max(0, level - len(downgrades))]
+    level = max(0, level - len(downgrades))
+    side = "supports" if dominant is sup else "contradicts"
+    stated = [i.stated for i in items if i.read_id == driving.read and i.direction == side and i.stated in LEVELS]
+    if stated:
+        out["stated"] = max(stated, key=LEVELS.index)
+        level = min(level, LEVELS.index(out["stated"]))
+    out["certainty"] = LEVELS[level]
     return out
 
 

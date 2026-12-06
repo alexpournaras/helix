@@ -107,6 +107,46 @@ class CertaintyTests(ResearchTestCase):
         self.assertEqual(r["start"], "very_low")
         self.assertEqual(r["certainty"], "very_low")
 
+    def test_stated_certainty_wording(self):
+        f = M.stated_certainty
+        self.assertEqual(f("(Conditional recommendation, low certainty of evidence)."), "low")
+        self.assertEqual(f("Conditional recommendation, very low certainty of evidence"), "very_low")
+        self.assertEqual(f("Quality of evidence: moderate."), "moderate")
+        self.assertEqual(f("The certainty of the evidence was rated as low."), "low")
+        self.assertEqual(f("based on low-quality evidence"), "low")
+        self.assertEqual(f("GRADE: very low"), "very_low")
+        self.assertEqual(f("high certainty for one outcome, low certainty for another"), "low")  # the lowest
+        self.assertIsNone(f("Patients with low mood had lower sleep quality."))
+        self.assertIsNone(f("A high quality randomised trial."))
+        self.assertIsNone(f(""))
+
+    def test_the_driving_source_caps_certainty_at_its_own_stated_level(self):
+        # Investigation 4 (12-04): a guideline starts high, one downgrade gave moderate, but the guideline states
+        # "low certainty of evidence" for the recommendation.
+        d = data({1: ("guideline", "low"), 2: ("guideline", "low")})
+        drive = item(1, "supports", 0.6, n=None)
+        drive.stated = "low"
+        r = M.rate([drive, item(1, "supports", 0.2, n=None), item(2, "supports", 0.1, n=None)], d)
+        self.assertEqual((r["direction"], r["start"]), ("supported", "high"))
+        self.assertEqual((r["certainty"], r["stated"]), ("low", "low"))
+        # A stated level above the computed one never raises it.
+        drive.stated = "high"
+        self.assertEqual(M.rate([drive, item(2, "supports", 0.1, n=None)], d)["certainty"], "moderate")
+        # Claims stated at several levels: the source's highest is the ceiling (a review grades each outcome).
+        second = item(1, "supports", 0.2, n=None)
+        second.stated = "moderate"
+        drive.stated = "very_low"
+        r = M.rate([drive, second, item(2, "supports", 0.1, n=None)], d)
+        self.assertEqual((r["certainty"], r["stated"]), ("moderate", "moderate"))
+        drive.stated = second.stated = "low"
+        self.assertEqual(M.rate([drive, second, item(2, "supports", 0.1, n=None)], d)["certainty"], "low")
+        # A level stated by another, non-driving paper doesn't cap.
+        other = item(2, "supports", 0.1, n=None)
+        other.stated = "very_low"
+        drive.stated = None
+        r = M.rate([drive, other], d)
+        self.assertEqual((r["certainty"], r["stated"]), ("moderate", None))
+
     def test_case_fit(self):
         self.assertEqual(M.case_fit(["explains", "compatible", "unknown"], 3), "good")
         self.assertEqual(M.case_fit(["against", "against", "explains", "explains"], 4), "poor")

@@ -15,8 +15,9 @@ live**. Fake-model tests guard regressions but are never proof.
   case that got off-topic guidance before (skin or numbness) *25
 - [ ] Safety acknowledgement once, with the panel's explanation; no repeated rule-outs (`safety.panel.v2`, 12-06).
   Built with tests. Left: live check on the numbness case *24
-- [ ] Open from the 12-04/05 reviews: certainty from guideline wording (insomnia rated moderate, guideline says low);
-  cough grounding gave no differential items *24 *25
+- [ ] Certainty capped at the source's own grading (B8.19, 12-06). Built with tests; re-rating the kept cases gives
+  insomnia low (was moderate). Left: seen live in a report *24
+- [ ] Open from the 12-04/05 reviews: cough grounding gave no differential items *25
 - [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
 - [ ] B17.4 stage targets rewritten from the measured cases *23 *25
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4

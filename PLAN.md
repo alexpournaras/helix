@@ -1062,6 +1062,8 @@ Downgrade by one level each for:
 
 There are no upgrades. Certainty is n/a when the direction is insufficient.
 
+**The source's own grading is a ceiling** (decisions.md 2026-12-06): when the driving paper states the certainty of the evidence behind its claims on the hypothesis (GRADE wording such as "low certainty of evidence" or "quality of evidence: moderate", in the verified quote or the claim's limitations), the rating is never above the highest level it states (`ratings.stated`). It only lowers, never raises.
+
 **Case fit.** E, P, A and U count the features rated explains, compatible, against and unknown; F is the number of features.
 
 | Case fit | Rule |

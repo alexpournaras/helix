@@ -42,6 +42,7 @@ class FakeSources:
         self.results = results if results is not None else {"europepmc": [art(1)], "pubmed": [art(1, source="pubmed")]}
         self.fail = fail
         self.searches, self.fetches = [], []
+        self.empty: set[str] = set()  # pmids fetched without any full text
 
     async def search(self, source, query, max_results):
         self.searches.append((source, query))
@@ -52,6 +53,8 @@ class FakeSources:
 
     async def fetch(self, article, investigation_id):
         self.fetches.append(article.pmid)
+        if article.pmid in self.empty:
+            return Fetched(int(article.pmid), article, Details())
         details = Details(full_text=[Section(title="Recommendations", text=GUIDE_TEXT)], full_text_from="pmc")
         return Fetched(int(article.pmid), article, details)
 
@@ -207,6 +210,20 @@ class QueryAndSelectionTests(GroundingBase):
                                     years=10, this_year=2026)
         self.assertEqual(len(plain), 4)
         self.assertEqual(G.QUERY_VERSION, "grounding.queries.v3")  # the queries changed: the cache key too
+
+    async def test_a_source_that_gives_no_text_is_replaced_by_the_next(self):
+        # 12-05 live (cough): CICADA had no open full text and its PubMed record no abstract, so grounding read
+        # nothing from it and found no differential items.
+        self.sources = FakeSources(results={"europepmc": [art(1, abstract=""), art(2)], "pubmed": []})
+        self.sources.empty = {"1001"}
+        inv_id = self.seed(settings={"grounding": {"max_sources_per_complaint": 1}})
+        await self.run_inv(inv_id)
+        self.assertEqual(self.sources.fetches, ["1001", "1002"])
+        run = self.db.one("SELECT status, selected_ids FROM grounding_runs WHERE investigation_id = ?", (inv_id,))
+        self.assertEqual(run["status"], "ok")
+        chosen = [self.db.one("SELECT pmid FROM candidates WHERE id = ?", (i,))["pmid"] for i in run["selected_ids"]]
+        self.assertEqual(chosen, ["1002"])
+        self.assertTrue(self.items(inv_id))  # knowledge came from the replacement
 
     def test_dedupe_merges_sources_and_queries(self):
         a = art(1)

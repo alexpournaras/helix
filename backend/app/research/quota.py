@@ -27,6 +27,7 @@ import os
 import sqlite3
 import sys
 import threading
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -129,12 +130,20 @@ class Ledger:
             with self._init_lock:
                 if not self._ready:
                     self.path.parent.mkdir(parents=True, exist_ok=True)
-                    conn = sqlite3.connect(self.path, timeout=30)
-                    try:
-                        conn.execute("PRAGMA journal_mode=WAL")
-                        conn.executescript(SCHEMA)
-                    finally:
-                        conn.close()
+                    # Switching a new file to WAL doesn't wait on the busy timeout: ledgers opening a fresh file
+                    # at once (parallel tasks, other processes) got "database is locked" (12-06, flaky test).
+                    for attempt in range(50):
+                        conn = sqlite3.connect(self.path, timeout=30)
+                        try:
+                            conn.execute("PRAGMA journal_mode=WAL")
+                            conn.executescript(SCHEMA)
+                            break
+                        except sqlite3.OperationalError as exc:
+                            if "locked" not in str(exc) or attempt == 49:
+                                raise
+                        finally:
+                            conn.close()
+                        time.sleep(0.02 * (attempt + 1))
                     self._ready = True
         conn = sqlite3.connect(self.path, timeout=30, isolation_level=None)
         conn.row_factory = sqlite3.Row

@@ -12,7 +12,8 @@ live**. Fake-model tests guard regressions but are never proof.
   (`grounding.queries.v2`, 12-06; live: the sleep complaint searched both its descriptors). Facial numbness still
   grounded on the localized-scleroderma SR: in the re-run intake gave it only "Paresthesia". The complaint text is
   searched too now (`grounding.queries.v3`, 12-06). Left: live check *25 *27
-- [ ] Open from the 12-04/05 reviews: cough grounding gave no differential items *25
+- [ ] Cough grounding gave no differential items: the key guideline (CICADA) gave no text; a source with no text is
+  now replaced by the next (`grounding.select.v3`, 12-06). Left: live check on the cough case *25
 - [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
@@ -110,6 +111,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
   asked once and carried by 3 later reviews, explanation in every review, no key variants *27
 - [x] Certainty capped at the source's own grading (B8.19): live 12-06 re-run, the report shows chronic insomnia
   disorder at low (AASM "low certainty of evidence") *27
+- [x] Quota ledger: concurrent first open of a new file no longer fails ("database is locked"; flaky test now stable)
 - [x] B17.4 stage targets rewritten from 8 measured cases; `ground` task estimate 400k → 150k (decisions.md) *23 *25 *27
 - [x] Floor v5, stroke onset answered as old → `neuro.stroke_signs` false (approved by you; deterministic, checked on
   the live re-run's segments: urgent, nothing unknown) *27

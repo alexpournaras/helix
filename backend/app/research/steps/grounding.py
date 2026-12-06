@@ -58,7 +58,7 @@ MERGE_VERSION = "grounding.merge.v2"
 QUERY_VERSION = "grounding.queries.v3"  # complaint_queries (code): every descriptor (up to 3) and the text (12-06); bump when the
 #   queries change (cache key, B17.6)
 MAX_DESCRIPTORS = 3
-SELECT_VERSION = "grounding.select.v2"  # select (code): relevance before design and year (cache key, B17.6)
+SELECT_VERSION = "grounding.select.v3"  # select (code): relevance first; a source with no text is replaced (cache key, B17.6)
 BUDGET_GAP = "not grounded: token budget"
 SCREEN_BATCH = 8
 POP_TERMS = {
@@ -232,14 +232,19 @@ async def screen(ctx: llm.CallContext, complaint: dict, population: str, cands: 
 
 # ---------- 4. selection ----------
 
-def select(cands: list[Cand], cfg: dict) -> tuple[list[Cand], str | None]:
-    """(selected, gap reason or None)."""
+def ranked(cands: list[Cand], cfg: dict) -> list[Cand]:
+    """The eligible candidates, best first: relevance (12-05 live: newer guidance that only covered the complaint
+    among others won), then design, then the newest; `SELECT_VERSION` is in the cache key."""
     kinds = list(cfg["kinds"])
     eligible = [c for c in cands if c.prefilter is None and c.decision == "include" and c.relevance >= 2
                 and c.design in kinds and (c.design != "narrative_review" or c.relevance >= 3)]
-    # Relevance first (12-05 live: newer guidance that only covered the complaint among others won), then design,
-    # then the newest; `SELECT_VERSION` is in the cache key.
     eligible.sort(key=lambda c: (-c.relevance, kinds.index(c.design), -(c.article.year or 0), c.rank))
+    return eligible
+
+
+def select(cands: list[Cand], cfg: dict) -> tuple[list[Cand], str | None]:
+    """(selected, gap reason or None)."""
+    eligible = ranked(cands, cfg)
     chosen: list[Cand] = []
     per_group: dict[str, int] = {}
     for c in eligible:
@@ -297,6 +302,52 @@ async def read_sources(tc, chosen: list[Cand], cfg: dict) -> tuple[list[Read], l
         result = pack_snapshot(snap, int(cfg["pack_tokens"]), cfg.get("max_packs_per_source"))
         reads.append(Read(c, fetched, snap, result.packs, result.coverage, old["id"] if old else None))
     return reads, failures
+
+
+MAX_REPLACEMENTS = 2  # extra fetches per complaint when a selected source gives no text
+
+
+async def read_with_replacements(tc, cands: list[Cand], chosen: list[Cand], cfg: dict) -> tuple[list[Read], list[str]]:
+    """Read the chosen sources; one that fails or gives no text (no open full text and no abstract: CICADA, 12-05
+    live) is unselected and the next eligible candidate is read instead, at most MAX_REPLACEMENTS times."""
+    wanted = len(chosen)
+    reads, failures = await read_sources(tc, chosen, cfg)
+    tried = {id(c) for c in chosen}
+    replaced = 0
+    while replaced < MAX_REPLACEMENTS:
+        for r in reads:
+            if not r.packs:
+                r.cand.selected = False
+        reads = [r for r in reads if r.packs]
+        missing = min(wanted - len(reads), MAX_REPLACEMENTS - replaced)
+        if missing <= 0:
+            break
+        per_group: dict[str, int] = {}
+        for r in reads:
+            per_group[r.cand.group] = per_group.get(r.cand.group, 0) + 1
+        nxt = []
+        for c in ranked(cands, cfg):
+            if len(nxt) >= missing:
+                break
+            if id(c) in tried or per_group.get(c.group, 0) >= int(cfg["max_per_organisation"]):
+                continue
+            per_group[c.group] = per_group.get(c.group, 0) + 1
+            nxt.append(c)
+        if not nxt:
+            break
+        for c in nxt:
+            tried.add(id(c))
+            c.selected = True
+        replaced += len(nxt)
+        more, fails = await read_sources(tc, nxt, cfg)
+        for c in nxt:  # a failed fetch leaves no read: unselect it too
+            if not any(r.cand is c for r in more):
+                c.selected = False
+        reads += more
+        failures += fails
+    for r in [r for r in reads if not r.packs]:
+        r.cand.selected = False
+    return [r for r in reads if r.packs], failures
 
 
 # ---------- 6. extraction ----------
@@ -674,7 +725,7 @@ async def run(tc) -> Any:
         gap = "Every grounding search failed."
     reads, failures, items, dropped = [], [], [], 0
     if gap is None:
-        reads, failures = await read_sources(tc, chosen, cfg)
+        reads, failures = await read_with_replacements(tc, cands, chosen, cfg)
         if not reads:
             gap = "None of the selected guidance could be fetched."
     if gap is None:

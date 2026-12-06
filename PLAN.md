@@ -742,7 +742,7 @@ Note: `final_report`.
 - newest first within each kind (`grounding.select.v2`, in the reuse key);
 - at most 2 sources from the same organisation or author group.
 
-**4. Fetch and read** with the standard machinery (B8.13, B8.14 snapshot): full text where available, abstract otherwise (labelled).
+**4. Fetch and read** with the standard machinery (B8.13, B8.14 snapshot): full text where available, abstract otherwise (labelled). A selected source that gives no text at all (no open full text and no abstract) or can't be fetched is unselected and the next eligible candidate is read instead, at most 2 replacements per complaint (`grounding.select.v3`, decision 2026-12-06).
 
 **5. Knowledge extraction.** A astra and B opus extract independently, pack by pack:
 - `KnowledgeExtraction {red_flags[{condition, features[], urgency (emergency/urgent/routine), population, sentence_ids}], differential[{condition, key_features[], typical_population, sentence_ids}], history_items[{attribute, why, sentence_ids}], evaluations[{test, indication, sentence_ids}], management_topics[{topic, context, sentence_ids}]}`

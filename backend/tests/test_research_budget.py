@@ -42,7 +42,7 @@ class ProfileTests(unittest.TestCase):
         b = S.build("budget", B17)
         self.assertEqual((b.guards.max_tokens, b.guards.reserve, b.guards.max_total_papers, b.guards.max_screened),
                          (2_400_000, 0, 16, 400))
-        self.assertEqual(sum(b.budget["targets"].values()), 1_480_000)  # round-1 targets (B17.4)
+        self.assertEqual(sum(b.budget["targets"].values()), 1_210_000)  # round-1 targets (B17.4, measured 12-06)
         self.assertEqual(b.budget["protected"], {"finalization": 650_000, "retry": 150_000})
         self.assertEqual((b.selection["max_fulltext_papers_per_round"], b.selection["round2_max_papers"]), (10, 6))
         self.assertEqual((b.loop["max_rounds"], b.loop["round2_min_pool"]), (2, 260_000))
@@ -51,7 +51,7 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(set(b.verification["second_opinion"]), set(S.SECOND_OPINION_TRIGGERS))
         self.assertEqual(b.privacy.mode, "shared_synthetic")
         # the pool: 2.4M − round-1 targets − protected reserves
-        self.assertEqual(b.guards.max_tokens - 1_480_000 - 800_000, 120_000)
+        self.assertEqual(b.guards.max_tokens - 1_210_000 - 800_000, 390_000)
 
     def test_validation(self):
         with self.assertRaises(ValidationError):

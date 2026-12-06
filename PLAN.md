@@ -1562,15 +1562,15 @@ guards: {max_total_papers: 16, max_screened: 400, max_wall_minutes: 240, reserve
 concurrency: {max_parallel_tasks: 8, openai: 8}
 budget:
   targets:                                 # round-1 token targets per stage group (B17.4)
-    intake_safety: 150000
-    grounding: 400000
-    plan: 80000
+    intake_safety: 100000
+    grounding: 200000
+    plan: 60000
     screen: 200000
     read: 650000
   protected:                               # never spent by acquisition (B17.4)
     finalization: 650000                   # assess + report + the safety re-check
     retry: 150000                          # repairs and truncation retries (llm_calls.attempt_kind)
-  task_estimates: {ground: 400000, screen: 15000, read: 80000}   # what an acquisition task must fit (B17.4)
+  task_estimates: {ground: 150000, screen: 15000, read: 80000}   # what an acquisition task must fit (B17.4)
   report_estimates: {full: 400000, compact: 150000}   # report level by tokens left at synthesis (B17.5 item 6)
   scale: true                              # papers, rounds, reserves and targets follow guards.max_tokens (B17.4)
 quota:                                     # in every profile (B15 defaults); the ledger itself is global
@@ -1622,9 +1622,9 @@ The `quality` roles that `budget` doesn't use (`read.profile`, `read.appraisal`,
 
 | Group | Steps (task step names) | Round-1 target | How it is met |
 |---|---|---|---|
-| `intake_safety` | intake (with its brief check), safety (every run of it), questions, brief_update (with its check) | 150k | effort `medium`; safety runs again only when the brief or knowledge version changed (B4) |
-| `grounding` | ground, ground_merge | 400k for new complaints (0 when reused) | reuse (B17.6); ≤ 2 new complaints (B17.5 item 10); per new complaint 2 sources × ≤ 2 packs, single extraction, single verifier, second opinion on triggers. From X9: ~60k extraction + ~140k verification per source |
-| `plan` | plan, queries | 80k | one planner + consolidation; ≤ 4 queries per hypothesis, one refinement |
+| `intake_safety` | intake (with its brief check), safety (every run of it), questions, brief_update (with its check) | 100k (measured 42–82k) | effort `medium`; safety runs again only when the brief or knowledge version changed (B4) |
+| `grounding` | ground, ground_merge | 200k for new complaints (0 when reused; measured 45–92k per new complaint, 183k for four) | reuse (B17.6); ≤ 2 new complaints (B17.5 item 10); per new complaint 2 sources × ≤ 2 packs, single extraction, single verifier, second opinion on triggers. From X9: ~60k extraction + ~140k verification per source |
+| `plan` | plan, queries | 60k (measured 37–45k) | one planner + consolidation; ≤ 4 queries per hypothesis, one refinement |
 | `screen` | screen | 200k | code prefilter and ranking, then ≤ 300 abstracts in round 1 (≤ 1,500 chars), 20 per call, `low` |
 | `read` | read, verify, reread | 650k | 10 papers × ~65k (estimate below) |
 | `assess` | map, confirm, fit, analysis, gaps | from the protected reserve | map 20 claims per call (`low`); confirm ≤ 3 per hypothesis and direction, ≤ 30; fit and analysis only for changed hypotheses, ≤ 20 claims each; one gaps member |
@@ -1636,10 +1636,10 @@ The `quality` roles that `budget` doesn't use (`read.profile`, `read.appraisal`,
 
 | Part | Tokens | Rule |
 |---|---|---|
-| Round-1 targets (acquisition and planning) | 1.48M (1.08M when grounding is reused) | targets, not caps: a group may go over while the pool absorbs it |
+| Round-1 targets (acquisition and planning) | 1.21M (1.01M when grounding is reused) | targets, not caps: a group may go over while the pool absorbs it |
 | Protected finalization reserve | 650k | `assess` (~250k), `report` (~250k) and the safety re-check, with ~150k margin. Acquisition can never spend it |
 | Protected retry reserve | 150k | repairs, truncation retries, task retries. A retry that doesn't fit here or in the pool isn't made; the task is skipped (B10) |
-| **Pool** | **120k + whatever round 1 didn't use** (≈ 520k when grounding is reused) | funds round 2 (B17.5 item 9); otherwise unused |
+| **Pool** | **390k + whatever round 1 didn't use** (≈ 590k when grounding is reused) | funds round 2 (B17.5 item 9); otherwise unused |
 
 **Acquisition rule.** A `ground`, `screen` or `read` task (round 2 included) starts only if `case used + its estimate (budget.task_estimates) ≤ 2.4M − protected reserves still unspent`; the worker checks it each time the task starts, retries included, so a retry that no longer fits is skipped too. Unspent reserves: finalization minus what `assess` and `report` used; retry minus what repairs and truncation retries used. Otherwise it is skipped with `skip_reason = "budget:<group>"`, and the next stage runs with what exists. **Budget skips don't count toward the B10 rule** "more than half of a stage's tasks skipped → failed". Non-acquisition groups are not cut; going over a target logs a `budget_over` event.
 
@@ -1647,7 +1647,7 @@ The `quality` roles that `budget` doesn't use (`read.profile`, `read.appraisal`,
 
 **Per-paper estimate behind the `read` target.** `read.assess` on the abstract and methods (≤ 6k in, ~3k out) ≈ 9k; one 16k pack extraction at `medium` ≈ 16k in + ~8k out = 24k (a second pack +24k); verification of ~15 claims in 2 calls ≈ 14k; second opinions and audits ≈ 6k; snapshot and checks are code. About 53k for a one-pack paper, 77k for two packs.
 
-These numbers are estimates from X9 and the step designs. Task 1R.5 measures them, 1R.8 checks them end to end, and a decision entry moves the targets and reserves if needed. The daily ceiling stays 2.4M while `HELIX_DAILY_QUOTA` is true; the case limit is chosen per case (above).
+These numbers began as estimates from X9 and the step designs. **Measured (decisions.md 2026-12-06), 8 full cases from 435k to 2.11M:** intake_safety 42–82k; grounding 2–183k (45–92k per new complaint); plan 37–45k; screen 42–73k at 3–5 papers, 172–182k at 16; read 31–87k per paper (median ~60k; 1.11M for 16 papers after the reading-cost fix); assess 81–150k at 3–5 papers, 289–427k at 16 (~20k per paper); report 63–209k; retries 5–84k (306k before the reading-cost fix). The targets above follow these numbers; the `ground` task estimate is 150k (was 400k, which skipped regroundings in small cases). The case shape (fixed 450k, 95k per paper, report 250k) stays: it is conservative, and a 1M case with three complaints used 383k before reading and ran out before its report. The daily ceiling stays 2.4M while `HELIX_DAILY_QUOTA` is true; the case limit is chosen per case (above).
 
 ### B17.5 Mechanisms that `budget` adds
 

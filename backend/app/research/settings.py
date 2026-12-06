@@ -403,11 +403,14 @@ def _budget() -> dict:
         "guards": {"max_total_papers": 16, "max_screened": 400, "max_wall_minutes": 240, "reserve": 0,
                    "max_tokens": 2000000, "max_cost_usd": None},
         "concurrency": {"max_parallel_tasks": 8, "openai": 8},
-        "budget": {"targets": {"intake_safety": 150000, "grounding": 400000, "plan": 80000, "screen": 200000,
+        # Round-1 targets from the measured cases (decisions.md 2026-12-06, B17.4): intake_safety 42-82k,
+        # grounding 2-183k (45-92k per new complaint), plan 37-45k. Targets log `budget_over`; they never cut.
+        "budget": {"targets": {"intake_safety": 100000, "grounding": 200000, "plan": 60000, "screen": 200000,
                                "read": 650000},
                    "protected": {"finalization": 650000, "retry": 150000},
                    # Reservation per acquisition task, checked before it starts (B17.4 acquisition rule).
-                   "task_estimates": {"ground": 400000, "screen": 15000, "read": 80000},
+                   # ground: one complaint measured 45-92k (12-06); 400k skipped regroundings in small cases.
+                   "task_estimates": {"ground": 150000, "screen": 15000, "read": 80000},
                    # Tokens the report stages need, by finalization level (B17.4; 1F live check: full 330–415k).
                    "report_estimates": {"full": 400000, "compact": 150000},
                    # The case shape follows the case token limit (`case_shape`); measured on investigation 2.

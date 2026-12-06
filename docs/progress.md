@@ -14,7 +14,6 @@ live**. Fake-model tests guard regressions but are never proof.
   complaint text too when the descriptor is broad, then a live check *25 *27
 - [ ] Open from the 12-04/05 reviews: cough grounding gave no differential items *25
 - [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
-- [ ] B17.4 stage targets rewritten from the measured cases *23 *25
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
 
@@ -111,6 +110,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
   asked once and carried by 3 later reviews, explanation in every review, no key variants *27
 - [x] Certainty capped at the source's own grading (B8.19): live 12-06 re-run, the report shows chronic insomnia
   disorder at low (AASM "low certainty of evidence") *27
+- [x] B17.4 stage targets rewritten from 8 measured cases; `ground` task estimate 400k → 150k (decisions.md) *23 *25 *27
 - [x] Floor v5, stroke onset answered as old → `neuro.stroke_signs` false (approved by you; deterministic, checked on
   the live re-run's segments: urgent, nothing unknown) *27
 - [x] Negation through an "or" list (rule conditions): "No drooping, arm or leg weakness or slurred speech" no longer

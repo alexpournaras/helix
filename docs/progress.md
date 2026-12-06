@@ -12,8 +12,6 @@ live**. Fake-model tests guard regressions but are never proof.
   (`grounding.queries.v2`, 12-06; live: the sleep complaint searched both its descriptors). Facial numbness still
   grounded on the localized-scleroderma SR: in the re-run intake gave it only "Paresthesia". Left: search the
   complaint text too when the descriptor is broad, then a live check *25 *27
-- [ ] Stroke rule: a rule-out answered with an old onset ("the last episode was three days ago") stays `unknown`, so
-  the case stays `unresolved`. Floor content change, needs your approval *27
 - [ ] Open from the 12-04/05 reviews: cough grounding gave no differential items *25
 - [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
 - [ ] B17.4 stage targets rewritten from the measured cases *23 *25
@@ -113,6 +111,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
   asked once and carried by 3 later reviews, explanation in every review, no key variants *27
 - [x] Certainty capped at the source's own grading (B8.19): live 12-06 re-run, the report shows chronic insomnia
   disorder at low (AASM "low certainty of evidence") *27
+- [x] Floor v5, stroke onset answered as old → `neuro.stroke_signs` false (approved by you; deterministic, checked on
+  the live re-run's segments: urgent, nothing unknown) *27
 - [x] Negation through an "or" list (rule conditions): "No drooping, arm or leg weakness or slurred speech" no longer
   fires `neuro.stroke_signs` (12-06 re-run: a false emergency; the escalation asked the button again, as designed) *27
 

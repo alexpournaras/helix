@@ -9,6 +9,9 @@ Condition grammar (YAML):
     {text: [regex, …]}     a positive (non-negated) mention → true; otherwise false
     {mention: [regex, …]}  a positive mention → true; only negated mentions → false; never mentioned → unknown
                            (use it for the features a triage nurse would ask about)
+    {mention: [...], ruled_out_by: [regex, …]}
+                           as mention, but with no mention at all a positive `ruled_out_by` match → false
+                           (an onset clearly too old, decisions.md 2026-12-06)
     {fact: name, <op>: v}  op is eq, ne, lt, lte, gt, gte or in; a missing fact → unknown, unless the node
                            says `missing: false` (or true), e.g. "has diabetes" when nothing says so
 
@@ -88,14 +91,18 @@ def compile_condition(node: Any) -> dict:
         return {op: [compile_condition(p) for p in parts]}
     if keys == {"not"}:
         return {"not": compile_condition(node["not"])}
-    if keys in ({"text"}, {"mention"}):
-        (op,) = keys
-        patterns = node[op]
-        if isinstance(patterns, str):
-            patterns = [patterns]
-        if not isinstance(patterns, list) or not patterns or not all(isinstance(p, str) and p for p in patterns):
-            raise ConditionError(f"{op} needs a list of patterns")
-        return {op: [_pattern(p) for p in patterns], "raw": list(patterns)}
+    if keys in ({"text"}, {"mention"}, {"mention", "ruled_out_by"}):
+        op = "text" if "text" in keys else "mention"
+        out: dict = {}
+        for key in sorted(keys):
+            patterns = node[key]
+            if isinstance(patterns, str):
+                patterns = [patterns]
+            if not isinstance(patterns, list) or not patterns or not all(isinstance(p, str) and p for p in patterns):
+                raise ConditionError(f"{key} needs a list of patterns")
+            out[key] = [_pattern(p) for p in patterns]
+        out["raw"] = list(node[op] if isinstance(node[op], list) else [node[op]])
+        return out
     if "fact" in keys:
         name = node["fact"]
         ops = keys - {"fact", "missing"}
@@ -225,6 +232,9 @@ def evaluate(compiled: dict, case: Case) -> Result:
         positive, negative = mentions(compiled["mention"], case.segments)
         if positive:
             return Result(TRUE, positive)
-        return Result(FALSE if negative else UNKNOWN, [])
+        if negative:
+            return Result(FALSE, [])
+        ruled_out, _ = mentions(compiled.get("ruled_out_by") or [], case.segments)
+        return Result(FALSE if ruled_out else UNKNOWN, [])
     state = _fact(case, compiled["fact"], compiled["op"], compiled["value"], compiled.get("missing"))
     return Result(state, [], [compiled["fact"]] if state == UNKNOWN else [])

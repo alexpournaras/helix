@@ -70,6 +70,16 @@ class ConditionTests(unittest.TestCase):
         self.assertEqual(ev(node, "I am not short of breath.").state, "false")
         self.assertEqual(ev(node, "My chest hurts.").state, "unknown")
 
+    def test_mention_ruled_out_by(self):
+        # 12-06 (your approval): an answered onset that is clearly old makes the onset mention false, not unknown.
+        node = {"mention": [r"sudden\w*", r"today"], "ruled_out_by": [r"(?:three|few) days ago"]}
+        self.assertEqual(ev(node, "The last episode was three days ago.").state, "false")
+        self.assertEqual(ev(node, "It came on suddenly today; the one before was three days ago.").state, "true")
+        self.assertEqual(ev(node, "It was not three days ago.").state, "unknown")  # a negated rule-out doesn't count
+        self.assertEqual(ev(node, "My face feels numb.").state, "unknown")
+        with self.assertRaises(C.ConditionError):
+            C.compile_condition({"text": ["x"], "ruled_out_by": ["y"]})  # only with mention
+
     def test_all_any_not(self):
         node = {"all": [{"text": ["chest pain"]}, {"any": [{"mention": ["breathless"]}, {"mention": ["sweat\\w*"]}]}]}
         self.assertEqual(ev(node, "Chest pain and sweating.").state, "true")

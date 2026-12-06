@@ -569,7 +569,7 @@ Family A = OpenAI, family B = Anthropic. All defaults are settings (B15). **This
 This is the most safety-critical curated asset.
 
 - **Rule format:** `{id, level (emergency/urgent/routine_review), population (all/infant/child/pregnancy/older/immunocompromised), fires (structured brief conditions + English patterns on text_en), unknown (attribute to ask when unknown), rule_out_question, sources[]}`.
-- **Conditions** (`knowledge/conditions.py`) are three-state: a `mention` feature that was never mentioned makes the rule `unknown`, so its rule-out question is asked. Each rule carries `examples` (fires / no_fire / unknown) that are its unit tests.
+- **Conditions** (`knowledge/conditions.py`) are three-state: a `mention` feature that was never mentioned makes the rule `unknown`, so its rule-out question is asked. A `mention` may carry `ruled_out_by` patterns: with no mention at all, a positive match (an onset clearly too old, "three days ago") makes it `false`, so an answered rule-out doesn't stay unknown (floor v5, decisions.md 2026-12-06). A negation cue also reaches through a plain "or" list ("No drooping, arm or leg weakness or slurred speech"). Each rule carries `examples` (fires / no_fire / unknown) that are its unit tests.
 - **Review:** every rule is sourced from clinical triage or red-flag guidance. For M1 it is checked by an agent review against its sources and a phrase battery of benign and serious wordings, approved by you (`review.status: agent_reviewed`, decisions.md 2026-12-05); a review by two clinicians (`reviewed`) comes before any real case.
 - **Testing:** every rule has a positive and a negative unit test, and the set is measured on the triage benchmark (E3.7).
 

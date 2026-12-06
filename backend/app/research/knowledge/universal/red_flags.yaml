@@ -12,7 +12,7 @@
 # phrase battery (tests/test_research_floor_phrases.py), approved by the project owner (decisions.md). Not reviewed
 # by clinicians: the doctor warns, and a clinician review comes before real cases. The rules err on the side of
 # asking or escalating.
-version: 4
+version: 5
 review:
   status: agent_reviewed
   reviewers: ["agent (Claude), approved by the project owner"]
@@ -373,6 +373,16 @@ rules:
                 - 'yesterday'
                 - '(?:an?|one|two|three|few|couple of) hours? ago'
                 - '(?:in|within) the (?:last|past) (?:24 hours|day)'
+              # 12-06 (approved by the project owner): an answered onset clearly older than 24 hours rules the
+              # sudden/recent path out, so an answered rule-out doesn't stay unknown. Recent always wins (above).
+              # Episodes that came and went stay urgent through neuro.transient_one_sided_numbness (NHS TIA page).
+              ruled_out_by:
+                - '(?:2|3|4|5|6|7|two|three|four|five|six|seven|several|few|couple of) days ago'
+                - '(?:\d+|an?|one|two|three|four|five|six|several|few|couple of) (?:weeks?|months?|years?) ago'
+                - 'last (?:week|month|year)'
+                - 'for (?:weeks|months|years)'
+                - 'over (?:the (?:last|past) )?(?:weeks|months|years)'
+                - '(?:came on|started|developed) (?:slowly|gradually)'
     unknown: one_sided_numbness_onset
     rule_out_question: Has any part of the face drooped, has an arm or leg gone weak, or has speech become slurred or difficult? Did the numbness come on suddenly, or happen in the last 24 hours?
     sources: [nhs_stroke_symptoms, nhs_tia, nice_ng128_stroke]
@@ -385,6 +395,8 @@ rules:
         - text: My arm is sore after the vaccine.
         - text: There is no weakness and my speech is normal.
         - text: Numbness on the left side of my face came on slowly over months, not suddenly.
+        - text: I get numbness on the right side of my face; the last episode was three days ago.
+        - text: Numbness on one side of my face, on and off for months.
       unknown:
         - text: I have numbness on the right side of my face.
         - text: I sometimes can't find my words when I am tired.

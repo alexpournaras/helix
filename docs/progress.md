@@ -6,6 +6,8 @@ live**. Fake-model tests guard regressions but are never proof.
 
 ## Left to do (M1)
 
+Day-by-day plan for the M1 week (12-07 → 12-13): `docs/m1-week.md`.
+
 - [ ] 1H M1 gate: 5 of 5 full investigations done (neurology, musculoskeletal, skin, respiratory, cardiovascular).
   Left: E5 *6 *25
 - [ ] Grounding selection by relevance first (`grounding.select.v2`, 12-05) and every descriptor searched

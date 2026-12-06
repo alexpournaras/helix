@@ -170,7 +170,14 @@ function SafetyPanel({ inv, onDone }) {
     <>
       {emergency ? (
         <div className="notice notice-bad mb" role="alert">
-          <AlertTriangle size={15} /><span><strong>Emergency.</strong> {inv.safety?.recommendation}</span>
+          <AlertTriangle size={15} />
+          <span>
+            {(inv.safety?.recommendation || "").split(/\n\s*\n/).map((p, i) => (
+              <span key={i} className={i ? "mt-s" : undefined} style={{ display: "block" }}>
+                {i === 0 && <strong>Emergency. </strong>}{p}
+              </span>
+            ))}
+          </span>
         </div>
       ) : inv.safety && <Markdown>{inv.safety.recommendation}</Markdown>}
       {emergency && (

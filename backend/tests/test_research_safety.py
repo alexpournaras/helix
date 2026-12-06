@@ -220,7 +220,22 @@ class SafetyStepTests(SafetyStepBase):
         self.assertEqual(inv["outcome"], "safety_stop")
         self.assertIn(R.TEMPLATES["urgent"], self.db.one("SELECT markdown FROM reports")["markdown"])
 
-    async def test_urgent_acknowledgement_is_per_brief_and_knowledge_version(self):
+    def panel_says(self, handler):
+        """Both members answer with `handler` from now on (the cache is cleared: the material is unchanged)."""
+        self.a.handler = self.b.handler = no_questions(handler)
+        with self.db.tx() as conn:
+            conn.execute("DELETE FROM llm_cache")
+
+    async def again(self, inv_id, **values):
+        """Back to the safety stage (as after grounding or answers), then run."""
+        self.db.update_investigation(inv_id, status="active", outcome=None, stage="safety", **values)
+        await self.worker.machine.advance(inv_id)
+        await self.worker.run_until_idle()
+        return self.db.investigation(inv_id)
+
+    async def test_acknowledgement_is_asked_once_per_level(self):
+        # Your decision 2026-12-06: the button shows once; a later review at the same or a lower level takes over
+        # the acknowledgement; a higher level asks again.
         inv_id = self.seed("Synthetic case. A mild itch on my arm for a week.")
         urgent = lambda r: review("urgent")
         inv = await self.run_inv(inv_id, urgent, urgent)
@@ -228,21 +243,33 @@ class SafetyStepTests(SafetyStepBase):
         await self.worker.machine.resolve_wait(inv_id, "safety_ack", safety.acknowledge())
         await self.worker.run_until_idle()
         self.assertEqual(self.db.investigation(inv_id)["status"], "complete")
-        # New knowledge (grounding) → a new review → a new acknowledgement is needed.
-        self.db.update_investigation(inv_id, status="active", outcome=None, stage="safety", knowledge_version=1)
-        await self.worker.machine.advance(inv_id)
-        await self.worker.run_until_idle()
-        inv = self.db.investigation(inv_id)
-        self.assertEqual(inv["waiting_for"], "safety_ack")
+        # New knowledge (grounding) → a new review at the same level → no new wait; the acknowledgement carries.
+        inv = await self.again(inv_id, knowledge_version=1)
+        self.assertEqual((inv["status"], inv["waiting_for"]), ("complete", None))
         self.assertEqual([r["knowledge_version"] for r in self.reviews(inv_id)], [0, 1])
-        # Same brief and knowledge version again → no new review, no new wait after acknowledgement.
+        self.assertIsNotNone(self.reviews(inv_id)[1]["acknowledged_at"])
+        carried = self.db.one("SELECT data FROM events WHERE investigation_id = ? AND kind = 'safety_ack_carried'",
+                              (inv_id,))
+        self.assertEqual(carried["data"], {"review_id": self.reviews(inv_id)[1]["id"],
+                                           "from_review": self.reviews(inv_id)[0]["id"]})
+        # Same brief and knowledge version again → no new review.
+        await self.again(inv_id)
+        self.assertEqual(len(self.reviews(inv_id)), 2)
+        # A higher level (emergency) → asked again.
+        self.panel_says(lambda r: review("emergency"))
+        inv = await self.again(inv_id, knowledge_version=2)
+        self.assertEqual(inv["waiting_for"], "safety_ack")
+        self.assertIsNone(self.reviews(inv_id)[2]["acknowledged_at"])
+
+    async def test_a_crisis_is_never_carried(self):
+        inv_id = self.seed("Synthetic case. A mild itch on my arm for a week.",
+                           settings={"safety": {"allow_continue_after_crisis": True}})
+        inv = await self.run_inv(inv_id, lambda r: review("emergency"), lambda r: review("emergency"))
         await self.worker.machine.resolve_wait(inv_id, "safety_ack", safety.acknowledge())
         await self.worker.run_until_idle()
-        self.db.update_investigation(inv_id, status="active", outcome=None, stage="safety")
-        await self.worker.machine.advance(inv_id)
-        await self.worker.run_until_idle()
-        self.assertEqual(self.db.investigation(inv_id)["status"], "complete")
-        self.assertEqual(len(self.reviews(inv_id)), 2)
+        self.panel_says(lambda r: review("emergency", crisis=True))
+        inv = await self.again(inv_id, knowledge_version=1)
+        self.assertEqual(inv["waiting_for"], "safety_ack")
 
     async def test_self_harm_shows_crisis_resources_immediately(self):
         r = rule("mh.suicide_or_self_harm")
@@ -330,6 +357,64 @@ class SafetyStepTests(SafetyStepBase):
         await self.run_inv(inv_id, lambda r: review(rule_out_questions=qs), lambda r: review(rule_out_questions=qs))
         rows = self.db.query("SELECT key, priority FROM clarifying_questions WHERE investigation_id = ?", (inv_id,))
         self.assertEqual(rows, [{"key": "ruleout.panel.fever", "priority": 0}])
+
+    def test_key_signature_matches_wording_variants(self):
+        sig = safety.key_signature
+        self.assertEqual(sig("ruleout.panel.facial_droop"), sig("face_droop"))
+        self.assertEqual(sig("arm_or_leg_weakness"), sig("arm_leg_weakness"))
+        self.assertNotEqual(sig("speech_trouble"), sig("face_droop"))
+        self.assertNotEqual(sig("arm_weakness"), sig("leg_weakness"))
+
+    async def test_panel_wording_variants_give_one_question(self):
+        # Investigation 4 (12-04): members and later reviews asked the same signs under other keys.
+        inv_id = self.seed("Synthetic case. A mild itch on my arm for a week.")
+        a = lambda r: review(rule_out_questions=[{"key": "facial_droop", "text": "Is one side of your face drooping?"},
+                                                 {"key": "arm_or_leg_weakness", "text": "Is an arm or leg weak?"}])
+        b = lambda r: review(rule_out_questions=[{"key": "face_droop", "text": "Does your face droop?"},
+                                                 {"key": "arm_leg_weakness", "text": "Any arm or leg weakness?"}])
+        await self.run_inv(inv_id, a, b)
+        keys = [r["key"] for r in self.db.query("SELECT key FROM clarifying_questions WHERE investigation_id = ? "
+                                                "ORDER BY id", (inv_id,))]
+        self.assertEqual(keys, ["ruleout.panel.facial_droop", "ruleout.panel.arm_or_leg_weakness"])
+        self.assertEqual(self.reviews(inv_id)[0]["panel"]["questions"], keys)
+
+    async def test_a_later_review_reuses_asked_rule_outs(self):
+        inv_id = self.seed("Synthetic case. A mild itch on my arm for a week.")
+        first = lambda r: review(rule_out_questions=[{"key": "facial_droop", "text": "Does your face droop?"},
+                                                     {"key": "speech_trouble", "text": "Is your speech slurred?"},
+                                                     {"key": "fever", "text": "Do you have a fever?"}])
+        await self.run_inv(inv_id, first, first)
+        with self.db.tx() as conn:
+            conn.execute("UPDATE clarifying_questions SET status = 'answered' WHERE key = 'ruleout.panel.speech_trouble'")
+        # The next review asks the same signs in other words and drops the fever question.
+        self.panel_says(lambda r: review(rule_out_questions=[{"key": "face_droop", "text": "Is your face drooping?"},
+                                                             {"key": "trouble_speech", "text": "Any speech trouble?"},
+                                                             {"key": "new_confusion", "text": "Are you confused?"}]))
+        await self.again(inv_id, knowledge_version=1)
+        self.assertIn('"asked_rule_outs"', self.a.requests[-1].user)
+        self.assertIn("ruleout.panel.speech_trouble", self.a.requests[-1].user)
+        rows = {r["key"]: r for r in self.db.query("SELECT * FROM clarifying_questions WHERE investigation_id = ?",
+                                                   (inv_id,))}
+        self.assertEqual(sorted(rows), ["ruleout.panel.facial_droop", "ruleout.panel.fever",
+                                        "ruleout.panel.new_confusion", "ruleout.panel.speech_trouble"])
+        self.assertEqual(self.reviews(inv_id)[1]["panel"]["questions"],
+                         ["ruleout.panel.facial_droop", "ruleout.panel.new_confusion"])
+        self.assertEqual(rows["ruleout.panel.facial_droop"]["status"], "open")
+        self.assertEqual(rows["ruleout.panel.speech_trouble"]["status"], "answered")
+        self.assertEqual(rows["ruleout.panel.fever"]["status"], "skipped")
+        self.assertIn("superseded by safety review", rows["ruleout.panel.fever"]["why"])
+
+    async def test_explanation_follows_the_fixed_text_for_emergency_and_urgent_only(self):
+        r = next(x for x in loader.floor().rules if x.level == "emergency" and not x.crisis and x.population == "all")
+        inv_id = self.seed("Synthetic case. " + r.examples.fires[0].text)
+        why = "You describe a sign that can point to an emergency, so you should be seen now."
+        await self.run_inv(inv_id, lambda q: review("emergency", explanation=why),
+                           lambda q: review("urgent", explanation="Other words."))
+        rec = self.reviews(inv_id)[0]
+        self.assertEqual(rec["panel"]["explanation"], why)  # from the member at the final level
+        self.assertEqual(rec["recommendation"], R.TEMPLATES["emergency"] + "\n\n" + why)
+        self.assertEqual(R.display_text("routine_review", ["See a GP."], explanation=why),
+                         R.TEMPLATES["routine_review"] + "\n\n- See a GP.")
 
     async def test_one_member_failing_continues_reduced(self):
         from app.research.providers import ModelError

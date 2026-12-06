@@ -108,13 +108,17 @@ def evaluate(segments: list[tuple[str, str]], facts: dict, mesh_uis: Iterable[st
     return RuleOutcome(evaluated, fired, unknown)
 
 
-def display_text(level: str, recommendations: Iterable[str] = (), crisis: bool = False) -> str:
-    """The fixed template for the level, then the panel's recommendations; crisis resources first."""
+def display_text(level: str, recommendations: Iterable[str] = (), crisis: bool = False,
+                 explanation: str = "") -> str:
+    """The fixed template for the level, the panel's explanation of what it found (emergency and urgent,
+    decisions.md 2026-12-06), then the panel's recommendations; crisis resources first."""
     parts = []
     if crisis:
         parts.append(CRISIS_RESOURCES)
     if TEMPLATES.get(level):
         parts.append(TEMPLATES[level])
+    if explanation.strip() and level in ("emergency", "urgent"):
+        parts.append(explanation.strip())
     recs = [r.strip() for r in recommendations if r and r.strip()]
     if recs and level in ("routine_review", "urgent"):  # emergency wording stays fixed (B1.8)
         parts.append("\n".join(f"- {r}" for r in dict.fromkeys(recs)))

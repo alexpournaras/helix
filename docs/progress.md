@@ -13,9 +13,10 @@ live**. Fake-model tests guard regressions but are never proof.
 - [ ] Stroke rule by onset (floor v3, 12-05). Merged with your approval. Left: live check on a numbness case *24
 - [ ] Grounding selection by relevance first (`grounding.select.v2`, 12-05). Built with tests. Left: live check on a
   case that got off-topic guidance before (skin or numbness) *25
+- [ ] Safety acknowledgement once, with the panel's explanation; no repeated rule-outs (`safety.panel.v2`, 12-06).
+  Built with tests. Left: live check on the numbness case *24
 - [ ] Open from the 12-04/05 reviews: certainty from guideline wording (insomnia rated moderate, guideline says low);
-  the emergency acknowledged 4 times and rule-out questions repeated under other keys; cough grounding gave no
-  differential items *24 *25
+  cough grounding gave no differential items *24 *25
 - [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
 - [ ] B17.4 stage targets rewritten from the measured cases *23 *25
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
@@ -28,7 +29,7 @@ only. The order is decided day by day.
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| A one-sided numbness case (like investigation 4), 1M | ~0.5–0.8M | stroke rule, red-flag hypothesis, grounding selection |
+| A one-sided numbness case (like investigation 4), 1M | ~0.5–0.8M | stroke rule, red-flag hypothesis, grounding selection, acknowledgement once + explanation |
 | A case over 2.4M (e.g. 3M) across two quota days | 3M over 2 days | case limits |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
 

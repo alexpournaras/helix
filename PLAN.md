@@ -419,7 +419,9 @@ The database uses WAL, foreign keys, `busy_timeout` 10 s and `secure_delete=ON`.
 
 **Safety rule** (applied in this order):
 1. **Emergency** → wait `safety_ack` if continuing is allowed (the default: the fixed emergency text in a red box, with "Stop here" and "I understand – continue the research"), otherwise `safety_finalize`. A **crisis** (suicide or self-harm, risk to others) goes to `safety_finalize` with crisis resources unless `allow_continue_after_crisis` is true (default false). A continued emergency case's report opens with the emergency text, above everything else (decisions.md 2026-12-04).
-2. **Urgent**, not yet acknowledged for this brief and knowledge version → wait `safety_ack`.
+2. **Urgent**, not yet acknowledged → wait `safety_ack`.
+
+   **Acknowledged once** (decisions.md 2026-12-06): a later review (after grounding or answers) at the same or a lower level takes over an earlier acknowledgement in the same investigation (event `safety_ack_carried`); a higher level or a crisis asks again. The box shows the fixed text and the panel's `explanation`: one paragraph on what in the person's words worried the panel and why it matters.
 3. **Grounding needed:** some current complaint has no grounding for the current special-population key → `grounding`.
 4. **Questions:** all of these must hold:
    - question rounds remain in this cycle;
@@ -702,12 +704,13 @@ Each step lists its input, output, checks, what it saves, and how it fails (B10)
 - **Unknowns:** an `unknown` attribute produces a rule-out question.
 - **Guideline red flags:** these don't have structured conditions, so the panel evaluates each one explicitly: fires / unknown / doesn't apply, citing segments.
 
-**Panel.** A and B each return `SafetyReview {level, crisis, flags[{flag, rule_ref, reason, seg_ids}], guideline_checks[{item, state, seg_ids}], recommendation, rule_out_questions[{key, text}]}`. `crisis` (thoughts of suicide or self-harm, or risk to others) from any member adds the crisis resources.
+**Panel.** A and B each return `SafetyReview {level, crisis, flags[{flag, rule_ref, reason, seg_ids}], guideline_checks[{item, state, seg_ids}], recommendation, explanation, rule_out_questions[{key, text}]}` (`safety.panel.v2`). The material includes `asked_rule_outs` (the safety questions already saved, with status), so a review never asks again in other words. `crisis` (thoughts of suicide or self-harm, or risk to others) from any member adds the crisis resources.
 
 **Combining.**
 - `level = max(rule level, every panel level)`.
 - All flags are kept; flags with invalid segment IDs are marked `unverified`.
-- The displayed text is the fixed template for that level, followed by the panel's recommendations (for `urgent` and `routine_review`; an emergency shows only the fixed text).
+- The displayed text is the fixed template for that level, then the panel's `explanation` (for `emergency` and `urgent`, from a member at the final level; decisions.md 2026-12-06), then the panel's recommendations (for `urgent` and `routine_review`). A continued emergency's report opens with the fixed text and the explanation.
+- Panel rule-out questions are kept once per danger sign: keys are compared by their content words, lightly stemmed (`facial_droop` = `face_droop`). A question matching an earlier one reuses its key, or is left out if it was answered or skipped; an earlier open panel question that the new review no longer asks is closed (`superseded`).
 - A crisis rule is recorded as soon as the safety stage starts, before the panel, so crisis resources show at once.
 
 **Saves.** Review, plus rule-out questions with priority 0. Note: `safety_review`. **Budget:** also `safety_clearance` (passed / unresolved / urgent / emergency, B17.5 item 11); an unknown is never treated as ruled out.
@@ -1861,7 +1864,7 @@ Tests:
   - population rules apply only to their population;
   - unknown → rule-out question;
   - the most cautious level wins;
-  - emergency per setting; urgent acknowledgement per brief and knowledge version;
+  - emergency per setting; an acknowledgement is asked once per level and carried to later reviews at the same or a lower level, never across a crisis;
   - self-harm → crisis resources shown immediately.
 - **Grounding:**
   - attestation IDs must come from the pack shown;

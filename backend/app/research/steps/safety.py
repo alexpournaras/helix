@@ -24,7 +24,7 @@ from ..pipeline import Complete, StageContext, StageDef, StepDef, Wait
 from ..schemas import CaseBrief, SafetyReview
 from . import intake
 
-PANEL_VERSION = "safety.panel.v1"
+PANEL_VERSION = "safety.panel.v2"
 URGENCY_LEVEL = {"emergency": "emergency", "urgent": "urgent", "routine": "routine_review",
                  "routine_review": "routine_review"}
 STATE_ORDER = ("not_applicable", "unknown", "fires")
@@ -100,7 +100,34 @@ def current_brief(conn: sqlite3.Connection, investigation_id: int) -> tuple[int,
 
 # ---------- the step ----------
 
-def panel_material(segs: list[dict], brief: CaseBrief, rules: R.RuleOutcome, items: list[dict]) -> str:
+def asked_rule_outs(conn: sqlite3.Connection, investigation_id: int) -> list[dict]:
+    """The safety questions saved by earlier reviews of this investigation (key, text, status)."""
+    return [dict(r) for r in conn.execute(
+        "SELECT key, text, status FROM clarifying_questions WHERE investigation_id = ? AND origin = 'safety' "
+        "ORDER BY id", (investigation_id,))]
+
+
+STOP_WORDS = {"a", "an", "and", "any", "of", "on", "or", "in", "the", "to", "with", "your", "you", "do", "have",
+              "has", "recent", "recently"}
+
+
+def _stem(word: str) -> str:
+    for suffix in ("ness", "ial", "ing", "al", "es", "s", "e"):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            return word[:-len(suffix)]
+    return word
+
+
+def key_signature(key: str) -> frozenset[str]:
+    """A panel key's content words, lightly stemmed: `facial_droop` and `face_droop`, `arm_or_leg_weakness` and
+    `arm_leg_weakness` match. Used to keep one key per danger sign across members and reviews (decisions.md
+    2026-12-06)."""
+    words = key.removeprefix("ruleout.panel.").lower().split("_")
+    return frozenset(_stem(w) for w in words if w and w not in STOP_WORDS)
+
+
+def panel_material(segs: list[dict], brief: CaseBrief, rules: R.RuleOutcome, items: list[dict],
+                   asked: list[dict] | None = None) -> str:
     body = {
         "segments": [{"seg_id": s["seg_id"], "text": s["text_en"] or s["text"]} for s in segs],  # with the questions
         "brief": brief.model_dump(mode="json", exclude_none=True),
@@ -109,6 +136,7 @@ def panel_material(segs: list[dict], brief: CaseBrief, rules: R.RuleOutcome, ite
                           for h in rules.unknown],
         "guideline_red_flags": [{"item": i["ref"], "text": i["text"], "features": i.get("features") or [],
                                  "level": i["level"], "population": i["population"]} for i in items],
+        "asked_rule_outs": [{"key": q["key"], "text": q["text"], "status": q["status"]} for q in asked or []],
     }
     return llm.material(json.dumps(body, ensure_ascii=False, indent=1), kind="safety")
 
@@ -129,8 +157,10 @@ def panel_validator(items: list[dict]):
 
 
 def combine(rules: R.RuleOutcome, members: list[tuple[str, SafetyReview]], items: list[dict],
-            valid_ids: set[str]) -> dict:
-    """B8.2 combining. `members` is [(model label, review)] for the members that answered."""
+            valid_ids: set[str], asked: list[dict] | None = None) -> dict:
+    """B8.2 combining. `members` is [(model label, review)] for the members that answered; `asked` the safety
+    questions earlier reviews saved. A panel question that matches an earlier one (same key signature) keeps that
+    key, or is left out when it was already answered or skipped; two members asking the same thing give one."""
     flags = []
     for model, review in members:
         for f in review.flags:
@@ -153,9 +183,19 @@ def combine(rules: R.RuleOutcome, members: list[tuple[str, SafetyReview]], items
             continue  # no plain question from the guideline extraction; the panel's own questions cover it
         questions.append({"key": f"ruleout.{i['ref']}", "text": i["question"], "why": i["text"],
                           "targets": [i["ref"]], "item_id": i["id"]})
+    earlier = {key_signature(q["key"]): q for q in asked or [] if q["key"].startswith("ruleout.panel.")}
+    panel_seen: set[frozenset[str]] = set()
     for _, review in members:
         for q in review.rule_out_questions:
-            questions.append({"key": f"ruleout.panel.{q.key}", "text": q.text, "why": "safety panel",
+            sig = key_signature(q.key)
+            if not sig or sig in panel_seen:
+                continue
+            panel_seen.add(sig)
+            prev = earlier.get(sig)
+            if prev and prev["status"] != "open":
+                continue  # asked before: the answer is in the segments, or the person skipped it
+            key = prev["key"] if prev else f"ruleout.panel.{q.key}"
+            questions.append({"key": key, "text": prev["text"] if prev else q.text, "why": "safety panel",
                               "targets": []})
     seen, unique = set(), []
     for q in questions:
@@ -163,9 +203,13 @@ def combine(rules: R.RuleOutcome, members: list[tuple[str, SafetyReview]], items
             seen.add(q["key"])
             unique.append(q)
     recs = [r.recommendation for _, r in members]
+    explanation = next((r.explanation.strip() for _, r in members if r.level == level and r.explanation.strip()),
+                       next((r.explanation.strip() for _, r in members if r.explanation.strip()), ""))
+    if level not in ("emergency", "urgent"):
+        explanation = ""
     return {"level": level, "crisis": crisis, "flags": flags, "item_states": item_state,
-            "fired_items": [i["ref"] for i in fired_items], "questions": unique,
-            "display": R.display_text(level, recs, crisis),
+            "fired_items": [i["ref"] for i in fired_items], "questions": unique, "explanation": explanation,
+            "display": R.display_text(level, recs, crisis, explanation),
             "clearance": clearance(level, rules.unknown, unknown_items)}
 
 
@@ -205,16 +249,17 @@ async def run(tc) -> Any:
         segs = segments(conn, inv["id"])
         kv = int(inv["knowledge_version"])
         items = guideline_red_flags(conn, inv["id"], kv, inv.get("special_populations") or [])
+        asked = asked_rule_outs(conn, inv["id"])
     if found is None:
         raise RuntimeError("safety needs a case brief")
     brief_version, brief = found
     rules = R.evaluate(english(segs), B.case_facts(brief), mesh_uis(inv))
     ctx = tc.services.with_task(task_id=tc.task["id"], step="safety", investigation_id=inv["id"])
     system = llm.prompt(PANEL_VERSION)
-    result = await ensemble.panel(ctx, "safety", SafetyReview, system, panel_material(segs, brief, rules, items),
+    result = await ensemble.panel(ctx, "safety", SafetyReview, system, panel_material(segs, brief, rules, items, asked),
                                   prompt_version=PANEL_VERSION, validate=panel_validator(items))
     members = [(m.model.label(), m.value) for m in result.members if m.ok]
-    combined = combine(rules, members, items, {s["seg_id"] for s in segs})
+    combined = combine(rules, members, items, {s["seg_id"] for s in segs}, asked)
 
     def commit(conn: sqlite3.Connection) -> None:
         review_id = tc.db.insert(conn, "safety_reviews", {
@@ -226,8 +271,17 @@ async def run(tc) -> Any:
                       "substitutions": result.substitutions, "flags": combined["flags"],
                       "item_states": combined["item_states"], "crisis": combined["crisis"],
                       "questions": [q["key"] for q in combined["questions"]], "rules_version": R.RULES_VERSION,
-                      "prompt_version": PANEL_VERSION, "clearance": combined["clearance"]},
+                      "prompt_version": PANEL_VERSION, "clearance": combined["clearance"],
+                      "explanation": combined["explanation"]},
             "level": combined["level"], "recommendation": combined["display"]})
+        # An earlier panel question that this review no longer asks (it saw it in `asked_rule_outs`) is closed,
+        # so an old wording never stays open beside the new one.
+        keep = {q["key"] for q in combined["questions"]}
+        for q in asked:
+            if q["key"].startswith("ruleout.panel.") and q["status"] == "open" and q["key"] not in keep:
+                conn.execute("UPDATE clarifying_questions SET status = 'skipped', why = COALESCE(why, '') || ? "
+                             "WHERE investigation_id = ? AND key = ? AND status = 'open'",
+                             (f" (superseded by safety review {review_id})", inv["id"], q["key"]))
         for q in combined["questions"]:
             tc.db.insert(conn, "clarifying_questions", {
                 "investigation_id": inv["id"], "research_round": inv["round"], "origin": "safety",
@@ -310,6 +364,25 @@ def is_crisis(review: dict) -> bool:
                                             if h.get("state") == "true")
 
 
+def carry_acknowledgement(sc: StageContext, review: dict) -> None:
+    """The person acknowledges a level once per investigation (decisions.md 2026-12-06): a later review (after
+    grounding or answers) at the same or a lower level takes over the earlier acknowledgement. A higher level or a
+    crisis asks again."""
+    if review.get("acknowledged_at") or review["level"] not in ("emergency", "urgent") or is_crisis(review):
+        return
+    rank = R.LEVELS.index
+    prev = sc.conn.execute(
+        "SELECT id, level FROM safety_reviews WHERE investigation_id = ? AND id != ? AND acknowledged_at IS NOT NULL "
+        "ORDER BY id DESC", (sc.id, review["id"])).fetchall()
+    source = next((p for p in prev if p["level"] in R.LEVELS and rank(p["level"]) >= rank(review["level"])), None)
+    if source is None:
+        return
+    at = now()
+    sc.conn.execute("UPDATE safety_reviews SET acknowledged_at = ? WHERE id = ?", (at, review["id"]))
+    review["acknowledged_at"] = at
+    sc.event("safety_ack_carried", review["level"], data={"review_id": review["id"], "from_review": source["id"]})
+
+
 def decide(sc: StageContext, review: dict) -> Any:
     cfg = _cfg(sc)
     level, acked = review["level"], bool(review.get("acknowledged_at"))
@@ -352,6 +425,7 @@ def stage() -> StageDef:
         review = review_for(sc.conn, sc.id, found[0], int(sc.inv["knowledge_version"]))
         if review is None:
             return Complete("incomplete", "The safety review is missing.")
+        carry_acknowledgement(sc, review)
         return decide(sc, review)
     return StageDef("safety", on_enter=on_enter, on_complete=on_complete)
 

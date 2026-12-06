@@ -168,6 +168,22 @@ class FinalizeFlowTests(RT.FinalCheckTests):
         self.assertLess(top, md.index("## In plain words"))
         self.assertIn("you chose to continue the research", md[top:md.index("## In plain words")])
 
+    async def test_the_emergency_lead_carries_the_panels_explanation(self):
+        # Your decision 2026-12-06: one paragraph on what the safety review found and why it matters.
+        inv_id = self.seed()
+        self.budget(inv_id)
+        why = "You describe sudden one-sided numbness, which can be a warning sign of a stroke."
+        with self.db.tx() as conn:
+            self.db.insert(conn, "safety_reviews", {"investigation_id": inv_id, "brief_version": 1,
+                                                    "knowledge_version": 0, "level": "emergency",
+                                                    "panel": {"explanation": why}, "recommendation": "x"})
+        self.db.update_investigation(inv_id, safety_level="emergency")
+        await self.finish(inv_id)
+        md = self.report(inv_id)["markdown"]
+        top = md.index(f"> **Emergency.** {SR.TEMPLATES['emergency']}")
+        self.assertLess(top, md.index(f"> {why}"))
+        self.assertLess(md.index(f"> {why}"), md.index("you chose to continue the research"))
+
     async def test_insufficient_evidence_lists_explanations_as_considered(self):
         inv_id = self.seed()
         self.budget(inv_id)

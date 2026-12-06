@@ -179,6 +179,7 @@ class SafetyReview(_Out):
     flags: list[SafetyFlag] = Field(default_factory=list)
     guideline_checks: list[GuidelineCheck] = Field(default_factory=list)
     recommendation: str = Field(max_length=600)
+    explanation: str = Field(default="", max_length=900)  # safety.panel.v2: what worried the panel and why (B8.2)
     rule_out_questions: list[RuleOutQuestion] = Field(default_factory=list, max_length=3)
 
 

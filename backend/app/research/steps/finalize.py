@@ -345,14 +345,24 @@ def banners(inv: dict, outcome: str, data: dict | None, ready: dict[str, str], c
     return [f"> {b}" for b in out]
 
 
-def emergency_lead(inv: dict) -> list[str]:
+def emergency_explanation(conn: sqlite3.Connection, investigation_id: int) -> str:
+    """The panel's explanation from the latest emergency review (safety.panel.v2), or ""."""
+    row = conn.execute("SELECT panel FROM safety_reviews WHERE investigation_id = ? AND level = 'emergency' "
+                       "ORDER BY id DESC LIMIT 1", (investigation_id,)).fetchone()
+    panel = _decode(row)["panel"] if row else None
+    return ((panel or {}).get("explanation") or "").strip()
+
+
+def emergency_lead(inv: dict, explanation: str = "") -> list[str]:
     """A case rated emergency that you chose to continue opens with the fixed emergency text (decisions.md
     2026-12-04); the case page shows it as a red box."""
     if inv.get("safety_level") != "emergency":
         return []
-    return [f"> **Emergency.** {safety.R.TEMPLATES['emergency']}", ">",
-            "> The safety review rated this case an emergency; you chose to continue the research. Nothing below "
-            "replaces urgent medical care.", ""]
+    out = [f"> **Emergency.** {safety.R.TEMPLATES['emergency']}", ">"]
+    if explanation:
+        out += [f"> {explanation}", ">"]
+    return out + ["> The safety review rated this case an emergency; you chose to continue the research. Nothing "
+                  "below replaces urgent medical care.", ""]
 
 
 def render_report(conn: sqlite3.Connection, inv: dict, settings: dict, closed: dict, outcome: str, *,
@@ -373,7 +383,7 @@ def render_report(conn: sqlite3.Connection, inv: dict, settings: dict, closed: d
     clearance = safety.latest_clearance(conn, iid)
     ranked = bool(data.get("ranked"))
 
-    md = ["# Research report", "", *emergency_lead(inv), NOTICE, "",
+    md = ["# Research report", "", *emergency_lead(inv, emergency_explanation(conn, iid)), NOTICE, "",
           *banners(inv, outcome, data, ready, clearance, indep, review_incomplete, budget_cut), "",
           "## In plain words", *_bullets(data["plain_summary"], refs), "",
           "## Case summary", *_bullets(data["case_summary"], refs), "",

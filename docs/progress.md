@@ -9,10 +9,11 @@ live**. Fake-model tests guard regressions but are never proof.
 - [ ] 1H M1 gate: 5 of 5 full investigations done (neurology, musculoskeletal, skin, respiratory, cardiovascular).
   Left: E5 *6 *25
 - [ ] Grounding selection by relevance first (`grounding.select.v2`, 12-05) and every descriptor searched
-  (`grounding.queries.v2`, 12-06). Live 12-06 (before v2 queries): facial numbness still grounded on the
-  localized-scleroderma SR, since only the broad first descriptor was searched. Left: live re-run *25 *27
-- [ ] Certainty capped at the source's own grading (B8.19, 12-06). Built with tests; ran live 12-06 in the matrix
-  (`stated` moderate on a dental hypothesis), but the case ended as a record (1M ran out). Left: seen in a report *24 *27
+  (`grounding.queries.v2`, 12-06; live: the sleep complaint searched both its descriptors). Facial numbness still
+  grounded on the localized-scleroderma SR: in the re-run intake gave it only "Paresthesia". Left: search the
+  complaint text too when the descriptor is broad, then a live check *25 *27
+- [ ] Stroke rule: a rule-out answered with an old onset ("the last episode was three days ago") stays `unknown`, so
+  the case stays `unresolved`. Floor content change, needs your approval *27
 - [ ] Open from the 12-04/05 reviews: cough grounding gave no differential items *25
 - [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
 - [ ] B17.4 stage targets rewritten from the measured cases *23 *25
@@ -110,6 +111,10 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
   (urgent) *27
 - [x] Safety acknowledgement once, with the panel's explanation; no repeated rule-outs (`safety.panel.v2`): live 12-06,
   asked once and carried by 3 later reviews, explanation in every review, no key variants *27
+- [x] Certainty capped at the source's own grading (B8.19): live 12-06 re-run, the report shows chronic insomnia
+  disorder at low (AASM "low certainty of evidence") *27
+- [x] Negation through an "or" list (rule conditions): "No drooping, arm or leg weakness or slurred speech" no longer
+  fires `neuro.stroke_signs` (12-06 re-run: a false emergency; the escalation asked the button again, as designed) *27
 
 ### Live runs done
 | Date | Run | Tokens | Result |
@@ -141,6 +146,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-05 | 1H `respiratory.child-night-cough` re-run, 1M, 5 papers (fixes in) | 435k | `findings`, full report *25 |
 | 12-05 | 1H `cardiovascular.older-dizzy-standing`, 1M, 5 papers | 772k | `findings`, full report *25 |
 | 12-06 | `neurology.face-numbness-episodes` (like investigation 4), 1M | 915k | `incomplete` (record: 1M ran out) *27 |
+| 12-06 | `neurology.face-numbness-episodes` re-run, 1.4M (fixed answers, queries v2) | 705k | `findings`, full report *27 |
 
 ## Notes
 
@@ -294,3 +300,10 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     bug: the answer patterns `last`/`episode` answered the stroke-signs rule-out with the duration, so `neuro.stroke_signs`
     stayed unknown (clearance `unresolved`). The panel also copied the rule's stroke question under a panel key
     (closed as superseded by the next review).
+    Re-run (1.4M, kept `...face-numbness-episodes-x_x9_166`): 705k, 14 min, `findings`, full report. Safety urgent →
+    emergency after the answers: "No drooping, arm or leg weakness or slurred speech" fired `neuro.stroke_signs` (the
+    negation cue was 7 words back; fixed: negation reaches through a plain "or" list). The escalation asked the
+    button a second time, as designed. Certainty in the report: chronic insomnia disorder low (stated low). Ranked:
+    trigeminal neuropathy, peripheral neuropathy, scleroderma (very low), insomnia; TIA mixed (very low, partial).
+    Grounding: intake mapped facial numbness to Paresthesia only, so the scleroderma SR was again its only source.
+    With the negation fix the stroke rule stays `unknown` on this answer (no onset pattern for "three days ago").

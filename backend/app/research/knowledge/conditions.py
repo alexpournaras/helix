@@ -25,6 +25,7 @@ from typing import Any, Iterable
 
 TRUE, UNKNOWN, FALSE = "true", "unknown", "false"
 NEGATION_WINDOW = 6
+LIST_WINDOW = 16  # a cue's scope through a plain "or"/"nor" list: "No drooping, arm or leg weakness or slurred speech"
 FACTS = {
     "age_years": float, "age_months": float, "sex": str, "pregnant": bool, "weeks_pregnant": float,
     "postpartum": bool, "immunocompromised": bool, "chemotherapy": bool, "on_anticoagulants": bool,
@@ -36,6 +37,11 @@ _NEGATION = re.compile(
     r"\b(?:no|not|never|none|without|nor|neither|denies|deny|denied|negative\s+for|free\s+of|absence\s+of|"
     r"\w+n't|cannot|cant|dont|doesnt|didnt|havent|hasnt|isnt|wasnt|arent|werent)\b", re.IGNORECASE)
 _BREAKER = re.compile(r"\b(?:but|however|although|though|except|apart\s+from|yet|still)\b|[;:]", re.IGNORECASE)
+_LIST_JOIN = re.compile(r"\b(?:or|nor)\b", re.IGNORECASE)
+_CLAUSE = re.compile(r"\b(?:and|i|i'?ve|i'?m|he|she|they|we|it|you|is|was|are|were|has|have|had|got|get|gets|came|come|"
+                     r"comes|started|starts|began|became|feel|feels|felt|went|goes|then|since|now|says|said)\b",
+                     re.IGNORECASE)
+_NEGATED_LEAD = re.compile(r"(?:\s*(?:had|have|has|got|get|seen|noticed|experienced|felt|any|been)\b)+", re.IGNORECASE)
 _PSEUDO = re.compile(r"\b(?:not\s+only|not\s+just|no\s+doubt|not\s+sure|no\s+idea|no\s+matter|no\s+longer\s+able)\b",
                      re.IGNORECASE)
 
@@ -133,7 +139,9 @@ def facts_of(compiled: dict) -> list[str]:
 # ---------- matching ----------
 
 def negated(text: str, start: int) -> bool:
-    """Is the match starting at `start` inside a negation's scope?"""
+    """Is the match starting at `start` inside a negation's scope? Within NEGATION_WINDOW words; further (up to
+    LIST_WINDOW) only through a plain list joined by "or"/"nor", with no new clause ("and", a subject or a verb),
+    so "No drooping, arm or leg weakness or slurred speech" is negated (12-06 live) and anything less clear counts."""
     before = re.split(r"[.!?]\s", text[:start])[-1]  # negation never crosses a sentence end
     window = before.split()[-NEGATION_WINDOW:]
     if not window:
@@ -141,11 +149,25 @@ def negated(text: str, start: int) -> bool:
     scope = " ".join(window)
     cues = list(_NEGATION.finditer(scope))
     if not cues:
-        return False
+        return _negated_list(before)
     last = cues[-1]
     if _PSEUDO.search(scope[last.start():last.start() + 16]):
         return False
     return not _BREAKER.search(scope[last.end():])
+
+
+def _negated_list(before: str) -> bool:
+    scope = " ".join(before.split()[-LIST_WINDOW:])
+    cues = list(_NEGATION.finditer(scope))
+    if not cues:
+        return False
+    last = cues[-1]
+    if _PSEUDO.search(scope[last.start():last.start() + 16]):
+        return False
+    span = scope[last.end():]
+    lead = _NEGATED_LEAD.match(span)  # "not had any drooping": the verb belongs to the negation
+    rest = span[lead.end():] if lead else span
+    return bool(_LIST_JOIN.search(span)) and not _BREAKER.search(span) and not _CLAUSE.search(rest)
 
 
 def mentions(patterns: list[re.Pattern], segments: Iterable[tuple[str, str]]) -> tuple[list[str], list[str]]:

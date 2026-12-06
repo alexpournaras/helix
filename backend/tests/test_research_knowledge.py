@@ -48,6 +48,22 @@ class ConditionTests(unittest.TestCase):
         far = "No, " + " ".join(["word"] * 8) + " fever."
         self.assertEqual(ev({"text": ["fever"]}, far).state, "true")
 
+    def test_negation_reaches_through_an_or_list(self):
+        # 12-06 live: "No drooping, arm or leg weakness or slurred speech." fired the stroke rule (cue 7 words back).
+        node = {"text": [r"slurr\w* (?:speech|words)"]}
+        for text in ("No drooping, arm or leg weakness or slurred speech.",
+                     "I have not had any drooping, numbness in an arm or leg, or slurred speech.",
+                     "Neither weakness in the arm or the leg nor slurred speech."):
+            with self.subTest(text=text):
+                self.assertEqual(ev(node, text).state, "false")
+        # Not a plain list: a new clause, "and", or a breaker → the mention counts (the safe side).
+        for text in ("No drooping of the face at all and then slurred speech came.",
+                     "No drooping, though my wife says I had slurred speech.",
+                     "No weakness in my arm or leg, I have had slurred speech since this morning.",
+                     "No drooping or weakness in the arm and slurred speech since lunch."):
+            with self.subTest(text=text):
+                self.assertEqual(ev(node, text).state, "true")
+
     def test_mention_is_unknown_when_never_mentioned(self):
         node = {"mention": [r"short of breath", r"breathless"]}
         self.assertEqual(ev(node, "I feel breathless.").state, "true")

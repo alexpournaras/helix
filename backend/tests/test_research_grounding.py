@@ -196,15 +196,17 @@ class QueryAndSelectionTests(GroundingBase):
                 {"ui": "D005155", "name": "Facial Nerve Diseases"}, {"ui": "D000001", "name": "Fourth"}]
         qs = G.complaint_queries(self.db, {"key": "c", "text": "Facial numbness", "mesh": mesh}, population="general",
                                  years=10, this_year=2026)
-        self.assertEqual(len(qs), 12)  # 4 per descriptor, at most 3 descriptors
+        self.assertEqual(len(qs), 16)  # 4 per descriptor, at most 3 descriptors, then 4 for the complaint text
         self.assertTrue(qs[2]["query"].startswith('"Paresthesia"[mh]'))
         self.assertTrue(qs[6]["query"].startswith('"Trigeminal Nerve Diseases"[mh]'))
         self.assertTrue(qs[10]["query"].startswith('"Facial Nerve Diseases"[mh]'))
         self.assertFalse(any('"Fourth"' in q["query"] for q in qs))
+        # The text too: intake may map "facial numbness" to the broad Paresthesia alone (12-06 re-run).
+        self.assertTrue(qs[14]["query"].startswith('"Facial numbness"[tiab]'))
         plain = G.complaint_queries(self.db, {"key": "c", "text": "Head pressure", "mesh": []}, population="general",
                                     years=10, this_year=2026)
         self.assertEqual(len(plain), 4)
-        self.assertNotEqual(G.QUERY_VERSION, "grounding.queries.v1")  # the queries changed: the cache key too
+        self.assertEqual(G.QUERY_VERSION, "grounding.queries.v3")  # the queries changed: the cache key too
 
     def test_dedupe_merges_sources_and_queries(self):
         a = art(1)
@@ -301,7 +303,8 @@ class GroundingFlowTests(GroundingBase):
         self.assertEqual((run["status"], run["complaint_key"], run["population"], run["knowledge_version"]),
                          ("ok", "tinnitus", "general", 1))
         # Queries recorded; the duplicate paper from two sources became one candidate, selected and read once.
-        self.assertEqual(len(self.db.query("SELECT * FROM research_queries WHERE purpose = 'grounding'")), 4)
+        # 4 for the descriptor and 4 for the complaint text (grounding.queries.v3)
+        self.assertEqual(len(self.db.query("SELECT * FROM research_queries WHERE purpose = 'grounding'")), 8)
         self.assertEqual(len(self.db.query("SELECT * FROM candidates")), 1)
         self.assertEqual(self.sources.fetches, ["1001"])
         read = self.db.one("SELECT * FROM paper_reads")

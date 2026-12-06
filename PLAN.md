@@ -727,7 +727,7 @@ Note: `final_report`.
 
 ### B8.3a grounding (one task per complaint × population key, then merge)
 
-**1. Queries (code).** The query terms are the complaint's verified MeSH descriptor and up to 3 entry terms ✔, plus population terms (infant, child, pregnancy, aged). Each of the complaint's descriptors (up to 3, in intake's order) gets its own set of queries, and hits are merged round-robin by rank, so a broad first descriptor doesn't crowd out the specific ones (`grounding.queries.v2`, decision 2026-12-06). Without a verified descriptor, the complaint text is searched in titles and abstracts (decision 2026-11-25).
+**1. Queries (code).** The query terms are the complaint's verified MeSH descriptor and up to 3 entry terms ✔, plus population terms (infant, child, pregnancy, aged). Each of the complaint's descriptors (up to 3, in intake's order) gets its own set of queries, and hits are merged round-robin by rank, so a broad first descriptor doesn't crowd out the specific ones; the complaint's own text gets a set too, since intake may map it to a broad descriptor alone (`grounding.queries.v3`, decision 2026-12-06). Without a verified descriptor, the complaint text is searched in titles and abstracts (decision 2026-11-25).
 
 | Source | Queries |
 |---|---|

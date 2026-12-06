@@ -10,8 +10,8 @@ live**. Fake-model tests guard regressions but are never proof.
   Left: E5 *6 *25
 - [ ] Grounding selection by relevance first (`grounding.select.v2`, 12-05) and every descriptor searched
   (`grounding.queries.v2`, 12-06; live: the sleep complaint searched both its descriptors). Facial numbness still
-  grounded on the localized-scleroderma SR: in the re-run intake gave it only "Paresthesia". Left: search the
-  complaint text too when the descriptor is broad, then a live check *25 *27
+  grounded on the localized-scleroderma SR: in the re-run intake gave it only "Paresthesia". The complaint text is
+  searched too now (`grounding.queries.v3`, 12-06). Left: live check *25 *27
 - [ ] Open from the 12-04/05 reviews: cough grounding gave no differential items *25
 - [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4

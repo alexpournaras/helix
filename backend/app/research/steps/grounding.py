@@ -55,7 +55,7 @@ SCREEN_VERSION = "grounding.screen.v1"
 EXTRACT_VERSION = "grounding.extract.v3"
 VERIFY_VERSION = "grounding.verify.v2"
 MERGE_VERSION = "grounding.merge.v2"
-QUERY_VERSION = "grounding.queries.v2"  # complaint_queries (code): every descriptor, up to 3 (12-06); bump when the
+QUERY_VERSION = "grounding.queries.v3"  # complaint_queries (code): every descriptor (up to 3) and the text (12-06); bump when the
 #   queries change (cache key, B17.6)
 MAX_DESCRIPTORS = 3
 SELECT_VERSION = "grounding.select.v2"  # select (code): relevance before design and year (cache key, B17.6)
@@ -518,7 +518,8 @@ def cacheable(queries: list[dict], failures: list[str], gap: str | None) -> bool
 
 def cache_payload(queries: list[dict], reads: list["Read"], items: list["Extracted"]) -> dict:
     return {
-        "queries": [{k: q.get(k) for k in ("source", "query", "query_type", "hit_count", "status")} for q in queries],
+        "queries": [{k: q.get(k) for k in ("source", "query", "query_type", "hit_count", "status")} for q in queries
+                    if not q.get("from_text")],  # the complaint's words stay with the case
         "sources": [{"article": r.cand.article.model_dump(mode="json"), "sources": r.cand.sources,
                      "rank": r.cand.rank, "votes": r.cand.votes, "relevance": r.cand.relevance,
                      "design": r.cand.design, "decision": r.cand.decision, "reason": r.cand.reason,
@@ -586,9 +587,15 @@ def complaint_queries(db, complaint: dict, *, population: str, years: int, this_
         return build_queries(name=None, entry_terms=[], text=complaint["text"], population=population, years=years,
                              this_year=this_year)
     out: list[dict] = []
-    for d in mesh:
-        for q in build_queries(name=d["name"], entry_terms=entry_terms(db, d["ui"]), text=complaint["text"],
-                               population=population, years=years, this_year=this_year):
+    sets = [build_queries(name=d["name"], entry_terms=entry_terms(db, d["ui"]), text=complaint["text"],
+                          population=population, years=years, this_year=this_year) for d in mesh]
+    # The complaint's own words too: intake may map it to a broad descriptor only ("facial numbness" →
+    # Paresthesia, 12-06 re-run); screening drops what is off-topic.
+    # Marked `from_text`: case words, so they are never written to the cross-case cache (`cache_payload`).
+    sets.append([{**q, "from_text": True} for q in build_queries(
+        name=None, entry_terms=[], text=complaint["text"], population=population, years=years, this_year=this_year)])
+    for qs in sets:
+        for q in qs:
             if all(q["query"] != o["query"] for o in out):
                 out.append(q)
     return out

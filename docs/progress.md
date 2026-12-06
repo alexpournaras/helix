@@ -25,7 +25,8 @@ only. The order is decided day by day.
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| A one-sided numbness case (like investigation 4), 1M | ~0.5–0.8M | stroke rule, red-flag hypothesis, grounding selection, acknowledgement once + explanation |
+| `neurology.face-numbness-episodes`, 1.4M (floor v5, queries v3) | ~0.7M | grounding for facial numbness |
+| `respiratory.child-night-cough`, 1M (select v3) | ~0.45M | cough grounding with differential items |
 | A case over 2.4M (e.g. 3M) across two quota days | 3M over 2 days | case limits |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
 

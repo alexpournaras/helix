@@ -55,7 +55,9 @@ SCREEN_VERSION = "grounding.screen.v1"
 EXTRACT_VERSION = "grounding.extract.v3"
 VERIFY_VERSION = "grounding.verify.v2"
 MERGE_VERSION = "grounding.merge.v2"
-QUERY_VERSION = "grounding.queries.v1"  # build_queries (code); bump when the queries change (cache key, B17.6)
+QUERY_VERSION = "grounding.queries.v2"  # complaint_queries (code): every descriptor, up to 3 (12-06); bump when the
+#   queries change (cache key, B17.6)
+MAX_DESCRIPTORS = 3
 SELECT_VERSION = "grounding.select.v2"  # select (code): relevance before design and year (cache key, B17.6)
 BUDGET_GAP = "not grounded: token budget"
 SCREEN_BATCH = 8
@@ -575,6 +577,23 @@ def complaint_of(inv: dict, key: str) -> dict | None:
     return next((c for c in inv.get("complaints") or [] if c["key"] == key), None)
 
 
+def complaint_queries(db, complaint: dict, *, population: str, years: int, this_year: int) -> list[dict]:
+    """The B8.3a queries for each of the complaint's descriptors (at most `MAX_DESCRIPTORS`, in intake's order), or
+    for its text when it has none. Hits are merged round-robin by rank across all queries, so a broad first
+    descriptor ("Paresthesia") no longer crowds out the specific ones ("Trigeminal Nerve Diseases"), 12-06 live."""
+    mesh = (complaint.get("mesh") or [])[:MAX_DESCRIPTORS]
+    if not mesh:
+        return build_queries(name=None, entry_terms=[], text=complaint["text"], population=population, years=years,
+                             this_year=this_year)
+    out: list[dict] = []
+    for d in mesh:
+        for q in build_queries(name=d["name"], entry_terms=entry_terms(db, d["ui"]), text=complaint["text"],
+                               population=population, years=years, this_year=this_year):
+            if all(q["query"] != o["query"] for o in out):
+                out.append(q)
+    return out
+
+
 def entry_terms(db, ui: str) -> list[str]:
     row = db.one("SELECT entry_terms FROM mesh_cache WHERE descriptor_ui = ? AND entry_terms IS NOT NULL LIMIT 1",
                  (ui,))
@@ -596,10 +615,8 @@ async def run(tc) -> Any:
     if complaint is None:
         raise RuntimeError(f"complaint {key} not found")
     descriptor = (complaint.get("mesh") or [None])[0]
-    queries = build_queries(name=descriptor["name"] if descriptor else None,
-                            entry_terms=entry_terms(tc.db, descriptor["ui"]) if descriptor else [],
-                            text=complaint["text"], population=population, years=int(cfg["years"]),
-                            this_year=this_year)
+    queries = complaint_queries(tc.db, complaint, population=population, years=int(cfg["years"]),
+                                this_year=this_year)
     reuse = _reuse(tc.settings)
     ckey, complaint_key, versions = cache_key(complaint, population, tc.settings)
     if reuse["enabled"]:

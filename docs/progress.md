@@ -8,15 +8,11 @@ live**. Fake-model tests guard regressions but are never proof.
 
 - [ ] 1H M1 gate: 5 of 5 full investigations done (neurology, musculoskeletal, skin, respiratory, cardiovascular).
   Left: E5 *6 *25
-- [ ] Red-flag hypothesis for every fired emergency/urgent safety rule (`plan.*.v2`, 12-05). Built with tests. Left:
-  live check on a case where such a rule fires *24
-- [ ] Stroke rule by onset (floor v3, 12-05). Merged with your approval. Left: live check on a numbness case *24
-- [ ] Grounding selection by relevance first (`grounding.select.v2`, 12-05). Built with tests. Left: live check on a
-  case that got off-topic guidance before (skin or numbness) *25
-- [ ] Safety acknowledgement once, with the panel's explanation; no repeated rule-outs (`safety.panel.v2`, 12-06).
-  Built with tests. Left: live check on the numbness case *24
-- [ ] Certainty capped at the source's own grading (B8.19, 12-06). Built with tests; re-rating the kept cases gives
-  insomnia low (was moderate). Left: seen live in a report *24
+- [ ] Grounding selection by relevance first (`grounding.select.v2`, 12-05) and every descriptor searched
+  (`grounding.queries.v2`, 12-06). Live 12-06 (before v2 queries): facial numbness still grounded on the
+  localized-scleroderma SR, since only the broad first descriptor was searched. Left: live re-run *25 *27
+- [ ] Certainty capped at the source's own grading (B8.19, 12-06). Built with tests; ran live 12-06 in the matrix
+  (`stated` moderate on a dental hypothesis), but the case ended as a record (1M ran out). Left: seen in a report *24 *27
 - [ ] Open from the 12-04/05 reviews: cough grounding gave no differential items *25
 - [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
 - [ ] B17.4 stage targets rewritten from the measured cases *23 *25
@@ -107,6 +103,14 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 - [x] 1B review of the floor and the tinnitus pack for M1: agent review against sources and 153 phrases, approved by
   you (12-05, decisions.md); a clinician review stays a prerequisite for real cases *26
 
+### 12-06
+- [x] Red-flag hypothesis for every fired emergency/urgent safety rule (`plan.*.v2`): live 12-06, TIA or stroke the
+  first hypothesis (good fit) *27
+- [x] Stroke rule by onset (floor v3): live 12-06, transient one-sided numbness fired `neuro.transient_one_sided_numbness`
+  (urgent) *27
+- [x] Safety acknowledgement once, with the panel's explanation; no repeated rule-outs (`safety.panel.v2`): live 12-06,
+  asked once and carried by 3 later reviews, explanation in every review, no key variants *27
+
 ### Live runs done
 | Date | Run | Tokens | Result |
 |---|---|---|---|
@@ -136,6 +140,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-05 | 1H `respiratory.child-night-cough`, 1M limit, intake to report | 293k | `insufficient_evidence` (read bug, fixed) *25 |
 | 12-05 | 1H `respiratory.child-night-cough` re-run, 1M, 5 papers (fixes in) | 435k | `findings`, full report *25 |
 | 12-05 | 1H `cardiovascular.older-dizzy-standing`, 1M, 5 papers | 772k | `findings`, full report *25 |
+| 12-06 | `neurology.face-numbness-episodes` (like investigation 4), 1M | 915k | `incomplete` (record: 1M ran out) *27 |
 
 ## Notes
 
@@ -280,3 +285,12 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     `cancer.rectal_bleeding_with_bowel_change`, `gut.jaundice`, `gut.persistent_vomiting`, `neuro.cauda_equina`;
     pack: severe or uncontrolled vertigo only, "driving me crazy" removed. Battery: 96 phrases (7 problems) + 50
     held-out (1 problem) + 7 pack phrases, all in `tests/test_research_floor_phrases.py`.
+27. Numbness case (12-06, eval live, `neurology.face-numbness-episodes`, 1M, kept `%TEMP%\helix-eval-neurology.face-numbness-episodes-nn2b378s`):
+    915k, 15 min, `incomplete` (record). Safety: urgent from `neuro.transient_one_sided_numbness`; acknowledged once,
+    carried by reviews 2–4; the panel's explanation names the one-sided episodes and why urgent rather than emergency.
+    Hypotheses: TIA or stroke first (good fit), trigeminal neuropathy, dental causes; one scleroderma hypothesis left
+    (mixed, very low). Grounding for facial numbness picked the localized-scleroderma SR again (only source). Tokens:
+    4 groundings 183k (numbness ×2, dental, sleep gaps), read + verify 382k (over target), so no report. Eval case
+    bug: the answer patterns `last`/`episode` answered the stroke-signs rule-out with the duration, so `neuro.stroke_signs`
+    stayed unknown (clearance `unresolved`). The panel also copied the rule's stroke question under a panel key
+    (closed as superseded by the next review).

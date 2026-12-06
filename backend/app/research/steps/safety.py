@@ -184,11 +184,13 @@ def combine(rules: R.RuleOutcome, members: list[tuple[str, SafetyReview]], items
         questions.append({"key": f"ruleout.{i['ref']}", "text": i["question"], "why": i["text"],
                           "targets": [i["ref"]], "item_id": i["id"]})
     earlier = {key_signature(q["key"]): q for q in asked or [] if q["key"].startswith("ruleout.panel.")}
-    panel_seen: set[frozenset[str]] = set()
+    # A rule's own rule-out already asks it (12-06 live: `panel.stroke_signs` copied `rule:neuro.stroke_signs`).
+    panel_seen: set[frozenset[str]] = {key_signature(h.ref.rsplit(".", 1)[-1]) for h in rules.unknown}
+    rule_texts = {" ".join(q["text"].lower().split()) for q in questions}
     for _, review in members:
         for q in review.rule_out_questions:
             sig = key_signature(q.key)
-            if not sig or sig in panel_seen:
+            if not sig or sig in panel_seen or " ".join(q.text.lower().split()) in rule_texts:
                 continue
             panel_seen.add(sig)
             prev = earlier.get(sig)

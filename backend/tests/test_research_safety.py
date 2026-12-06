@@ -158,6 +158,17 @@ class SafetyStepTests(SafetyStepBase):
         self.assertEqual((q["priority"], q["origin"], q["status"], q["qround"]), (0, "safety", "open", 1))
         self.assertEqual(self.db.investigation(inv_id)["waiting_for"], "answers")  # unanswered rule-out → asked
 
+    async def test_panel_question_copying_a_rule_question_is_left_out(self):
+        # 12-06 live: the panel asked the stroke-signs rule's question again as `ruleout.panel.stroke_signs`.
+        inv_id = self.seed("Synthetic case. I have had abdominal pain for two days.")
+        copy = lambda r: review(rule_out_questions=[
+            {"key": "abdominal_pain_possible_pregnancy", "text": "Could you be pregnant?"},
+            {"key": "fever", "text": "Do you have a fever?"}])
+        await self.run_inv(inv_id, copy, copy)
+        keys = [r["key"] for r in self.db.query("SELECT key FROM clarifying_questions WHERE investigation_id = ? "
+                                                "ORDER BY id", (inv_id,))]
+        self.assertEqual(keys, ["ruleout.rule:gut.abdominal_pain_possible_pregnancy", "ruleout.panel.fever"])
+
     async def test_priority_one_unknown_leads_to_questions(self):
         brief = {**ADULT, "unknowns": [{"key": "onset", "text": "When it started", "priority": 1}]}
         inv_id = self.seed("Synthetic case. A mild itch on my arm.", brief)

@@ -189,6 +189,23 @@ class QueryAndSelectionTests(GroundingBase):
         self.assertNotIn("MESH:", plain[0]["query"])
         self.assertTrue(plain[2]["query"].startswith('"Head pressure"[tiab]'))
 
+    def test_every_descriptor_of_the_complaint_is_searched(self):
+        # 12-06 live: "intermittent facial numbness" searched only its first descriptor (Paresthesia), so the
+        # candidates were guidelines on apheresis and venous ablation, and the specific descriptors were ignored.
+        mesh = [{"ui": "D010292", "name": "Paresthesia"}, {"ui": "D020433", "name": "Trigeminal Nerve Diseases"},
+                {"ui": "D005155", "name": "Facial Nerve Diseases"}, {"ui": "D000001", "name": "Fourth"}]
+        qs = G.complaint_queries(self.db, {"key": "c", "text": "Facial numbness", "mesh": mesh}, population="general",
+                                 years=10, this_year=2026)
+        self.assertEqual(len(qs), 12)  # 4 per descriptor, at most 3 descriptors
+        self.assertTrue(qs[2]["query"].startswith('"Paresthesia"[mh]'))
+        self.assertTrue(qs[6]["query"].startswith('"Trigeminal Nerve Diseases"[mh]'))
+        self.assertTrue(qs[10]["query"].startswith('"Facial Nerve Diseases"[mh]'))
+        self.assertFalse(any('"Fourth"' in q["query"] for q in qs))
+        plain = G.complaint_queries(self.db, {"key": "c", "text": "Head pressure", "mesh": []}, population="general",
+                                    years=10, this_year=2026)
+        self.assertEqual(len(plain), 4)
+        self.assertNotEqual(G.QUERY_VERSION, "grounding.queries.v1")  # the queries changed: the cache key too
+
     def test_dedupe_merges_sources_and_queries(self):
         a = art(1)
         b = art(1, source="pubmed")

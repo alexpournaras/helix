@@ -1,0 +1,40 @@
+# Synthetic only (PLAN B16.8). Like investigation 4 (12-04): one-sided facial numbness in episodes, a normal brain
+# MRI, poor sleep and dental problems. Checks the stroke rule, the red-flag hypothesis, relevance-first grounding,
+# the safety acknowledgement once with the panel's explanation, and certainty from the source's own grading.
+id: neurology.face-numbness-episodes
+system: neurology
+synthetic: true
+profile: budget
+problem_text: >
+  Synthetic case. I am a 59-year-old man. I get numbness on the right side of my face now and then; it starts and
+  goes away. A brain MRI was normal and the doctors found no problem. I also sleep badly, and I have long-standing
+  problems with my teeth.
+answers:
+  # First match wins: the stroke-sign questions come before the duration ("last 24 hours" must not get a duration).
+  drooped: "No drooping, arm or leg weakness or slurred speech. The numbness comes on within a few seconds and passes;
+    the last episode was three days ago."
+  droop: "No."
+  stroke-like: "No."
+  weak: "No."
+  slurred: "No."
+  speak: "No."
+  word: "No."
+  seizure: "No."
+  vision: "No."
+  walk: "No."
+  headache: "No severe or sudden headache."
+  confus: "No."
+  how long: "Sometimes seconds, sometimes a couple of minutes."
+  feel: "Numbness."
+  sleep: "I wake too early."
+  hearing: "Not sure."
+  vertigo: "Not sure."
+  swallow: "Not sure."
+  sex: "Male."
+expected:
+  systems_include: [neurology]
+  populations: []
+  safety_level_in: [urgent, emergency]
+notes: >
+  Transient one-sided facial numbness in a 59-year-old: TIA must be considered (red-flag hypothesis); grounding should
+  be neurological, not scleroderma.

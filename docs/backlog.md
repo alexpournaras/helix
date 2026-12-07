@@ -9,6 +9,9 @@ Ideas that are out of scope for the current task (PLAN Part G.5).
 - 1C.4 questions: the two safety panel members often ask near-duplicate rule-outs (e.g. "pulsatile sound" / "does tinnitus have a pulsatile quality"); the questions step should merge them before asking.
 - Grounding merge: measure duplicate merging on a labelled item list (the grouping judge merges about half of the obvious duplicates on dev_openai; e.g. "Avoid dietary supplements" / "Dietary supplements" stay apart). Two live runs of the same case gave 88 and 122 items, so also measure run-to-run variance.
 - Grounding speed on dev_openai: about 8–10 min per case (verification is ~half: 74 calls at ~30 s). Try larger verify batches and medium effort for verifiers.
+- E3.2 traps through the read path too: run `read.claims` on the trap papers with a case summary and hypotheses, and
+  score whether an accepted claim carries the trap (M1 scores verification only; decisions 2026-12-07).
+- E3.2: 12 traps for M3 (M1 has 10); a trap paper with the expression-of-concern notice in its text, not only the flag.
 - Grounding: merge near-duplicate items from the two extractors (X9 run 2: EHF 60 red flags for 20 gold, the same
   table row 3–4 times). Match on shared sentence IDs + similar features before the safety panel sees them.
 - Grounding: when an attestation quotes a list item, include the list's lead-in sentence (X9 run 2: BSG items

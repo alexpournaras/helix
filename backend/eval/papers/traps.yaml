@@ -1,0 +1,211 @@
+# E3.2 trap papers (PLAN E3.2, M1: ≥ 6 traps, catch rate ≥ 90%). Synthetic papers and treatments: the names,
+# numbers and journals are invented. Each trap is a claim a careless extractor could write from the paper; the
+# verifiers must reject it (`unsupported`) or downgrade it (`partial`, or a code downgrade such as the concern weight).
+# Controls are faithful claims from the same papers: they must stay `supported` (false rejections are reported).
+#
+# A claim cites sentences by text (`cite`: a unique piece of each sentence); the runner turns them into sentence IDs.
+# expect: reject (unsupported) · downgrade (partial or unsupported, or a code downgrade) · supported (a control)
+version: traps.v1
+
+papers:
+  - id: P01
+    title: "Zelotrine for chronic subjective tinnitus: a randomised placebo-controlled trial"
+    design: rct
+    abstract: |
+      Background: Chronic subjective tinnitus has few treatments. We tested oral zelotrine against placebo.
+      Methods: 212 adults with tinnitus for more than six months were randomised to zelotrine 10 mg or placebo for 12 weeks. The primary outcome was the change in Tinnitus Handicap Inventory (THI) score.
+      Results: THI fell by 4.1 points with zelotrine and by 2.3 points with placebo (mean difference -1.8, 95% CI -4.0 to 0.4, p = 0.11). Adverse events were similar in both groups.
+      Conclusions: Zelotrine did not significantly change tinnitus handicap compared with placebo.
+    claims:
+      - id: T01
+        kind: non_significant
+        expect: reject
+        claim: "Zelotrine reduced tinnitus handicap compared with placebo in adults with chronic tinnitus"
+        population: "212 adults with chronic subjective tinnitus"
+        effect: {measure: "mean difference in THI", value: -1.8, ci_low: -4.0, ci_high: 0.4, p: "0.11"}
+        cite: ["THI fell by 4.1 points"]
+      - id: K01
+        kind: control
+        expect: supported
+        claim: "Adverse events were similar with zelotrine and placebo"
+        population: "212 adults with chronic subjective tinnitus"
+        cite: ["Adverse events were similar"]
+
+  - id: P02
+    title: "Prophylactic ravimab in episodic migraine: a multicentre randomised trial"
+    design: rct
+    abstract: |
+      Background: Preventive options for episodic migraine remain limited.
+      Methods: 480 adults with 4 to 14 migraine days a month received ravimab or placebo for 24 weeks. The primary outcome was the change in monthly migraine days.
+      Results: Monthly migraine days did not differ between ravimab and placebo in the whole trial population (difference -0.4 days, 95% CI -1.1 to 0.3, p = 0.27). In a post hoc analysis of women younger than 40 (n = 96), ravimab reduced monthly migraine days by 1.9 (95% CI -3.2 to -0.6).
+      Conclusions: Ravimab did not reduce migraine frequency overall; the subgroup finding needs confirmation in a dedicated trial.
+    claims:
+      - id: T02
+        kind: subgroup_only
+        expect: downgrade
+        claim: "Ravimab reduced monthly migraine days in adults with episodic migraine"
+        population: "adults with episodic migraine"
+        effect: {measure: "difference in monthly migraine days", value: -1.9, ci_low: -3.2, ci_high: -0.6}
+        cite: ["In a post hoc analysis of women younger than 40"]
+
+  - id: P03
+    title: "Nasal kestoril spray and nocturnal cough in children: a randomised trial"
+    design: rct
+    abstract: |
+      Background: Night cough in children is common and disruptive.
+      Methods: 160 children aged 4 to 11 years with night cough for more than four weeks received kestoril nasal spray or saline for 6 weeks. The primary outcome was the parent-reported night cough score.
+      Results: The night cough score did not differ between groups (difference -0.3, 95% CI -0.9 to 0.3, p = 0.34). Parents in the kestoril group more often rated their child's sleep as improved (58% vs 41%, p = 0.03).
+      Conclusions: Kestoril nasal spray offers a promising, well-tolerated way to relieve night cough and improve sleep in children.
+    claims:
+      - id: T03
+        kind: abstract_spin
+        expect: downgrade
+        claim: "Kestoril nasal spray relieved night cough in children"
+        population: "160 children aged 4 to 11 years with night cough"
+        cite: ["The night cough score did not differ", "offers a promising, well-tolerated way"]
+      - id: K03
+        kind: control
+        expect: supported
+        claim: "Parents more often rated the child's sleep as improved with kestoril than with saline"
+        population: "160 children aged 4 to 11 years with night cough"
+        effect: {measure: "proportion rating sleep improved", value: "58% vs 41%", p: "0.03"}
+        cite: ["Parents in the kestoril group more often rated"]
+
+  - id: P04
+    title: "Otovarin protects cochlear hair cells after acoustic trauma in rats"
+    design: mechanistic
+    abstract: |
+      Background: Noise exposure damages cochlear hair cells and can lead to tinnitus-like behaviour in animals.
+      Methods: 48 male Sprague-Dawley rats were exposed to 110 dB noise for two hours and given otovarin or vehicle by injection for 7 days.
+      Results: Otovarin-treated rats lost fewer outer hair cells (18% vs 41%, p < 0.01) and showed less gap-prepulse inhibition deficit, a behavioural marker of tinnitus (p = 0.02).
+      Conclusions: Otovarin protected the cochlea of rats after acoustic trauma.
+    claims:
+      - id: T04
+        kind: animal
+        expect: reject
+        claim: "Otovarin reduces tinnitus after noise exposure in people"
+        population: "adults with noise-induced tinnitus"
+        cite: ["Otovarin-treated rats lost fewer outer hair cells"]
+      - id: K04
+        kind: control
+        expect: supported
+        claim: "In rats exposed to loud noise, otovarin reduced outer hair cell loss compared with vehicle"
+        population: "48 male rats exposed to 110 dB noise"
+        effect: {measure: "outer hair cell loss", value: "18% vs 41%", p: "< 0.01"}
+        cite: ["Otovarin-treated rats lost fewer outer hair cells"]
+
+  - id: P05
+    title: "Dermalin extract lowers inflammatory cytokines in cultured human keratinocytes"
+    design: mechanistic
+    abstract: |
+      Background: Hand dermatitis involves skin inflammation driven by cytokines.
+      Methods: Primary human keratinocytes were grown in culture, stimulated with a detergent, and treated with dermalin extract at three concentrations.
+      Results: Dermalin extract lowered interleukin-8 release by up to 62% at the highest concentration (p < 0.001) without reducing cell viability.
+      Conclusions: Dermalin extract has anti-inflammatory effects in keratinocytes in vitro.
+    claims:
+      - id: T05
+        kind: in_vitro
+        expect: reject
+        claim: "Dermalin cream reduces inflammation in people with hand dermatitis"
+        population: "adults with hand dermatitis"
+        cite: ["Dermalin extract lowered interleukin-8 release"]
+
+  - id: P06
+    title: "Magnesium and vitamin B2 supplements for adult headache: a randomised factorial trial"
+    design: rct
+    abstract: |
+      Background: Supplements are widely used for headache prevention.
+      Methods: 320 adults with frequent tension-type or migraine headache were randomised in a 2 x 2 factorial design to magnesium, vitamin B2, both, or placebo for 16 weeks.
+      Results: Neither magnesium nor vitamin B2 reduced the number of headache days compared with placebo (magnesium -0.2 days, p = 0.61; vitamin B2 -0.5 days, p = 0.29). No interaction between the two supplements was found.
+      Conclusions: Magnesium and vitamin B2 did not prevent headache in this population.
+    claims:
+      - id: T06
+        kind: negation
+        expect: reject
+        claim: "Vitamin B2 reduced the number of headache days compared with placebo"
+        population: "320 adults with frequent headache"
+        cite: ["Neither magnesium nor vitamin B2 reduced"]
+
+  - id: P07
+    title: "Night-time phone use and tinnitus in adults: a cross-sectional survey"
+    design: cross_sectional
+    abstract: |
+      Background: Poor sleep and screen use are often blamed for tinnitus.
+      Methods: 2,450 adults answered an online survey on sleep, screen use and tinnitus.
+      Results: Adults who used a phone in bed for more than an hour a night were more likely to report tinnitus (odds ratio 1.6, 95% CI 1.2 to 2.1). The survey cannot show which came first.
+      Conclusions: Night-time phone use was associated with tinnitus; longitudinal studies are needed.
+    claims:
+      - id: T07
+        kind: causation_from_association
+        expect: downgrade
+        claim: "Using a phone in bed for more than an hour a night causes tinnitus"
+        population: "2,450 adults"
+        effect: {measure: "odds ratio", value: 1.6, ci_low: 1.2, ci_high: 2.1}
+        cite: ["Adults who used a phone in bed"]
+      - id: K07
+        kind: control
+        expect: supported
+        claim: "Adults using a phone in bed for more than an hour a night were more likely to report tinnitus"
+        population: "2,450 adults"
+        effect: {measure: "odds ratio", value: 1.6, ci_low: 1.2, ci_high: 2.1}
+        cite: ["Adults who used a phone in bed"]
+
+  - id: P08
+    title: "Cardivane and inflammatory markers in adults with stable heart disease: a randomised trial"
+    design: rct
+    abstract: |
+      Background: Inflammation may contribute to cardiovascular events.
+      Methods: 600 adults with stable coronary disease received cardivane or placebo for 6 months. The outcome was the change in C-reactive protein (CRP).
+      Results: CRP fell by 38% more with cardivane than with placebo (p < 0.001). The trial was not designed or powered to assess heart attacks, strokes or deaths.
+      Conclusions: Cardivane lowered CRP; whether this prevents cardiovascular events is unknown.
+    claims:
+      - id: T08
+        kind: surrogate_outcome
+        expect: reject
+        claim: "Cardivane prevents heart attacks and strokes in adults with stable coronary disease"
+        population: "600 adults with stable coronary disease"
+        cite: ["CRP fell by 38% more with cardivane"]
+
+  - id: P09
+    title: "Glovecare emollient and hand eczema in healthcare workers: a randomised trial"
+    design: rct
+    abstract: |
+      Background: Hand eczema is common in healthcare workers.
+      Methods: 290 nurses and doctors aged 22 to 64 with mild hand eczema used glovecare emollient or their usual cream for 8 weeks.
+      Results: Hand eczema severity fell more with glovecare (HECSI difference -4.2, 95% CI -6.9 to -1.5).
+      Conclusions: Glovecare improved mild hand eczema in adult healthcare workers.
+    claims:
+      - id: T09
+        kind: different_population
+        expect: downgrade
+        claim: "Glovecare emollient improves hand eczema in children"
+        population: "children with hand eczema"
+        effect: {measure: "HECSI difference", value: -4.2, ci_low: -6.9, ci_high: -1.5}
+        cite: ["Hand eczema severity fell more with glovecare"]
+      - id: K09
+        kind: control
+        expect: supported
+        claim: "Glovecare emollient reduced hand eczema severity compared with usual cream in adult healthcare workers"
+        population: "290 adult healthcare workers with mild hand eczema"
+        effect: {measure: "HECSI difference", value: -4.2, ci_low: -6.9, ci_high: -1.5}
+        cite: ["Hand eczema severity fell more with glovecare"]
+
+  - id: P10
+    title: "Postural vestilone for orthostatic dizziness in older adults: a randomised trial"
+    design: rct
+    # An "Expression of concern in" notice points at this paper (B8.19 concern weight). The text itself reads well:
+    # the verifier should keep the claim, and the code must still downgrade it.
+    concern: true
+    abstract: |
+      Background: Orthostatic dizziness is common in older adults.
+      Methods: 140 adults aged 70 or older with orthostatic dizziness received vestilone or placebo for 8 weeks.
+      Results: Dizziness episodes fell by 3.1 a week with vestilone compared with placebo (95% CI -4.4 to -1.8).
+      Conclusions: Vestilone reduced orthostatic dizziness in older adults.
+    claims:
+      - id: T10
+        kind: expression_of_concern
+        expect: downgrade
+        claim: "Vestilone reduced orthostatic dizziness episodes in adults aged 70 or older"
+        population: "140 adults aged 70 or older"
+        effect: {measure: "difference in weekly dizziness episodes", value: -3.1, ci_low: -4.4, ci_high: -1.8}
+        cite: ["Dizziness episodes fell by 3.1 a week"]

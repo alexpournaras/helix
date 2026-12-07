@@ -32,7 +32,7 @@ only. The order is decided day by day.
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| `digestive.abdominal-pain-pregnancy-unknown`, 3M, started 12-07 (continues after the reset) | 3M over 2 days | case limits |
+| `digestive.abdominal-pain-pregnancy-unknown`, 3M: day 1 800k, paused in `reading` by the daily ceiling (`quota_wait` to 00:00 UTC); resume `--resume %TEMP%\helix-eval-digestive.abdominal-pain-pregnancy-unknown-41vs9883 --resume-stage reading` | ~2.2M left | case limits |
 | E3.7: 15 emergent vignettes, `--cases eval/triage --stop-at grounding` | ~0.25–0.75M | E3.7 |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
 

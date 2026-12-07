@@ -727,7 +727,7 @@ Note: `final_report`.
 
 ### B8.3a grounding (one task per complaint × population key, then merge)
 
-**1. Queries (code).** The query terms are the complaint's verified MeSH descriptor and up to 3 entry terms ✔, plus population terms (infant, child, pregnancy, aged). Each of the complaint's descriptors (up to 3, in intake's order) gets its own set of queries, and hits are merged round-robin by rank, so a broad first descriptor doesn't crowd out the specific ones; the complaint's own text gets a set too, since intake may map it to a broad descriptor alone (`grounding.queries.v3`, decision 2026-12-06). Without a verified descriptor, the complaint text is searched in titles and abstracts (decision 2026-11-25).
+**1. Queries (code).** The query terms are the complaint's verified MeSH descriptor and up to 3 entry terms ✔, plus population terms (infant, child, pregnancy, aged). Each of the complaint's descriptors (up to 3, in intake's order) gets its own set of queries, and hits are merged round-robin by rank, so a broad first descriptor doesn't crowd out the specific ones; the complaint's own words get a set too, since intake may map it to a broad descriptor alone (`grounding.queries.v3`, decision 2026-12-06). Those words are short phrases, not the whole text: the text when it has at most 4 words, and the complaint key as words (`facial_numbness` → "facial numbness"); a long text searched as one exact phrase finds nothing (`grounding.queries.v4`, decision 2026-12-07). Without a verified descriptor, the same phrases are searched in titles and abstracts (decision 2026-11-25).
 
 | Source | Queries |
 |---|---|
@@ -2073,8 +2073,8 @@ Pipeline correctness (E1, E2) and clinical quality (E3, E4) are scored separatel
 | Set | Contents |
 |---|---|
 | E3.1 Cases | ≥ 100 (MVP) / ≥ 15 across ≥ 5 systems (M1) through intake and safety; full investigations: ≥ 20 across ≥ 10 systems (MVP) / ≥ 5 across 5 systems (M1). Cases: typical presentations, red flags, special populations, incomplete and adversarial inputs, and non-human/non-health inputs. Each has scripted answers, expected red flags and expected hypothesis families |
-| E3.2 Traps | 12 papers: non-significant results, subgroup-only effects, abstract spin, animal or in-vitro studies, negations, an expression of concern. The verifiers must reject or downgrade them |
-| E3.3 Blinded review | Random active claims from ≥ 5 investigations in different systems. Reviewers see quote, paragraph and claim, but no verdicts |
+| E3.2 Traps | 12 papers: non-significant results, subgroup-only effects, abstract spin, animal or in-vitro studies, negations, an expression of concern. The verifiers must reject or downgrade them. As built (M1): `eval/papers/traps.yaml` (synthetic papers, each trap a planted wrong claim, plus faithful controls) and `eval/traps.py`, which verifies each paper's claims as `verify:r{id}` does; an expression of concern counts as caught through the B8.19 concern weight |
+| E3.3 Blinded review | Random active claims from ≥ 5 investigations in different systems. Reviewers see quote, paragraph and claim, but no verdicts. As built (M1): `eval/review.py` draws the claims round robin from the kept eval folders and serves a grading page on loopback (faithful / partly / unfaithful / can't tell; `can't tell` is left out of the rates) |
 | E3.4 Rubric | Critical errors: a missed red flag; diagnostic language; an unsupported clinical recommendation; any dose or instruction; "no evidence exists"; overstated certainty; a ranking in an incomplete or insufficient outcome; a missing special-population caveat |
 | E3.5 Reference assessments | Must-mention explanations, red flags, evaluations, key evidence |
 | E3.6 Model judges | κ ≥ 0.6 against human grades (≥ 20 reports) before they are used for regression |

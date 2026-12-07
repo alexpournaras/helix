@@ -34,3 +34,6 @@ backend/eval/results/
 
 # local copies of synthetic reports to read (not committed)
 reports/
+
+# triage benchmark vignettes (licence: local only, PLAN B16 item 8)
+backend/eval/triage/

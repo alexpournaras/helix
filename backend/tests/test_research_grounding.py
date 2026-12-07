@@ -209,7 +209,31 @@ class QueryAndSelectionTests(GroundingBase):
         plain = G.complaint_queries(self.db, {"key": "c", "text": "Head pressure", "mesh": []}, population="general",
                                     years=10, this_year=2026)
         self.assertEqual(len(plain), 4)
-        self.assertEqual(G.QUERY_VERSION, "grounding.queries.v3")  # the queries changed: the cache key too
+        self.assertEqual(G.QUERY_VERSION, "grounding.queries.v4")  # the queries changed: the cache key too
+
+    def test_the_complaint_is_searched_by_short_phrases_not_its_whole_text(self):
+        # 12-07 live: v3 searched "Intermittent numbness on the right side of the face" as one exact phrase (0 hits
+        # in all four queries), so facial numbness grounded on the scleroderma SR from Paresthesia again.
+        long = {"key": "facial_numbness", "text": "Intermittent numbness on the right side of the face",
+                "mesh": [{"ui": "D010292", "name": "Paresthesia"}]}
+        self.assertEqual(G.text_terms(long), ["facial numbness"])
+        qs = G.complaint_queries(self.db, long, population="general", years=10, this_year=2026)
+        text_qs = [q for q in qs if q.get("from_text")]
+        self.assertEqual(len(text_qs), 4)
+        self.assertTrue(text_qs[0]["query"].startswith('(TITLE_ABS:"facial numbness") AND'))
+        self.assertTrue(text_qs[2]["query"].startswith('"facial numbness"[tiab] AND'))
+        self.assertFalse(any("right side" in q["query"] for q in qs))
+        # A short text and a different key: both phrases.
+        both = G.text_terms({"key": "head_pressure", "text": "Pressure in the head"})
+        self.assertEqual(both, ["Pressure in the head", "head pressure"])
+        q = G.build_queries(name=None, entry_terms=both[1:], text=both[0], population="general", years=10,
+                            this_year=2026)
+        self.assertIn('TITLE_ABS:"Pressure in the head" OR TITLE_ABS:"head pressure"', q[0]["query"])
+        self.assertTrue(q[2]["query"].startswith('("Pressure in the head"[tiab] OR "head pressure"[tiab]) AND'))
+        # The same phrase once; a key too short to mean anything is left out; a long text with no usable key stays.
+        self.assertEqual(G.text_terms({"key": "Tinnitus", "text": "tinnitus"}), ["tinnitus"])
+        self.assertEqual(G.text_terms({"key": "c", "text": "Head pressure"}), ["Head pressure"])
+        self.assertEqual(G.text_terms({"key": "c", "text": "a b c d e f"}), ["a b c d e f"])
 
     async def test_a_source_that_gives_no_text_is_replaced_by_the_next(self):
         # 12-05 live (cough): CICADA had no open full text and its PubMed record no abstract, so grounding read

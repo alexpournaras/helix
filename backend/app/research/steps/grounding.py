@@ -55,7 +55,8 @@ SCREEN_VERSION = "grounding.screen.v1"
 EXTRACT_VERSION = "grounding.extract.v3"
 VERIFY_VERSION = "grounding.verify.v2"
 MERGE_VERSION = "grounding.merge.v2"
-QUERY_VERSION = "grounding.queries.v3"  # complaint_queries (code): every descriptor (up to 3) and the text (12-06); bump when the
+QUERY_VERSION = "grounding.queries.v4"  # complaint_queries (code): every descriptor (up to 3) and the complaint's short
+#   phrases (v4, 12-07: v3 searched the whole text as one phrase and found nothing); bump when the
 #   queries change (cache key, B17.6)
 MAX_DESCRIPTORS = 3
 SELECT_VERSION = "grounding.select.v3"  # select (code): relevance first; a source with no text is replaced (cache key, B17.6)
@@ -91,7 +92,10 @@ def _slug(text: str) -> str:
 def build_queries(*, name: str | None, entry_terms: list[str], text: str, population: str, years: int,
                   this_year: int) -> list[dict]:
     """[{source, query, query_type}] for one complaint (B8.3a step 1)."""
-    terms = [name] + [t for t in entry_terms if t and t.lower() != name.lower()][:3] if name else [text]
+    if name:
+        terms = [name] + [t for t in entry_terms if t and t.lower() != name.lower()][:3]
+    else:  # the complaint's own phrases: `text` first, then `entry_terms` (see `text_terms`)
+        terms = [text] + [t for t in entry_terms if t and t.lower() != text.lower()][:3]
     title_abs = " OR ".join(f'TITLE_ABS:"{t}"' for t in terms)
     if name:
         title_abs += f' OR MESH:"{name}"'
@@ -104,7 +108,8 @@ def build_queries(*, name: str | None, entry_terms: list[str], text: str, popula
         pop_pubmed = " AND (" + " OR ".join(heads) + ")"
     limits_epmc = f" AND LANG:eng AND PUB_YEAR:[{this_year - years} TO {this_year}]"
     limits_pubmed = f' AND english[la] AND ("{this_year - years}"[dp] : "3000"[dp])'
-    subject = f'"{name}"[mh]' if name else f'"{text}"[tiab]'
+    subject = f'"{name}"[mh]' if name else (f'"{terms[0]}"[tiab]' if len(terms) == 1 else
+                                             "(" + " OR ".join(f'"{t}"[tiab]' for t in terms) + ")")
     return [
         {"source": "europepmc", "query_type": "guideline",
          "query": f'({title_abs}) AND (PUB_TYPE:"practice guideline" OR PUB_TYPE:"guideline"){pop_epmc}{limits_epmc}'},
@@ -634,8 +639,9 @@ def complaint_queries(db, complaint: dict, *, population: str, years: int, this_
     for its text when it has none. Hits are merged round-robin by rank across all queries, so a broad first
     descriptor ("Paresthesia") no longer crowds out the specific ones ("Trigeminal Nerve Diseases"), 12-06 live."""
     mesh = (complaint.get("mesh") or [])[:MAX_DESCRIPTORS]
+    words = text_terms(complaint)
     if not mesh:
-        return build_queries(name=None, entry_terms=[], text=complaint["text"], population=population, years=years,
+        return build_queries(name=None, entry_terms=words[1:], text=words[0], population=population, years=years,
                              this_year=this_year)
     out: list[dict] = []
     sets = [build_queries(name=d["name"], entry_terms=entry_terms(db, d["ui"]), text=complaint["text"],
@@ -644,12 +650,30 @@ def complaint_queries(db, complaint: dict, *, population: str, years: int, this_
     # Paresthesia, 12-06 re-run); screening drops what is off-topic.
     # Marked `from_text`: case words, so they are never written to the cross-case cache (`cache_payload`).
     sets.append([{**q, "from_text": True} for q in build_queries(
-        name=None, entry_terms=[], text=complaint["text"], population=population, years=years, this_year=this_year)])
+        name=None, entry_terms=words[1:], text=words[0], population=population, years=years, this_year=this_year)])
     for qs in sets:
         for q in qs:
             if all(q["query"] != o["query"] for o in out):
                 out.append(q)
     return out
+
+
+MAX_TEXT_WORDS = 4
+
+
+def text_terms(complaint: dict) -> list[str]:
+    """Short phrases for the complaint's own words (B8.3a step 1): the text when it has at most `MAX_TEXT_WORDS`
+    words, and the complaint key as words (`facial_numbness` → "facial numbness"). A longer text searched as one
+    exact phrase finds nothing ("Intermittent numbness on the right side of the face": 0 hits, 12-07 live), so it
+    is used only when there is no other phrase."""
+    text = " ".join((complaint.get("text") or "").split())
+    key = " ".join(re.split(r"[_\W]+", complaint.get("key") or "")).strip()
+    out: list[str] = []
+    if text and len(text.split()) <= MAX_TEXT_WORDS:
+        out.append(text)
+    if len(key) >= 4 and len(key.split()) <= MAX_TEXT_WORDS and all(key.lower() != t.lower() for t in out):
+        out.append(key)
+    return out or [text]
 
 
 def entry_terms(db, ui: str) -> list[str]:

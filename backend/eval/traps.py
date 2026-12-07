@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Callable
@@ -160,6 +161,7 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--name", default=f"traps-{datetime.now(timezone.utc):%m%d}")
     s = sub.add_parser("score")
     s.add_argument("path")
+    sys.stdout.reconfigure(encoding="utf-8")  # ≥, → on a Windows console
     args = ap.parse_args(argv)
     if args.cmd == "score":
         result = json.loads(Path(args.path).read_text("utf-8"))

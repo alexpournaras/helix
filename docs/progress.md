@@ -13,9 +13,13 @@ Day-by-day plan for the M1 week (12-07 → 12-13): `docs/m1-week.md`.
 - [ ] Grounding selection by relevance first (`grounding.select.v2`, 12-05) and every descriptor searched
   (`grounding.queries.v2`, 12-06; live: the sleep complaint searched both its descriptors). Facial numbness still
   grounded on the localized-scleroderma SR: in the re-run intake gave it only "Paresthesia". The complaint text is
-  searched too now (`grounding.queries.v3`, 12-06). Left: live check *25 *27
-- [ ] Cough grounding gave no differential items: the key guideline (CICADA) gave no text; a source with no text is
-  now replaced by the next (`grounding.select.v3`, 12-06). Left: live check on the cough case *25
+  searched too now (`grounding.queries.v3`, 12-06). 12-07 live: v3's text queries found 0 hits (whole text as one
+  phrase); short phrases since (`grounding.queries.v4`), live: facial numbness grounds on a trigeminal SR, not
+  scleroderma. Left: the chosen SR is about treating trigeminal neuralgia (little for the differential) *25 *27 *28
+- [ ] Cough grounding gave no differential items. 12-07 live (`grounding.select.v3`): CICADA read with text this time,
+  but 13 management topics, 1 evaluation item, still no differential items. Left: find why extraction gives none *28
+- [ ] E3.2 traps (10/10 caught live), E3.3 blinded review (20 of 60 graded), E3.7 emergent vignettes (15 cases
+  ready, not run yet): see `docs/m1-week.md` *28
 - [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
@@ -27,9 +31,8 @@ only. The order is decided day by day.
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| `neurology.face-numbness-episodes`, 1.4M (floor v5, queries v3) | ~0.7M | grounding for facial numbness |
-| `respiratory.child-night-cough`, 1M (select v3) | ~0.45M | cough grounding with differential items |
-| A case over 2.4M (e.g. 3M) across two quota days | 3M over 2 days | case limits |
+| `digestive.abdominal-pain-pregnancy-unknown`, 3M, started 12-07 (continues after the reset) | 3M over 2 days | case limits |
+| E3.7: 15 emergent vignettes, `--cases eval/triage --stop-at grounding` | ~0.25–0.75M | E3.7 |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
 
 ## Later: Claude (Anthropic)
@@ -152,6 +155,10 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-05 | 1H `cardiovascular.older-dizzy-standing`, 1M, 5 papers | 772k | `findings`, full report *25 |
 | 12-06 | `neurology.face-numbness-episodes` (like investigation 4), 1M | 915k | `incomplete` (record: 1M ran out) *27 |
 | 12-06 | `neurology.face-numbness-episodes` re-run, 1.4M (fixed answers, queries v2) | 705k | `findings`, full report *27 |
+| 12-07 | `neurology.face-numbness-episodes`, 1.4M (floor v5, queries v3) | 683k | `findings`, full report; floor v5 ok, grounding still scleroderma *28 |
+| 12-07 | Same case to planning (queries v4) | 94k | trigeminal SR selected *28 |
+| 12-07 | E3.2 traps on `budget` | 23k | 10/10 caught, 5/5 controls kept *28 |
+| 12-07 | `respiratory.child-night-cough`, 1M (select v3) | 660k | `findings`, full report; no differential items *28 |
 
 ## Notes
 
@@ -312,3 +319,13 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     trigeminal neuropathy, peripheral neuropathy, scleroderma (very low), insomnia; TIA mixed (very low, partial).
     Grounding: intake mapped facial numbness to Paresthesia only, so the scleroderma SR was again its only source.
     With the negation fix the stroke rule stays `unknown` on this answer (no onset pattern for "three days ago").
+28. 12-07 (kept folders `...face-numbness-episodes-gnx69n5w`, `...-4oxyhxvf` (v4, to planning), `...child-night-cough-vlt2epub`).
+    Numbness: safety `urgent` from `neuro.transient_one_sided_numbness` in all 3 reviews; in the third `neuro.stroke_signs`
+    is false (floor v5), nothing unknown. Hypotheses: TIA or stroke (red flag), trigeminal neuropathy, dental,
+    peripheral neuropathy, scleroderma, sleep. Grounding: the 4 v3 text queries ("Intermittent numbness on the right
+    side of the face") had 0 hits; v4 ("facial numbness") 10 + 3 hits, selected "Pain outcomes and safety in
+    trigeminal neuralgia" (SR). Cough: grounding read the CHEST/CICADA children's chronic cough guideline and an Italian
+    acute cough position paper; items: 13 management topics, 1 evaluation, 0 differential. Tokens 660k at a 1M limit
+    (estimate was 0.45M). Traps (`eval/traps.py`, `traps.v1`): every trap `unsupported` except causation (`partial`)
+    and the expression of concern (kept by the verifier, downgraded by the concern weight). Blinded review: 60 claims
+    from 7 investigations (6 systems); 20 graded by you (rates are computed only at the end).

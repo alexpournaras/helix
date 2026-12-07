@@ -12,30 +12,33 @@ Remaining M1 items (progress.md): grounding live checks (numbness, cough), case 
 
 Live (~2.35M):
 
-- [ ] `neurology.face-numbness-episodes`, 1.4M (~0.7M): facial numbness grounds on trigeminal sources, not the
-  scleroderma SR (queries v3); stroke rule urgent with nothing unknown (floor v5)
-- [ ] `respiratory.child-night-cough`, 1M (~0.45M): grounding gives differential items (select v3)
-- [ ] Start a 3M case (~1.2M today): it pauses at the daily ceiling and continues after the reset
+- [x] `neurology.face-numbness-episodes`, 1.4M (~0.7M; 683k + 94k for the v4 check): facial numbness grounds on trigeminal sources, not the
+  scleroderma SR (queries v3); stroke rule urgent with nothing unknown (floor v5). Floor v5 ok; v3 failed (0 hits),
+  v4 fixed it live (a trigeminal SR, though about treatment)
+- [x] `respiratory.child-night-cough`, 1M (~0.45M; 660k): grounding gives differential items (select v3).
+  CICADA now read, but still no differential items: a fix on day 2
+- [x] Start a 3M case (~0.9M today; `digestive.abdominal-pain-pregnancy-unknown`): it pauses at the daily ceiling and continues after the reset
 
 Code (no tokens):
 
-- [ ] E3.2 trap set: ≥ 6 synthetic trap papers (non-significant result, subgroup-only, abstract spin, animal or
+- [x] E3.2 trap set (10 traps + 5 controls; live 10/10 caught, 23k, run a day early): ≥ 6 synthetic trap papers (non-significant result, subgroup-only, abstract spin, animal or
   in-vitro, negation, expression of concern) and a runner that scores reject/downgrade
-- [ ] E3.7 triage set: check the Semigran vignette licence; add the 15 emergent vignettes as eval cases
+- [x] E3.7 triage set (CC BY-NC 4.0; condensed form, first person): check the Semigran vignette licence; add the 15 emergent vignettes as eval cases
   (`--stop-at grounding`), plus a scorer
-- [ ] Blinded-review page for E3.3: random claims from the kept 1H folders (≥ 3 systems), showing quote, paragraph
+- [x] Blinded-review page for E3.3 (`eval/review.py serve`): random claims from the kept 1H folders (≥ 3 systems), showing quote, paragraph
   and claim, with no verdicts; it saves your grades
 
 You:
 
-- [ ] Start the blinded review once the page is ready (aim for 20 claims a day)
+- [x] Start the blinded review once the page is ready (aim for 20 claims a day): 20 done
 
 ## Day 2: Tue 12-08
 
 Live (~2.3M):
 
 - [ ] The 3M case finishes (~1.8M): the case limit holds across two quota days, and a report comes out
-- [ ] Traps + emergent triage vignettes (~0.5M)
+- [ ] Emergent triage vignettes (~0.25–0.75M; the traps ran on day 1)
+- [ ] Cough grounding: why extraction gives no differential items (fix, then a check to planning)
 
 Code:
 

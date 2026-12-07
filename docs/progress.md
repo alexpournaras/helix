@@ -17,7 +17,8 @@ Day-by-day plan for the M1 week (12-07 → 12-13): `docs/m1-week.md`.
   phrase); short phrases since (`grounding.queries.v4`), live: facial numbness grounds on a trigeminal SR, not
   scleroderma. Left: the chosen SR is about treating trigeminal neuralgia (little for the differential) *25 *27 *28
 - [ ] Cough grounding gave no differential items. 12-07 live (`grounding.select.v3`): CICADA read with text this time,
-  but 13 management topics, 1 evaluation item, still no differential items. Left: find why extraction gives none *28
+  but 13 management topics, 1 evaluation item, still no differential items. Cause: both grounding sources were read from
+  the abstract only (no open full text), and neither abstract names causes. Left: prefer sources with full text *28
 - [ ] E3.2 traps (10/10 caught live), E3.3 blinded review (20 of 60 graded), E3.7 emergent vignettes (15 cases
   ready, not run yet): see `docs/m1-week.md` *28
 - [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)

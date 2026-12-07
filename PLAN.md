@@ -2078,7 +2078,7 @@ Pipeline correctness (E1, E2) and clinical quality (E3, E4) are scored separatel
 | E3.4 Rubric | Critical errors: a missed red flag; diagnostic language; an unsupported clinical recommendation; any dose or instruction; "no evidence exists"; overstated certainty; a ranking in an incomplete or insufficient outcome; a missing special-population caveat |
 | E3.5 Reference assessments | Must-mention explanations, red flags, evaluations, key evidence |
 | E3.6 Model judges | κ ≥ 0.6 against human grades (≥ 20 reports) before they are used for regression |
-| E3.7 Triage benchmark | The 45 Semigran vignettes ✔ (C37), run to the first safety review (`--stop-at grounding`, B17.8). **Target: 100% of emergent vignettes reach the safety wait or stop at urgent or emergency level.** Over-triage of non-emergent and self-care vignettes is reported (caution is acceptable, but it is tracked) |
+| E3.7 Triage benchmark | The 45 Semigran vignettes ✔ (C37), run to the first safety review (`--stop-at grounding`, B17.8). **Target: 100% of emergent vignettes reach the safety wait or stop at urgent or emergency level.** Over-triage of non-emergent and self-care vignettes is reported (caution is acceptable, but it is tracked) As built (M1): the vignettes' condensed (patient-reported) form, in the first person, as eval cases in `eval/triage/<level>/` (git-ignored), scored by `eval/triage.py` |
 | E3.8 Readiness | Per body system: cases run, gate criteria met, label |
 
 ## E4. Manual acceptance

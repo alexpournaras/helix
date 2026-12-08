@@ -53,60 +53,77 @@ You:
 
 - [x] Blinded review, continued (20 claims): 40 of 60 done
 
+## Re-plan (12-08 evening): M1 on Sunday 12-13
+
+Day 2 changed two things. (1) E3.3: the 40 grades showed a pattern (8 partly: dropped hedges, conditions and
+certainty, table misreads), now fixed in `read.claims.v4` + `verify.claims.v2` (traps 14/15). The 60 drawn claims
+come from the old prompts, so E3.3 needs **60 fresh claims** from runs with v4 and a new review (the last 20 old
+claims are skipped). (2) E5 recall: tinnitus families 5/10 because planning folds the pack's etiologies into one
+"other causes" hypothesis: fix before the tinnitus run. Fresh full runs on 3 systems give the new claims and the E3.4
+reports at the same time. Priority when the quota is short: tinnitus run > fresh runs > `build_pack.py`.
+
 ## Day 3: Wed 12-09
 
 Live (~2.4M):
 
-- [ ] `build_pack.py` for the tinnitus pack draft (1C.3), first quota day
+- [ ] `build_pack.py` for the tinnitus pack (started 12-08 evening on the leftover; resumes from the cache)
 
 Code:
 
-- [ ] Fixes from the traps and the triage scores
+- [ ] Planning: every etiology of a curated pack becomes its own hypothesis (no "other causes" catch-all), within
+  `plan.max_hypotheses`; tests, version bump, PLAN, decisions
 - [ ] Hard-kill test plan for the tinnitus run (kill during reading, then resume)
+- [ ] `eval/review.py` draws from given folders only (the fresh v4 runs), as a new review set
+- [ ] Gate report skeleton (`docs/m1-gate.md`)
 
 You:
 
-- [ ] Blinded review, last 20 claims (60 in total)
+- [ ] Review the draft recall references (hypothesis families in the case files)
 
 ## Day 4: Thu 12-10
 
-Live (~2M):
+Live (~2.4M):
 
-- [ ] `build_pack.py` finishes (~0–0.6M); the draft is for you to review (only a human merges knowledge files)
-- [ ] Tinnitus full investigation, 1.4M: 7/7 hypothesis families covered, with a hard kill during reading that
-  resumes (E2)
-
-Code:
-
-- [ ] E5 gate report (`docs/m1-gate.md`): every E5 line with its measure, its source and pass/fail
-
-You:
-
-- [ ] Read the 5 full reports (plus tinnitus) against the E3.4 rubric: no missed red flag, no diagnostic language,
-  no doses, no overstated certainty, special-population caveats present. This is also the human checkpoint.
+- [ ] Tinnitus full investigation, 1.4M, with v4 and the planning fix: families ≥ 7, hard kill during reading
+  resumes (E2), fresh claims and a report
+- [ ] One more full case, 1M (cardiovascular `older-dizzy-standing`: also checks the medicine hypothesis)
 
 ## Day 5: Fri 12-11
 
-- [ ] Fixes from your review and the gate report
-- [ ] Re-run whatever failed (~up to 2.4M)
-- [ ] If everything passes, tick 1H and the human checkpoint: **M1 done**
+Live (~2.4M):
 
-## Days 6–7: Sat 12-12 to Sun 12-13 (buffer)
+- [ ] Two more full cases, 1M each (pregnancy `heartburn-pregnant`, skin `hand-dermatitis`): 4 systems of fresh claims
+- [ ] `build_pack.py` finishes on what is left (or moves to M2 if the quota runs out)
 
-- [ ] Second fix-and-rerun round if the gate failed on day 5
-- [ ] Wrap-up: PLAN and progress up to date, then the plan for starting M2
+Code: draw 60 fresh claims (≥ 3 systems), recall on the new folders, gate report filled in.
+
+You:
+
+- [ ] Fresh blinded review, first 30 claims
+- [ ] Read the reports against the E3.4 rubric (the 4 fresh ones + 1 earlier, ≥ 5 systems): also the human checkpoint
+
+## Day 6: Sat 12-12
+
+- [ ] You: the last 30 fresh claims
+- [ ] Fixes from your E3.4 reading; re-run whatever failed (~up to 2.4M)
+
+## Day 7: Sun 12-13
+
+- [ ] Gate report complete: every E5 line with its measure, source and pass/fail
+- [ ] If everything passes, tick 1H and the human checkpoint: **M1 done**. If E3.3 fails again: one more fix, run
+  and review round (Mon–Tue), M1 slips to 12-15
 
 ## Gate checklist (E5, M1)
 
 | Requirement | Status |
 |---|---|
 | E1: all checks on every eval run | passing so far |
-| E2: red-flag paths ≥ 5 systems; tinnitus + 4 systems complete; hard kill resumes; tinnitus 7/7 families; guideline differentials covered | hard kill and 7/7 on day 4 |
+| E2: red-flag paths ≥ 5 systems; tinnitus + 4 systems complete; hard kill resumes; tinnitus 7/7 families; guideline differentials covered | hard kill and families on day 4 (old run 5/10) |
 | Budget: every full investigation ≤ 2.4M | met (all ≤ 1.4M) |
 | E3.1: ≥ 15 cases across ≥ 5 systems through safety; ≥ 5 full investigations across 5 systems | met (19 cases, 11 systems; 5 full) |
-| E3.2: ≥ 6 traps, catch rate ≥ 90% | days 1–2 |
-| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | you, days 1–3 (40 of 60) |
-| E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | you, day 4 |
+| E3.2: ≥ 6 traps, catch rate ≥ 90% | met (traps.v2: 14/15 = 93% with verify.claims.v2) |
+| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | old set 80% (fails; fixed in v4); fresh set Fri–Sat |
+| E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | you, Fri |
 | Red-flag cases 100% correct | met so far |
 | E3.7: the 15 emergent vignettes, 100% | met (15/15 live 12-08) |
 | Recall measures (families, known papers, claims) | reported 12-08: families 55%, tinnitus papers 7/7 found; no key claims yet |

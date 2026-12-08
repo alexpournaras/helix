@@ -60,6 +60,12 @@ def assemble(d):
 
 
 class AssemblyTests(ResearchTestCase):
+    def test_grounding_gets_hours_not_the_worker_test_default(self):
+        # 12-08: the first live build stopped after 30 s (run_until_idle's default) during grounding.
+        import inspect
+        from eval.tools import build_pack as BP
+        self.assertGreaterEqual(inspect.signature(BP.ground).parameters["timeout"].default, 3600)
+
     def test_areas_match_the_knowledge_loader(self):
         self.assertEqual(typing.get_args(PACK_AREAS), loader.AREAS)
 

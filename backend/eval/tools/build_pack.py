@@ -52,7 +52,11 @@ DETAIL_KEYS = ("features", "urgency", "question", "key_features", "typical_popul
 
 # ---------- 1. grounding pass ----------
 
-async def ground(ctx: llm.CallContext, db: ResearchDB, *, key: str, text: str, descriptor: dict) -> int:
+GROUND_TIMEOUT = 6 * 3600.0  # seconds; the worker's 30 s default is for tests (12-08: the first live build timed out)
+
+
+async def ground(ctx: llm.CallContext, db: ResearchDB, *, key: str, text: str, descriptor: dict,
+                 timeout: float = GROUND_TIMEOUT) -> int:
     """Run the grounding stage for one complaint; returns the synthetic investigation's ID."""
     from app.research.runner import Worker
     from app.research.steps import build_pipeline
@@ -65,7 +69,7 @@ async def ground(ctx: llm.CallContext, db: ResearchDB, *, key: str, text: str, d
     worker = Worker(db, pipeline, services=ctx, max_parallel=4)
     try:
         await worker.machine.advance(inv_id)
-        await worker.run_until_idle()
+        await worker.run_until_idle(timeout=timeout)
     finally:
         await worker.stop()
     return inv_id

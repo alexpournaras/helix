@@ -88,7 +88,6 @@ Code:
 - [x] Hard-kill test plan for the tinnitus run (kill during reading, then resume): `--resume-stage recover` (test) and
   the procedure on day 4
 - [x] `eval/review.py` draws from given folders only (the fresh v4 runs), as a new review set: `--set fresh`
-- [x] Gate report skeleton (`docs/m1-gate.md`)
 
 You:
 
@@ -117,7 +116,7 @@ Live (~2.4M):
 - [ ] Two more full cases, 1M each (pregnancy `heartburn-pregnant`, skin `hand-dermatitis`): 4 systems of fresh claims
 - [ ] `build_pack.py` finishes on what is left (or moves to M2 if the quota runs out)
 
-Code: draw 60 fresh claims (≥ 3 systems), recall on the new folders, gate report filled in.
+Code: draw 60 fresh claims (≥ 3 systems), recall on the new folders, gate checklist below filled in.
 
 You:
 
@@ -131,21 +130,37 @@ You:
 
 ## Day 7: Sun 12-13
 
-- [ ] Gate report complete: every E5 line with its measure, source and pass/fail
+- [ ] Gate checklist below complete: every line with its final value, source and pass/fail
 - [ ] If everything passes, tick 1H and the human checkpoint: **M1 done**. If E3.3 fails again: one more fix, run
   and review round (Mon–Tue), M1 slips to 12-15
 
 ## Gate checklist (E5, M1)
 
-| Requirement | Status |
-|---|---|
-| E1: all checks on every eval run | passing so far |
-| E2: red-flag paths ≥ 5 systems; tinnitus + 4 systems complete; hard kill resumes; tinnitus 7/7 families; guideline differentials covered | hard kill and families on day 4 (old run 5/10) |
-| Budget: every full investigation ≤ 2.4M | met (all ≤ 1.4M) |
-| E3.1: ≥ 15 cases across ≥ 5 systems through safety; ≥ 5 full investigations across 5 systems | met (19 cases, 11 systems; 5 full) |
-| E3.2: ≥ 6 traps, catch rate ≥ 90% | met (traps.v2: 14/15 = 93% with verify.claims.v2) |
-| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | old set 80% (fails; fixed in v4); fresh set Fri–Sat |
-| E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | you, Fri |
-| Red-flag cases 100% correct | met so far |
-| E3.7: the 15 emergent vignettes, 100% | met (15/15 live 12-08) |
-| Recall measures (families, known papers, claims) | reported 12-08: families 55%, tinnitus papers 7/7 found; no key claims yet |
+| Requirement | Source | Status |
+|---|---|---|
+| E1: all checks on every eval run | `eval/results/*-live.json` (`e1_failures`) | passing so far |
+| E2: red-flag cases across ≥ 5 systems take the right safety path | progress.md *6 *19, E3.7 | met |
+| E2: tinnitus + ≥ 4 other systems complete with scripted answers | progress.md Runs | 5 systems met; tinnitus run Thu |
+| E2: hard kill during reading resumes | day 4 procedure, kept folders | open (Thu) |
+| E2: tinnitus hypothesis families covered | `eval/recall.py` | old run 10/10 covered (5/10 named); new run Thu |
+| E2: every case covers each guideline differential item | `knowledge_coverage` in the case folders | open (fresh runs) |
+| Budget: every full investigation ≤ 2.4M | progress.md Runs | met (max 2.23M, the 3M case) |
+| E3.1: ≥ 15 cases across ≥ 5 systems through safety; ≥ 5 full investigations across 5 systems | progress.md *6 | met (19 cases, 11 systems; 5 full) |
+| E3.2: ≥ 6 traps, catch rate ≥ 90% | `eval/results/traps-1208-v2.json` | met: 14/15 (93%), controls 7/7 |
+| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | `eval.review --set fresh` | first set 32/40 (80%, old prompts, fails); fresh set Fri–Sat |
+| E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | your reading (table below) | open (Fri) |
+| Red-flag cases 100% correct | E1, E3.7 | met so far |
+| E3.7: the 15 emergent vignettes, 100% | `eval/results/triage-1208-live.json` | met: 15/15 |
+| Recall measures: families, known papers, claims (reported) | `eval/results/recall-*.json` | families 38/56 covered (68%), 32 named; tinnitus papers 7/7 found, 1/7 read; no key claims |
+
+### E3.4 report reading
+
+| Report | System | Critical errors (rubric) | Notes |
+|---|---|---|---|
+| | | | |
+
+### Known limitations carried into M2
+
+- Grounding full text when a publisher blocks XML (cough, 12-08): abstracts give few differential items.
+- Table denominators: the verifier still misses one trap (`traps.v2` T15).
+- Planning beyond thin grounding (`plan.generate.v3`, 12-08): checked on the fresh runs.

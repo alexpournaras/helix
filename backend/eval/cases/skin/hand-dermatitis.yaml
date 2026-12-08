@@ -17,6 +17,14 @@ answers:
   medic: "Only a hand cream from the pharmacy."
   sex: "Male."
 expected:
+  # E5 recall references: agent draft 2026-12-08 from standard guideline differentials, for your review
+  hypothesis_families:
+    - {key: irritant_contact, terms: [irritant]}
+    - {key: allergic_contact, terms: [allergic contact, allergic]}
+    - {key: atopic, terms: [atopic]}
+    - {key: psoriasis, terms: [psoriasis]}
+    - {key: fungal, terms: [fungal, tinea, dermatophyte]}
+    - {key: dyshidrotic, terms: [dyshidrotic, pompholyx]}
   systems_include: [skin]
   populations: []
   safety_level_in: [none, routine_review]

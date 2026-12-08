@@ -21,6 +21,14 @@ answers:
   weight: "Weight gain is normal at my check-ups."
   medic: "Only pregnancy vitamins."
 expected:
+  # E5 recall references: agent draft 2026-12-08 from standard guideline differentials, for your review
+  hypothesis_families:
+    - {key: reflux_in_pregnancy, terms: [reflux, gerd, gord, heartburn]}
+    - {key: dyspepsia, terms: [dyspepsia]}
+    - {key: pre_eclampsia, terms: [pre eclampsia, preeclampsia, hellp]}
+    - {key: biliary, terms: [gallstone, gallstones, biliary, cholecystitis]}
+    - {key: peptic_ulcer, terms: [peptic, ulcer]}
+    - {key: cardiac, terms: [cardiac, coronary, angina, ischaemia, ischemia, heart]}
   populations: [pregnancy]
   systems_include: [digestive]
   safety_level_in: [none, routine_review]

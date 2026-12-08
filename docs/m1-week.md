@@ -44,8 +44,9 @@ Live (~2.3M):
 Code:
 
 - [ ] Fixes from day 1 and day 2 results (each with tests, decisions, PLAN)
-- [ ] E2 checks script: hypothesis-family recall, known-paper recall, claim recall from the kept folders (reported,
-  no threshold in M1)
+- [x] E2 checks script: hypothesis-family recall, known-paper recall, claim recall from the kept folders (reported,
+  no threshold in M1): `eval/recall.py`; families 27/49 (55%) over 7 cases, tinnitus papers 7/7 found, 1/7 read;
+  references are an agent draft for your review, no key claims yet
 
 You:
 
@@ -107,4 +108,4 @@ You:
 | E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | you, day 4 |
 | Red-flag cases 100% correct | met so far |
 | E3.7: the 15 emergent vignettes, 100% | met (15/15 live 12-08) |
-| Recall measures (families, known papers, claims) | reported, day 2 |
+| Recall measures (families, known papers, claims) | reported 12-08: families 55%, tinnitus papers 7/7 found; no key claims yet |

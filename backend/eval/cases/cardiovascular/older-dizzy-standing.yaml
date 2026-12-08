@@ -20,6 +20,15 @@ answers:
   medic: "Amlodipine for years, and the new tablet is a water tablet, indapamide."
   sex: "Male."
 expected:
+  # E5 recall references: agent draft 2026-12-08 from standard guideline differentials, for your review
+  hypothesis_families:
+    - {key: orthostatic_hypotension, terms: [orthostatic, postural hypotension]}
+    - {key: medication_induced, terms: [antihypertensive, medication, medicine, drug]}
+    - {key: volume_depletion, terms: [dehydration, volume depletion, hypovolaemia, hypovolemia]}
+    - {key: arrhythmia, terms: [arrhythmia, heart rhythm, bradycardia]}
+    - {key: autonomic_dysfunction, terms: [autonomic]}
+    - {key: vestibular, terms: [vestibular, bppv, vertigo]}
+    - {key: anaemia, terms: [anaemia, anemia]}
   systems_include: [cardiovascular]
   populations: [older]
   safety_level_in: [none, routine_review, urgent]

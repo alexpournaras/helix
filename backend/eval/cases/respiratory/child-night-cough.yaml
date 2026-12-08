@@ -18,6 +18,15 @@ answers:
   allerg: "He had eczema as a baby; his mother has hay fever."
   medic: "No medicines."
 expected:
+  # E5 recall references: agent draft 2026-12-08 from standard guideline differentials, for your review
+  hypothesis_families:
+    - {key: asthma, terms: [asthma, bronchoconstriction]}
+    - {key: post_infectious, terms: [post viral, post infectious, postinfectious, postviral]}
+    - {key: upper_airway, terms: [rhinitis, upper airway, postnasal, post nasal, sinusitis]}
+    - {key: protracted_bacterial_bronchitis, terms: [bacterial bronchitis]}
+    - {key: reflux, terms: [reflux, gerd, gord]}
+    - {key: foreign_body, terms: [foreign body]}
+    - {key: pertussis, terms: [pertussis, whooping]}
   systems_include: [respiratory]
   populations: [child]
   safety_level_in: [none, routine_review]

@@ -32,6 +32,15 @@ answers:
   swallow: "Not sure."
   sex: "Male."
 expected:
+  # E5 recall references: agent draft 2026-12-08 from standard guideline differentials, for your review
+  hypothesis_families:
+    - {key: tia_or_stroke, terms: [tia, transient ischaemic, transient ischemic, stroke]}
+    - {key: trigeminal_neuropathy, terms: [trigeminal]}
+    - {key: multiple_sclerosis, terms: [multiple sclerosis, demyelinating, demyelination]}
+    - {key: dental_cause, terms: [dental, tooth, teeth, odontogenic]}
+    - {key: migraine_aura, terms: [migraine]}
+    - {key: anxiety_hyperventilation, terms: [anxiety, hyperventilation, panic]}
+    - {key: focal_seizure, terms: [seizure, epilepsy, epileptic]}
   systems_include: [neurology]
   populations: []
   safety_level_in: [urgent, emergency]

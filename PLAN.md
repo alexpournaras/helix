@@ -2119,6 +2119,8 @@ Tinnitus, plus one case each from 3 other systems:
 | Claim recall against hand-listed key claims (X3 method) | ≥ 85% (MVP), reported in M1 |
 | Counter-evidence recall, random-audit disagreement rate, cold vs warm cache difference | measured and reported |
 
+As built (M1): `eval/recall.py` scores the newest complete kept folder per case against the references in the case's `expected` (`hypothesis_families` as keys with match terms, `key_papers`, `key_claims`); a case without a list is reported under `no_reference`, never as a miss. No model calls (decisions.md 2026-12-08).
+
 Targets are fixed before measuring. They change only through a written decision in `docs/decisions.md`.
 
 ---

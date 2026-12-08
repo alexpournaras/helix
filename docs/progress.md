@@ -24,6 +24,8 @@ Day-by-day plan for the M1 week (12-07 → 12-13): `docs/m1-week.md`.
   this is enough for M1 *28 *29
 - [ ] E3.2 traps (10/10 caught live), E3.3 blinded review (40 of 60 graded), E3.7 emergent vignettes (15/15
   urgent or emergency live 12-08, 263k): see `docs/m1-week.md` *28
+- [ ] E5 recall measures (`eval/recall.py`, 12-08): families 27/49 (55%) over 7 kept cases; tinnitus key papers 7/7
+  found, 1/7 read. Left: you review the draft references (case `expected`), key claims, knee case folder *30
 - [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
@@ -339,3 +341,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     efetch says the publisher "does not allow downloading of the full text in XML form" and Europe PMC returns 500;
     so `full_text_likely` (PMCID, open access not reported) overstates it for such articles. Both differential items
     are reflux (from that guideline's abstract).
+30. 12-08 recall (`eval/results/recall-20261208.json`): cardiovascular 3/7 (no medicine-caused hypothesis for a
+    new antihypertensive; no volume depletion, autonomic or anaemia), tinnitus 5/10 (noise, Meniere's, pulsatile,
+    ototoxic and stress/sleep only as "other secondary causes"), numbness 3/7, headache 4/6 (no medication overuse,
+    sleep), heartburn in pregnancy 2/6 (no pre-eclampsia, biliary, peptic ulcer, dyspepsia), cough 6/7 (no
+    protracted bacterial bronchitis), hand dermatitis 4/6. The knee case has no complete kept folder with claims.

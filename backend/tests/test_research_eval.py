@@ -250,6 +250,27 @@ class BudgetReportTests(ResearchTestCase):
 
 
 class ResumeTests(ResearchTestCase):
+    async def test_recover_after_a_hard_kill_requeues_the_running_task(self):
+        # E2 hard kill (12-08): a killed run leaves its task `running`; `--resume-stage recover` does what the app's
+        # worker does at startup (requeue it, count a restart) instead of reopening a stage.
+        from app.research.db import ResearchDB
+        killed = self.tmp / "killed"
+        killed.mkdir()
+        db = ResearchDB(killed / "research.sqlite3")
+        db.init()
+        iid = db.create_investigation("Synthetic problem.", profile="quality", synthetic=True, settings_snapshot={},
+                                      title=CASE["id"])
+        db.update_investigation(iid, status="active", stage="intake")
+        with db.tx() as conn:
+            db.queue_task(conn, iid, "intake", "intake:1")
+            conn.execute("UPDATE research_tasks SET status = 'running', attempts = 1")
+        build = factory()
+        report = await ev.run([ev.EvalCase(**CASE)], mode="fake", factory=build, name="t", resume=killed,
+                              resume_stage="recover", recordings_root=self.tmp / "rec", results_dir=self.tmp / "results")
+        case = report["cases"][0]
+        self.assertEqual((case["status"], case["outcome"]), ("complete", "findings"))
+        self.assertEqual(db.query("SELECT status FROM research_tasks")[0]["status"], "running")  # the original stays
+
     def test_reopen_makes_the_one_investigation_active_at_the_stage(self):
         from eval import run as R
         iid = self.db.create_investigation("Synthetic case.", profile="budget", synthetic=True, settings_snapshot={})

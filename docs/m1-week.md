@@ -69,20 +69,26 @@ reports at the same time. Priority when the quota is short: tinnitus run > fresh
 
 Live (~2.4M):
 
+- [ ] Plan v3 check to planning (~100k each): `pregnancy.heartburn-pregnant`, `neurology.face-numbness-episodes`;
+  pass: more hypotheses, pre-eclampsia and migraine aura / MS among them, recall up
 - [ ] `build_pack.py` for the tinnitus pack (started 12-08 evening on the leftover; resumes from the cache)
 
 Code:
 
-- [ ] Planning: every etiology of a curated pack becomes its own hypothesis (no "other causes" catch-all), within
-  `plan.max_hypotheses`; tests, version bump, PLAN, decisions
-- [ ] Planning also proposes a medicine cause when the person reports a new or changed medicine (12-08: no such
-  hypothesis for a 78-year-old after a new blood-pressure tablet); checked live on Thursday's dizziness run
+- [x] Planning: every etiology of a curated pack becomes its own hypothesis (no "other causes" catch-all), within
+  `plan.max_hypotheses`; tests, version bump, PLAN, decisions. Not needed: the etiologies were all covered (10/10,
+  folded or excluded with a reason); the recall measure now counts coverage. Real gap: thin grounding → few
+  hypotheses (heartburn, numbness): `plan.generate.v3` / `plan.consolidate.v3` (12-08 evening, live check pending)
+- [x] Planning also proposes a medicine cause when the person reports a new or changed medicine (12-08: no such
+  hypothesis for a 78-year-old after a new blood-pressure tablet); checked live on Thursday's dizziness run. It was
+  there, inside "orthostatic hypotension"; plan v3 also asks for it explicitly
 - [ ] Grounding: prefer evaluation or diagnosis sources over treatment-only ones (numbness: the trigeminal SR is
   about treating neuralgia)
 - [ ] Reading over its target in the 3M case (1.17M): look at why (no fix needed for M1)
-- [ ] Hard-kill test plan for the tinnitus run (kill during reading, then resume)
-- [ ] `eval/review.py` draws from given folders only (the fresh v4 runs), as a new review set
-- [ ] Gate report skeleton (`docs/m1-gate.md`)
+- [x] Hard-kill test plan for the tinnitus run (kill during reading, then resume): `--resume-stage recover` (test) and
+  the procedure on day 4
+- [x] `eval/review.py` draws from given folders only (the fresh v4 runs), as a new review set: `--set fresh`
+- [x] Gate report skeleton (`docs/m1-gate.md`)
 
 You:
 
@@ -92,8 +98,16 @@ You:
 
 Live (~2.4M):
 
-- [ ] Tinnitus full investigation, 1.4M, with v4 and the planning fix: families ≥ 7, hard kill during reading
-  resumes (E2), fresh claims and a report
+- [ ] Tinnitus full investigation, 1.4M, with v4 and plan v3: families covered, hard kill during reading resumes
+  (E2), fresh claims and a report. Hard-kill procedure:
+  1. `eval.run --mode live --case ent.tinnitus-left --keep --name tinnitus-1210 --set guards.max_tokens=1400000`
+     in the background; note the data folder (`%TEMP%\helix-eval-ent.tinnitus-left-…`).
+  2. Poll its `research.sqlite3` (read-only): when `stage = 'reading'` and ≥ 2 `paper_reads` exist with a task
+     `running`, kill the process tree (`taskkill /F /T /PID`). The folder stays (no cleanup on a kill).
+  3. `eval.run --mode live --case ent.tinnitus-left --resume <folder> --resume-stage recover --keep --name
+     tinnitus-1210-resumed`: the worker requeues the running tasks (a restart is counted), as the app does.
+  4. Pass: the case completes with a report; each paper is read once (no duplicate `paper_reads`); `restarts` ≥ 1
+     on the killed tasks; E1 ok; the killed calls' held reservations are settled or booked (ledger)
 - [ ] One more full case, 1M (cardiovascular `older-dizzy-standing`: also checks the medicine hypothesis)
 
 ## Day 5: Fri 12-11

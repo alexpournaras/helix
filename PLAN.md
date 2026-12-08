@@ -790,6 +790,8 @@ Note: `final_report`.
 
 **Consolidation** (A astra). The same structure plus `knowledge_coverage[{item_id, decision, hypothesis_key?, reason, seg_ids}]`.
 
+**Beyond the knowledge items** (`plan.generate.v3`, `plan.consolidate.v3`, decisions.md 2026-12-08). The items are a starting point: the planner also proposes the common and serious causes a clinician would list for the presentation and population that no item covers, and a medicine or substance the person reports starting or changing, using the room up to the maximum; consolidation keeps such proposals as it keeps item-based ones.
+
 **Checks.**
 - The hypothesis count is within limits; keys are unique; feature references exist.
 - Every case feature is either explained or listed as uncovered with a reason.
@@ -2075,7 +2077,7 @@ Pipeline correctness (E1, E2) and clinical quality (E3, E4) are scored separatel
 |---|---|
 | E3.1 Cases | ≥ 100 (MVP) / ≥ 15 across ≥ 5 systems (M1) through intake and safety; full investigations: ≥ 20 across ≥ 10 systems (MVP) / ≥ 5 across 5 systems (M1). Cases: typical presentations, red flags, special populations, incomplete and adversarial inputs, and non-human/non-health inputs. Each has scripted answers, expected red flags and expected hypothesis families |
 | E3.2 Traps | 12 papers: non-significant results, subgroup-only effects, abstract spin, animal or in-vitro studies, negations, an expression of concern. The verifiers must reject or downgrade them. As built (M1): `eval/papers/traps.yaml` (synthetic papers, each trap a planted wrong claim, plus faithful controls; `traps.v2` adds dropped hedge, dropped condition, dropped certainty, renamed test and table denominator, the patterns of the E3.3 "partly" grades) and `eval/traps.py`, which verifies each paper's claims as `verify:r{id}` does; an expression of concern counts as caught through the B8.19 concern weight |
-| E3.3 Blinded review | Random active claims from ≥ 5 investigations in different systems. Reviewers see quote, paragraph and claim, but no verdicts. As built (M1): `eval/review.py` draws the claims round robin from the kept eval folders and serves a grading page on loopback (faithful / partly / unfaithful / can't tell; `can't tell` is left out of the rates) |
+| E3.3 Blinded review | Random active claims from ≥ 5 investigations in different systems. Reviewers see quote, paragraph and claim, but no verdicts. As built (M1): `eval/review.py` draws the claims round robin from the kept eval folders and serves a grading page on loopback (faithful / partly / unfaithful / can't tell; `can't tell` is left out of the rates); `--set NAME` keeps a separate set (the fresh claims after `read.claims.v4`) |
 | E3.4 Rubric | Critical errors: a missed red flag; diagnostic language; an unsupported clinical recommendation; any dose or instruction; "no evidence exists"; overstated certainty; a ranking in an incomplete or insufficient outcome; a missing special-population caveat |
 | E3.5 Reference assessments | Must-mention explanations, red flags, evaluations, key evidence |
 | E3.6 Model judges | κ ≥ 0.6 against human grades (≥ 20 reports) before they are used for regression |

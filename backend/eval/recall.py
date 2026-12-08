@@ -5,9 +5,11 @@
 FOLDER: data folders kept by `eval/run.py --keep`; none → for each case, the newest complete kept folder (as
 `eval/review.py`). Each folder is scored against its case's hand-listed references in `expected`:
 
-- `hypothesis_families`: a key, or {key, terms}; a family is covered when any term (the key's words by default)
-  appears in the key or title of any hypothesis the case considered (retired ones count; `active` says how many are
-  still active).
+- `hypothesis_families`: a key, or {key, terms}. `named`: any term (the key's words by default) appears in the key
+  or title of a hypothesis the case considered (retired ones count; `active` says how many are still active).
+  `found` (covered): named, or a term in a hypothesis description, or a knowledge item whose key ends with the
+  family key (a curated pack etiology) was covered by a hypothesis or excluded with a stated reason (12-08: planning
+  folds 10 tinnitus etiologies into 8 hypotheses, and puts a new medicine inside "orthostatic hypotension").
 - `key_papers`: {pmid | doi | title}; `found` = among the candidates, `read` = a candidate that was read.
 - `key_claims`: {paper: {pmid | doi | title}, terms}; covered when one active claim read from that paper has every
   term in its claim or quote (the X3 method, by terms instead of by hand).
@@ -75,17 +77,27 @@ def score_folder(folder: Path, expected: dict) -> dict:
     with closing(review._open(folder)) as conn:
         families = expected.get("hypothesis_families") or []
         if families:
-            hyps = [(norm(h["key"]) + " " + norm(h["title"]), h["status"])
-                    for h in conn.execute("SELECT key, title, status FROM hypotheses")]
-            found, active, missed = 0, 0, []
+            hyps = [(norm(h["key"]) + " " + norm(h["title"]), norm(h["description"]), h["status"])
+                    for h in conn.execute("SELECT key, title, description, status FROM hypotheses")]
+            covered_items = [r["key"] for r in conn.execute(
+                "SELECT k.key FROM knowledge_coverage c JOIN knowledge_items k ON k.id = c.item_id "
+                "WHERE c.decision = 'hypothesis' OR (c.decision = 'excluded' AND TRIM(COALESCE(c.reason, '')) != '')")]
+            found = named = active = 0
+            missed = []
             for f in families:
-                hit = [s for text, s in hyps if any(has(text, t) for t in family_terms(f))]
-                found += bool(hit)
+                terms = family_terms(f)
+                hit = [s for title, _, s in hyps if any(has(title, t) for t in terms)]
+                in_text = any(any(has(d, t) for t in terms) for _, d, _ in hyps)
+                in_items = any(k.endswith(":" + family_key(f)) for k in covered_items)
+                named += bool(hit)
                 active += any(s == "active" for s in hit)
-                if not hit:
+                ok = bool(hit) or in_text or in_items
+                found += ok
+                if not ok:
                     missed.append(family_key(f))
-            out["families"] = {"found": found, "active": active, "expected": len(families),
-                               "rate": _rate(found, len(families)), "missed": missed}
+            out["families"] = {"found": found, "named": named, "active": active, "expected": len(families),
+                               "rate": _rate(found, len(families)), "named_rate": _rate(named, len(families)),
+                               "missed": missed}
         else:
             out["families"] = None
 
@@ -134,6 +146,9 @@ def totals(results: list[dict]) -> dict:
         scored = [r[m] for r in results if r[m] is not None]
         found, expected = sum(s["found"] for s in scored), sum(s["expected"] for s in scored)
         out[m] = {"found": found, "expected": expected, "rate": _rate(found, expected), "cases": len(scored)}
+        if m == "families":
+            named = sum(sc["named"] for sc in scored)
+            out[m].update(named=named, named_rate=_rate(named, expected))
     return out
 
 

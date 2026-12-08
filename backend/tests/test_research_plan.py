@@ -321,6 +321,16 @@ class ApprovalTests(PlanBase):
 
 
 class CheckTests(PlanBase):
+    def test_prompts_ask_for_causes_beyond_the_knowledge_items(self):
+        # 12-08 recall: heartburn in pregnancy and facial numbness had 6 of 8 hypothesis slots, all from thin grounding
+        # (no pre-eclampsia, no migraine aura or multiple sclerosis); v3 asks for the clinician's differential too.
+        from app.research import llm
+        from app.research.steps import plan as P
+        self.assertEqual((P.GENERATE_VERSION, P.CONSOLIDATE_VERSION), ("plan.generate.v3", "plan.consolidate.v3"))
+        self.assertIn("not the whole differential", llm.prompt(P.GENERATE_VERSION))
+        self.assertIn("starting or changing", llm.prompt(P.GENERATE_VERSION))
+        self.assertIn("own proposal", llm.prompt(P.CONSOLIDATE_VERSION))
+
     def test_every_feature_explained_or_uncovered(self):
         hs = [Hypothesis.model_validate(hyp("a", "red_flag")), Hypothesis.model_validate(hyp("b")),
               Hypothesis.model_validate(hyp("c"))]

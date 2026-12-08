@@ -330,7 +330,10 @@ async def run_case(case: EvalCase, *, mode: Mode, factory: Callable, recordings:
         started = datetime.now(timezone.utc)
         with transport.use_transport(_transport(mode, recordings)):
             worker = Worker(db, pipeline, services=ctx, max_parallel=8)
-            if resume is not None:
+            if resume is not None and resume_stage == RECOVER:
+                inv_id = recover_target(db)
+                await worker.recover()  # as the app at startup: requeue tasks left running, count a restart
+            elif resume is not None:
                 inv_id = reopen(db, resume_stage, overlay)
             else:
                 inv_id = db.create_investigation(case.problem_text, profile=case.profile,
@@ -379,6 +382,17 @@ async def run_case(case: EvalCase, *, mode: Mode, factory: Callable, recordings:
             print(f"  kept {tmp}", flush=True)
         else:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+RECOVER = "recover"  # --resume-stage recover: after a hard kill, go on where the run stopped (E2)
+
+
+def recover_target(db: ResearchDB) -> int:
+    """The kept folder's one investigation, left as it was (a hard kill leaves it active with tasks running)."""
+    rows = db.query("SELECT id FROM investigations ORDER BY id")
+    if len(rows) != 1:
+        raise ValueError(f"A resumed data folder must hold one investigation, not {len(rows)}.")
+    return rows[0]["id"]
 
 
 def reopen(db: ResearchDB, stage: str, overlay: dict | None = None) -> int:
@@ -493,7 +507,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="one setting over the profile, e.g. guards.max_tokens=2000000 (repeatable)")
     parser.add_argument("--profile", help="run every case on this profile instead of its own (e.g. dev_ollama)")
     parser.add_argument("--resume", help="a data folder kept by --keep: copy it and go on from --resume-stage (one case)")
-    parser.add_argument("--resume-stage", default="synthesis", help="the stage a resumed run starts at")
+    parser.add_argument("--resume-stage", default="synthesis",
+                        help="the stage a resumed run starts at; `recover` goes on where a killed run stopped")
     args = parser.parse_args(argv)
     overlay = overlay_from(args.settings, args.set)
     cases = with_profile(load_cases(Path(args.cases), args.case), args.profile)

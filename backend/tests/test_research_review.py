@@ -19,6 +19,23 @@ def claim(case, n, verification="supported"):
 
 
 class DrawTests(unittest.TestCase):
+    def test_a_named_set_keeps_its_own_claims_and_grades(self):
+        # 12-08: the fresh v4 claims are graded as a new set; the first set's grades stay where they are.
+        import contextlib
+        import io
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp, patch.object(V, "OUT", Path(tmp)):
+            (Path(tmp) / "grades.json").write_text(json.dumps({"R001": {"grade": "faithful"}}), "utf-8")
+            (Path(tmp) / "fresh").mkdir()
+            (Path(tmp) / "fresh" / "claims.json").write_text(json.dumps({"claims": [claim("a.x", 1) | {"ref": "R001"}]}),
+                                                           "utf-8")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                V.main(["score", "--set", "fresh"])
+            got = json.loads(buf.getvalue())
+            self.assertEqual((got["claims"], got["graded"]), (1, 0))  # the first set's R001 grade isn't read
+            self.assertTrue((Path(tmp) / "grades.json").exists())
+
     def test_case_of_a_kept_folder(self):
         self.assertEqual(V.case_of(Path("helix-eval-skin.hand-dermatitis-xghagcip")), "skin.hand-dermatitis")
         self.assertEqual(V.case_of(Path("helix-eval-neurology.face-numbness-episodes-x_x9_166")),

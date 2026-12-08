@@ -4,6 +4,7 @@ sees the claim, its quote and the paragraph around it, but no verdicts.
     .venv/Scripts/python -m eval.review sample [--n 60] [--seed 1207] [FOLDER ...]   # draw the claims once
     .venv/Scripts/python -m eval.review serve [--port 8765]                          # the grading page (loopback)
     .venv/Scripts/python -m eval.review score                                        # rates against the M1 gate
+    add --set NAME to any of them for a separate set under eval/results/review/NAME/ (e.g. the fresh v4 claims)
 
 FOLDER: data folders kept by `eval/run.py --keep`; none → for each case, the newest complete folder with active
 claims under %TEMP%. Claims are drawn in turn from each investigation (round robin) so every system is covered,
@@ -246,34 +247,38 @@ def make_handler(out: Path):
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="E3.3 blinded claim review")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--set", default="", help="a named review set under eval/results/review/<set>/ (12-08: the "
+                                                   "fresh v4 claims are graded apart from the first set)")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("sample")
+    s = sub.add_parser("sample", parents=[common])
     s.add_argument("folders", nargs="*")
     s.add_argument("--n", type=int, default=MIN_CLAIMS)
     s.add_argument("--seed", type=int, default=1207)
     s.add_argument("--force", action="store_true", help="draw again even if grades exist")
-    v = sub.add_parser("serve")
+    v = sub.add_parser("serve", parents=[common])
     v.add_argument("--port", type=int, default=8765)
-    sub.add_parser("score")
+    sub.add_parser("score", parents=[common])
     args = ap.parse_args(argv)
-    OUT.mkdir(parents=True, exist_ok=True)
+    out = OUT / args.set if args.set else OUT
+    out.mkdir(parents=True, exist_ok=True)
     if args.cmd == "sample":
-        if (OUT / "grades.json").exists() and not args.force:
+        if (out / "grades.json").exists() and not args.force:
             raise SystemExit("grades.json exists: drawing again would change the claims (use --force)")
         folders = [Path(f) for f in args.folders] or default_folders()
         pools = {case_of(f): load_claims(f) for f in folders}
         claims = draw(pools, args.n, args.seed)
-        (OUT / "claims.json").write_text(json.dumps({"seed": args.seed, "folders": [f.name for f in folders],
+        (out / "claims.json").write_text(json.dumps({"seed": args.seed, "folders": [f.name for f in folders],
                                                      "claims": claims}, ensure_ascii=False, indent=1), "utf-8")
         per = {k: sum(1 for c in claims if c["case"] == k) for k in pools}
         print(f"{len(claims)} claims from {len(pools)} investigations: {per}")
     elif args.cmd == "serve":
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(OUT))
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(out))
         print(f"review page: http://127.0.0.1:{args.port}/  (Ctrl+C to stop)")
         server.serve_forever()
     else:
-        claims = load_json(OUT / "claims.json", {"claims": []})["claims"]
-        print(json.dumps(score(claims, load_json(OUT / "grades.json", {})), indent=1))
+        claims = load_json(out / "claims.json", {"claims": []})["claims"]
+        print(json.dumps(score(claims, load_json(out / "grades.json", {})), indent=1))
 
 
 if __name__ == "__main__":

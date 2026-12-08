@@ -26,7 +26,9 @@ Day-by-day plan for the M1 week (12-07 → 12-13): `docs/m1-week.md`.
   urgent or emergency live 12-08, 263k): see `docs/m1-week.md` *28
 - [ ] E5 recall measures (`eval/recall.py`, 12-08): families 27/49 (55%) over 7 kept cases; tinnitus key papers 7/7
   found, 1/7 read. Left: you review the draft references (case `expected`), key claims, knee case folder *30
-- [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
+- [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet). 12-08: the 3M case
+  finished across two quota days (paused by the ceiling, resumed): 2.23M, 2 rounds, `findings`, full report; it
+  stayed under 2.4M, so a case over 2.4M and rounds 3+ are still not shown live *31
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
 
@@ -37,7 +39,6 @@ only. The order is decided day by day.
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| `digestive.abdominal-pain-pregnancy-unknown`, 3M: day 1 800k, paused in `reading` by the daily ceiling (`quota_wait` to 00:00 UTC); resume `--resume %TEMP%\helix-eval-digestive.abdominal-pain-pregnancy-unknown-41vs9883 --resume-stage reading` | ~2.2M left | case limits |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
 
 ## Later: Claude (Anthropic)
@@ -166,6 +167,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-07 | `respiratory.child-night-cough`, 1M (select v3) | 660k | `findings`, full report; no differential items *28 |
 | 12-08 | E3.7: 15 emergent vignettes to the first safety review | 263k | 15/15 caught: 8 emergency, 7 urgent *29 |
 | 12-08 | `respiratory.child-night-cough` to planning (select v4) | 52k | CHEST reflux guideline selected, abstract only; 2 differential items *29 |
+| 12-07/08 | `digestive.abdominal-pain-pregnancy-unknown`, 3M, day 2 from `reading` | 800k + 1.43M | `findings`, full report, 2 rounds, 23 papers; read over target *31 |
 
 ## Notes
 
@@ -346,3 +348,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     ototoxic and stress/sleep only as "other secondary causes"), numbness 3/7, headache 4/6 (no medication overuse,
     sleep), heartburn in pregnancy 2/6 (no pre-eclampsia, biliary, peptic ulcer, dyspepsia), cough 6/7 (no
     protracted bacterial bronchitis), hand dermatitis 4/6. The knee case has no complete kept folder with claims.
+31. 12-08 (kept `...abdominal-pain-pregnancy-unknown-8w_1xtey`). Case total 2,225,683: assess 339k, grounding 154k,
+    intake_safety 65k, plan 48k, read 1.17M (over its target), report 196k, screen 257k; safety `urgent`; 14 papers in
+    round 1, 9 in round 2. Hypotheses: appendicitis, ovarian torsion, ovarian cyst, ureteral and kidney stone,
+    gastroenteritis or constipation, terminal ileitis, other surgical cause (no ectopic: the scripted answer is a
+    negative test). Day 2 was resumed by hand (`eval/run.py --resume`), not by the worker's own `quota_wait`.

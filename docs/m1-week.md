@@ -36,7 +36,8 @@ You:
 
 Live (~2.3M):
 
-- [ ] The 3M case finishes (~1.8M): the case limit holds across two quota days, and a report comes out
+- [x] The 3M case finishes (~1.8M): the case limit holds across two quota days, and a report comes out: 2.23M in
+  total (1.43M today), `findings`, full report, 2 rounds
 - [x] Emergent triage vignettes (~0.25–0.75M; the traps ran on day 1): 15/15, 263k
 - [ ] Cough grounding: why extraction gives no differential items (fix, then a check to planning): select v4 live
   52k, 2 differential items (reflux only); full text blocked by the publisher

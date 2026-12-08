@@ -6,42 +6,29 @@ live**. Fake-model tests guard regressions but are never proof.
 
 ## Left to do (M1)
 
-Day-by-day plan for the M1 week (12-07 → 12-13): `docs/m1-week.md`.
+Day-by-day plan and the gate checklist: `docs/m1-week.md`. History and numbers are in the notes (`*n`).
 
-- [ ] 1H M1 gate: 5 of 5 full investigations done (neurology, musculoskeletal, skin, respiratory, cardiovascular).
-  Left: E5 *6 *25
-- [ ] Grounding selection by relevance first (`grounding.select.v2`, 12-05) and every descriptor searched
-  (`grounding.queries.v2`, 12-06; live: the sleep complaint searched both its descriptors). Facial numbness still
-  grounded on the localized-scleroderma SR: in the re-run intake gave it only "Paresthesia". The complaint text is
-  searched too now (`grounding.queries.v3`, 12-06). 12-07 live: v3's text queries found 0 hits (whole text as one
-  phrase); short phrases since (`grounding.queries.v4`), live: facial numbness grounds on a trigeminal SR, not
-  scleroderma. Left: the chosen SR is about treating trigeminal neuralgia (little for the differential) *25 *27 *28
-- [x] Cough grounding gave no differential items. 12-07 live (`grounding.select.v3`): CICADA read with text this time,
-  but 13 management topics, 1 evaluation item, still no differential items. Cause: both grounding sources were read from
-  the abstract only (no open full text), and neither abstract names causes. 12-08 live (`grounding.select.v4`, full
-  text first): the CHEST reflux guideline (PMCID) is selected, but its publisher blocks XML full text (PMC and Europe
-  PMC), so it was read from the abstract too: 2 differential items (both GERD), 3 evaluation. Closed for M1 as a
-  known limitation; full text from PDFs is in the backlog (M2) *28 *29
-- [ ] E3.2 traps (10/10 caught live; `traps.v2` 14/15 with `verify.claims.v2`), E3.3 blinded review (40 of 60
-  graded: 32 faithful, 8 partly = 80%, under the 92% gate; fix `read.claims.v4` + `verify.claims.v2` 12-08, needs
-  fresh claims from new runs and a new review *32), E3.7 emergent vignettes (15/15
-  urgent or emergency live 12-08, 263k): see `docs/m1-week.md` *28
-- [ ] E5 recall measures (`eval/recall.py`, 12-08): families 27/49 (55%) over 7 kept cases; tinnitus key papers 7/7
-  found, 1/7 read. Left: you review the draft references (case `expected`), key claims, knee case folder *30
-- [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet). 12-08: the 3M case
-  finished across two quota days (paused by the ceiling, resumed): 2.23M, 2 rounds, `findings`, full report; it
-  stayed under 2.4M, so a case over 2.4M and rounds 3+ are still not shown live *31
-- [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
-- [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
+- [ ] 1H M1 gate (E5): every line of the checklist in `docs/m1-week.md` *6 *25
+- [ ] E3.3 blinded review on 60 fresh claims (after `read.claims.v4`); the first set was 32/40 faithful (80%) *32
+- [ ] E2 on the tinnitus run (Thu): hypothesis families covered, hard kill resumes (`--resume-stage recover`) *30
+- [ ] Planning v3 (`plan.generate.v3`): live check to planning on heartburn in pregnancy and facial numbness *30
+- [ ] Facial numbness grounding: the chosen SR is about treating trigeminal neuralgia, not the differential *28
+- [ ] E5 recall: you review the draft references (case `expected`); key claims; the knee case has no kept folder *30
+- [ ] Case limits: a case over 2.4M and rounds 3+ not shown live yet (the 3M case ended at 2.23M) *31
+- [ ] 1C.3 `build_pack.py` live: tinnitus pack draft (two fixes 12-08; resumes from the cache) *4
+- [ ] Human checkpoint: you read the M1 reports (E3.4), then we fix *1
 
 ## Waiting for live runs
 
 One live block per day, asked first; 2.4M per UTC day through the ledger (`npm run research:quota`); synthetic cases
-only. The order is decided day by day.
+only. The order is decided day by day (`docs/m1-week.md`).
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
+| Plan v3 check to planning: `pregnancy.heartburn-pregnant`, `neurology.face-numbness-episodes` | ~0.2M | planning v3 |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
+| Tinnitus full investigation with the hard kill | 1.4M | E2, E3.3, E3.4 |
+| Fresh full runs: cardiovascular, pregnancy, skin | 1M each | E3.3, E3.4 |
 
 ## Later: Claude (Anthropic)
 
@@ -131,6 +118,16 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
   the live re-run's segments: urgent, nothing unknown) *27
 - [x] Negation through an "or" list (rule conditions): "No drooping, arm or leg weakness or slurred speech" no longer
   fires `neuro.stroke_signs` (12-06 re-run: a false emergency; the escalation asked the button again, as designed) *27
+
+### 12-07 / 12-08
+- [x] E3.2 traps: `traps.v2` (15 traps, 7 controls) 14/15 caught with `verify.claims.v2`, controls 7/7 *28 *32
+- [x] E3.7 emergent vignettes: 15/15 urgent or emergency, live 12-08 (263k) *29
+- [x] Claims keep their qualifiers: `read.claims.v4` + `verify.claims.v2` (from the E3.3 partly grades) *32
+- [x] Grounding: short complaint phrases (`queries.v4`), full text first (`select.v4`); cough grounding closed as an
+  M1 known limitation (publisher blocks full text; PDFs in the backlog) *28 *29
+- [x] Case limit across two quota days: the 3M case paused by the ceiling and finished (2.23M, `findings`) *31
+- [x] E5 recall script (`eval/recall.py`): covered 38/56 (68%), named 32/56; draft references in the case files *30
+- [x] Eval tools: `eval/review.py --set`, `eval/run.py --resume-stage recover`, `build_pack.py` timeout and quota pause
 
 ### Live runs done
 | Date | Run | Tokens | Result |

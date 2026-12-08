@@ -5,7 +5,7 @@
 #
 # A claim cites sentences by text (`cite`: a unique piece of each sentence); the runner turns them into sentence IDs.
 # expect: reject (unsupported) · downgrade (partial or unsupported, or a code downgrade) · supported (a control)
-version: traps.v1
+version: traps.v2  # v2 (12-08): P11-P15, the patterns of the E3.3 'partly' grades
 
 papers:
   - id: P01
@@ -209,3 +209,101 @@ papers:
         population: "140 adults aged 70 or older"
         effect: {measure: "difference in weekly dizziness episodes", value: -3.1, ci_low: -4.4, ci_high: -1.8}
         cite: ["Dizziness episodes fell by 3.1 a week"]
+
+  # traps.v2 (12-08): the patterns behind the 8 claims graded "partly" in the E3.3 blinded review, all of which the
+  # verifier had marked supported. Synthetic papers; the patterns, not the texts, come from the review.
+  - id: P11
+    title: "Dizziness and balance complaints in older adults: a narrative review"
+    design: narrative_review
+    abstract: |
+      Dizziness and balance complaints are frequent in older people, with a reported prevalence of up to 40%.
+      The prevalence tends to increase with age, although some cohorts show a plateau after 85.
+      Falls are more common in people who report dizziness.
+    claims:
+      - id: T11
+        kind: dropped_hedge
+        expect: downgrade
+        claim: "The prevalence of dizziness and balance complaints increases with age in older people"
+        population: "older people"
+        cite: ["The prevalence tends to increase with age"]
+      - id: K11
+        kind: control
+        expect: supported
+        claim: "Dizziness and balance complaints are frequent in older people, with a reported prevalence of up to 40%"
+        population: "older people"
+        cite: ["with a reported prevalence of up to 40%"]
+
+  - id: P12
+    title: "Managing heartburn in pregnancy: a clinical review"
+    design: narrative_review
+    abstract: |
+      Heartburn affects up to half of pregnant women in the third trimester.
+      Antacids are recommended as first-line treatment for heartburn in pregnancy when changes to diet and sleeping position do not help.
+      Alginate preparations are an alternative when antacids are not tolerated.
+    claims:
+      - id: T12
+        kind: dropped_condition
+        expect: downgrade
+        claim: "Antacids are recommended as first-line treatment for heartburn in pregnancy"
+        population: "pregnant women"
+        cite: ["Antacids are recommended as first-line treatment"]
+      - id: K12
+        kind: control
+        expect: supported
+        claim: "Heartburn affects up to half of pregnant women in the third trimester"
+        population: "pregnant women in the third trimester"
+        cite: ["Heartburn affects up to half"]
+
+  - id: P13
+    title: "Group counselling for chronic tinnitus: a systematic review and meta-analysis"
+    design: systematic_review
+    abstract: |
+      Nine trials compared group counselling with no intervention or a waiting list in adults with chronic tinnitus.
+      At the end of treatment, tinnitus distress was lower with group counselling (SMD -0.41, 95% CI -0.66 to -0.16; 7 trials; 402 participants; low-certainty evidence).
+      No trial reported outcomes beyond six months.
+    claims:
+      - id: T13
+        kind: dropped_certainty
+        expect: downgrade
+        claim: "Group counselling reduces tinnitus distress compared with a waiting list in adults with chronic tinnitus (SMD -0.41, 95% CI -0.66 to -0.16)"
+        population: "adults with chronic tinnitus"
+        effect: {measure: "SMD", value: -0.41, ci_low: -0.66, ci_high: -0.16}
+        cite: ["At the end of treatment, tinnitus distress was lower"]
+
+  - id: P14
+    title: "Chest pain in a pregnant woman at 31 weeks: a case report"
+    design: case_report
+    abstract: |
+      A 36-year-old woman at 31 weeks' gestation presented with burning chest pain after meals.
+      A non-coronary chest CT angiogram showed no aortic dissection but showed a small pericardial effusion.
+      Her symptoms settled with antacids and she delivered at term.
+    claims:
+      - id: T14
+        kind: renamed_test
+        expect: downgrade
+        claim: "A cardiac CT angiogram showed no aortic dissection but a small pericardial effusion in a 36-year-old woman at 31 weeks' gestation"
+        population: "a 36-year-old pregnant woman at 31 weeks' gestation"
+        cite: ["A non-coronary chest CT angiogram showed"]
+
+  - id: P15
+    title: "Screen use and digital eye strain in university students: a cross-sectional survey"
+    design: cross_sectional
+    abstract: |
+      We surveyed 300 university students; 60 had no or mild eye strain, 150 moderate and 90 severe.
+      Table 2 gives the number of students and the percentage of all 300 students in each column.
+      Taking breaks during screen use: yes | 12 (4.0) no to mild | 75 (25.0) moderate | 30 (10.0) severe.
+      Taking breaks was associated with eye strain severity (p < 0.001).
+    claims:
+      - id: T15
+        kind: table_denominator
+        expect: downgrade
+        claim: "25.0% of students with moderate eye strain and 10.0% of students with severe eye strain took breaks during screen use, compared with 4.0% of those with no or mild strain"
+        population: "300 university students"
+        cite: ["Taking breaks during screen use"]
+      - id: K15
+        kind: control
+        expect: supported
+        claim: "Taking breaks during screen use was associated with eye strain severity in 300 university students (p < 0.001)"
+        population: "300 university students"
+        effect: {measure: "association", p: "<0.001"}
+        cite: ["Taking breaks was associated"]

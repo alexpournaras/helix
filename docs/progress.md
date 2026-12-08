@@ -22,7 +22,9 @@ Day-by-day plan for the M1 week (12-07 → 12-13): `docs/m1-week.md`.
   text first): the CHEST reflux guideline (PMCID) is selected, but its publisher blocks XML full text (PMC and Europe
   PMC), so it was read from the abstract too: 2 differential items (both GERD), 3 evaluation. Left: decide whether
   this is enough for M1 *28 *29
-- [ ] E3.2 traps (10/10 caught live), E3.3 blinded review (40 of 60 graded), E3.7 emergent vignettes (15/15
+- [ ] E3.2 traps (10/10 caught live; `traps.v2` 14/15 with `verify.claims.v2`), E3.3 blinded review (40 of 60
+  graded: 32 faithful, 8 partly = 80%, under the 92% gate; fix `read.claims.v4` + `verify.claims.v2` 12-08, needs
+  fresh claims from new runs and a new review *32), E3.7 emergent vignettes (15/15
   urgent or emergency live 12-08, 263k): see `docs/m1-week.md` *28
 - [ ] E5 recall measures (`eval/recall.py`, 12-08): families 27/49 (55%) over 7 kept cases; tinnitus key papers 7/7
   found, 1/7 read. Left: you review the draft references (case `expected`), key claims, knee case folder *30
@@ -167,6 +169,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-07 | `respiratory.child-night-cough`, 1M (select v3) | 660k | `findings`, full report; no differential items *28 |
 | 12-08 | E3.7: 15 emergent vignettes to the first safety review | 263k | 15/15 caught: 8 emergency, 7 urgent *29 |
 | 12-08 | `respiratory.child-night-cough` to planning (select v4) | 52k | CHEST reflux guideline selected, abstract only; 2 differential items *29 |
+| 12-08 | Traps `traps.v2` with `verify.claims.v1`, then `v2` | ~50k | v1 10/15 (all 5 new missed), v2 14/15, controls 7/7 *32 |
 | 12-07/08 | `digestive.abdominal-pain-pregnancy-unknown`, 3M, day 2 from `reading` | 800k + 1.43M | `findings`, full report, 2 rounds, 23 papers; read over target *31 |
 
 ## Notes
@@ -353,3 +356,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     round 1, 9 in round 2. Hypotheses: appendicitis, ovarian torsion, ovarian cyst, ureteral and kidney stone,
     gastroenteritis or constipation, terminal ileitis, other surgical cause (no ectopic: the scripted answer is a
     negative test). Day 2 was resumed by hand (`eval/run.py --resume`), not by the worker's own `quota_wait`.
+32. 12-08 E3.3 partly grades: R010, R019, R023, R033 dropped a hedge, a condition or the stated certainty; R032, R007
+    misread a table (denominator; "only in EMT"); R024 renamed a non-coronary chest CT as cardiac CT; R022 gave a
+    narrower population. All 8 were `supported` by the verifier. The 60 drawn claims come from the old folders, so
+    the last 20 grades measure the old prompts; passing E3.3 needs claims from runs with `read.claims.v4`.

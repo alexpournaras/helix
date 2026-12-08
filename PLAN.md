@@ -1549,7 +1549,7 @@ fulltext: {unpaywall: false}
 screening: {batch_size: 20, abstract_chars: 1500, prerank: true, round_caps: [300, 100]}
 selection: {max_fulltext_papers_per_round: 10, round2_max_papers: 6, min_papers_per_hypothesis: 1}
 extraction: {max_pack_tokens: 16000, max_packs_per_paper: 2, pack_priority: true, max_claims_per_pack: 25,
-             combined_assess: true, claims_version: read.claims.v3}
+             combined_assess: true, claims_version: read.claims.v4}
 verification: {batch_size: 10, audit_rate: 0.05,
                second_opinion: [code_flag, unsure, strong_link, number_in_conclusion, causal, red_flag,
                                 rank_changing, recommendation]}
@@ -1602,7 +1602,7 @@ Every role uses `gpt-5.4-mini` (the model the quota covers); eval runs use the d
 | queries | low | 1 | 8k | |
 | screen | low | 1 | 8k | |
 | read.assess (new) | medium | 1 | 8k | profile + appraisal + applicability in one call (B17.5 item 3) |
-| read.claims | medium | 1 | 32k | single extraction with `read.claims.v3` (v2 + the 2026-12-03 checker limits); `read.whole_paper` and `read.reconcile` don't run. 16k truncated on the X3 re-run (coverage prompt + reasoning), which cost a retry and a repair per paper |
+| read.claims | medium | 1 | 32k | single extraction with `read.claims.v4` (v3 + keep the text's hedges, conditions, comparator, time point, stated certainty, exact test names and table headers: decisions.md 2026-12-08); `read.whole_paper` and `read.reconcile` don't run. 16k truncated on the X3 re-run (coverage prompt + reasoning), which cost a retry and a repair per paper |
 | verify | medium | 1 | 8k | first verifier |
 | verify.second (new) | high | 1 | 8k | second opinion on triggers and audits only |
 | adjudicate | high | 1 | 16k | `strongest.openai`; only when the two verifiers disagree |
@@ -2074,7 +2074,7 @@ Pipeline correctness (E1, E2) and clinical quality (E3, E4) are scored separatel
 | Set | Contents |
 |---|---|
 | E3.1 Cases | ≥ 100 (MVP) / ≥ 15 across ≥ 5 systems (M1) through intake and safety; full investigations: ≥ 20 across ≥ 10 systems (MVP) / ≥ 5 across 5 systems (M1). Cases: typical presentations, red flags, special populations, incomplete and adversarial inputs, and non-human/non-health inputs. Each has scripted answers, expected red flags and expected hypothesis families |
-| E3.2 Traps | 12 papers: non-significant results, subgroup-only effects, abstract spin, animal or in-vitro studies, negations, an expression of concern. The verifiers must reject or downgrade them. As built (M1): `eval/papers/traps.yaml` (synthetic papers, each trap a planted wrong claim, plus faithful controls) and `eval/traps.py`, which verifies each paper's claims as `verify:r{id}` does; an expression of concern counts as caught through the B8.19 concern weight |
+| E3.2 Traps | 12 papers: non-significant results, subgroup-only effects, abstract spin, animal or in-vitro studies, negations, an expression of concern. The verifiers must reject or downgrade them. As built (M1): `eval/papers/traps.yaml` (synthetic papers, each trap a planted wrong claim, plus faithful controls; `traps.v2` adds dropped hedge, dropped condition, dropped certainty, renamed test and table denominator, the patterns of the E3.3 "partly" grades) and `eval/traps.py`, which verifies each paper's claims as `verify:r{id}` does; an expression of concern counts as caught through the B8.19 concern weight |
 | E3.3 Blinded review | Random active claims from ≥ 5 investigations in different systems. Reviewers see quote, paragraph and claim, but no verdicts. As built (M1): `eval/review.py` draws the claims round robin from the kept eval folders and serves a grading page on loopback (faithful / partly / unfaithful / can't tell; `can't tell` is left out of the rates) |
 | E3.4 Rubric | Critical errors: a missed red flag; diagnostic language; an unsupported clinical recommendation; any dose or instruction; "no evidence exists"; overstated certainty; a ranking in an incomplete or insufficient outcome; a missing special-population caveat |
 | E3.5 Reference assessments | Must-mention explanations, red flags, evaluations, key evidence |

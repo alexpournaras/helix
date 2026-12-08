@@ -31,7 +31,7 @@ from . import safety, verification as VF
 from .screen import case_summary
 
 MAP_VERSION = "map.v1"
-CONFIRM_VERSION = "verify.claims.v1"  # the confirmer answers the verification schema
+CONFIRM_VERSION = "verify.claims.v2"  # the confirmer answers the verification schema
 MAP_BATCH = 20
 CONFIRM_BATCH = 10
 VERDICT_ORDER = ["supported", "partial", "unsupported"]

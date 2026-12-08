@@ -29,7 +29,7 @@ from ..segment import Snapshot, part_of
 from . import grounding as G, read as R, safety
 from .screen import case_summary
 
-VERIFY_VERSION = "verify.claims.v1"
+VERIFY_VERSION = "verify.claims.v2"  # v2 (12-08): dropped hedges, conditions, certainty; renamed tests; table denominators
 STRICT_VERSION = "read.claims.strict.v1"
 SECTION_LIMIT = 12000
 

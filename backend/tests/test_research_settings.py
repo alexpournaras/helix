@@ -22,6 +22,16 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(q.providers.anthropic["version"], "2026-10-21")
         self.assertEqual(q.autonomy, "review_plan")
 
+    def test_budget_claim_prompts_keep_qualifiers(self):
+        # 12-08 E3.3: 8 of 40 graded claims were "partly" (hedges, conditions, certainty dropped; a renamed test;
+        # a table denominator) and all 8 had passed verification; read.claims.v4 and verify.claims.v2 name them.
+        from app.research import llm
+        from app.research.steps import evidence, verification
+        self.assertEqual(S.build("budget").extraction["claims_version"], "read.claims.v4")
+        self.assertEqual((verification.VERIFY_VERSION, evidence.CONFIRM_VERSION), ("verify.claims.v2",) * 2)
+        self.assertIn("tends to", llm.prompt("read.claims.v4"))
+        self.assertIn("non-coronary", llm.prompt("verify.claims.v2"))
+
     def test_every_profile_keeps_the_safety_floor(self):
         for name in S.PROFILE_OVERLAYS:
             s = S.build(name)

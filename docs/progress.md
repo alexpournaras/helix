@@ -349,6 +349,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     ototoxic and stress/sleep only as "other secondary causes"), numbness 3/7, headache 4/6 (no medication overuse,
     sleep), heartburn in pregnancy 2/6 (no pre-eclampsia, biliary, peptic ulcer, dyspepsia), cough 6/7 (no
     protracted bacterial bronchitis), hand dermatitis 4/6. The knee case has no complete kept folder with claims.
+    Later 12-08 the measure counts coverage too (decisions.md): 38/56 covered (68%), 32 named; tinnitus 10/10 covered
+    (5 named), the new medicine is inside "orthostatic hypotension"; real gaps are heartburn 2/6 and numbness 3/7.
 31. 12-08 (kept `...abdominal-pain-pregnancy-unknown-8w_1xtey`). Case total 2,225,683: assess 339k, grounding 154k,
     intake_safety 65k, plan 48k, read 1.17M (over its target), report 196k, screen 257k; safety `urgent`; 14 papers in
     round 1, 9 in round 2. Hypotheses: appendicitis, ovarian torsion, ovarian cyst, ureteral and kidney stone,

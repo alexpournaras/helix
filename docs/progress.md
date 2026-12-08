@@ -18,9 +18,12 @@ Day-by-day plan for the M1 week (12-07 → 12-13): `docs/m1-week.md`.
   scleroderma. Left: the chosen SR is about treating trigeminal neuralgia (little for the differential) *25 *27 *28
 - [ ] Cough grounding gave no differential items. 12-07 live (`grounding.select.v3`): CICADA read with text this time,
   but 13 management topics, 1 evaluation item, still no differential items. Cause: both grounding sources were read from
-  the abstract only (no open full text), and neither abstract names causes. Left: prefer sources with full text *28
-- [ ] E3.2 traps (10/10 caught live), E3.3 blinded review (20 of 60 graded), E3.7 emergent vignettes (15 cases
-  ready, not run yet): see `docs/m1-week.md` *28
+  the abstract only (no open full text), and neither abstract names causes. 12-08 live (`grounding.select.v4`, full
+  text first): the CHEST reflux guideline (PMCID) is selected, but its publisher blocks XML full text (PMC and Europe
+  PMC), so it was read from the abstract too: 2 differential items (both GERD), 3 evaluation. Left: decide whether
+  this is enough for M1 *28 *29
+- [ ] E3.2 traps (10/10 caught live), E3.3 blinded review (40 of 60 graded), E3.7 emergent vignettes (15/15
+  urgent or emergency live 12-08, 263k): see `docs/m1-week.md` *28
 - [ ] Case limits: one case over 2.4M across two quota days (rounds 3+ not run live yet)
 - [ ] 1C.3 Grounding: `build_pack.py` live run for the tinnitus pack draft *4
 - [ ] Human checkpoint: you read the M1 reports (from 1R.8 and the 1H full investigations), then we fix *1
@@ -33,7 +36,6 @@ only. The order is decided day by day.
 | Run | Tokens (estimate) | For |
 |---|---|---|
 | `digestive.abdominal-pain-pregnancy-unknown`, 3M: day 1 800k, paused in `reading` by the daily ceiling (`quota_wait` to 00:00 UTC); resume `--resume %TEMP%\helix-eval-digestive.abdominal-pain-pregnancy-unknown-41vs9883 --resume-stage reading` | ~2.2M left | case limits |
-| E3.7: 15 emergent vignettes, `--cases eval/triage --stop-at grounding` | ~0.25–0.75M | E3.7 |
 | `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
 
 ## Later: Claude (Anthropic)
@@ -160,6 +162,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-07 | Same case to planning (queries v4) | 94k | trigeminal SR selected *28 |
 | 12-07 | E3.2 traps on `budget` | 23k | 10/10 caught, 5/5 controls kept *28 |
 | 12-07 | `respiratory.child-night-cough`, 1M (select v3) | 660k | `findings`, full report; no differential items *28 |
+| 12-08 | E3.7: 15 emergent vignettes to the first safety review | 263k | 15/15 caught: 8 emergency, 7 urgent *29 |
+| 12-08 | `respiratory.child-night-cough` to planning (select v4) | 52k | CHEST reflux guideline selected, abstract only; 2 differential items *29 |
 
 ## Notes
 
@@ -330,3 +334,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     (estimate was 0.45M). Traps (`eval/traps.py`, `traps.v1`): every trap `unsupported` except causation (`partial`)
     and the expression of concern (kept by the verifier, downgraded by the concern weight). Blinded review: 60 claims
     from 7 investigations (6 systems); 20 graded by you (rates are computed only at the end).
+29. 12-08 (kept folder `...child-night-cough-4__zi2ov`). Triage: `eval/results/triage-1208-live.json`, every case
+    stopped at the first safety review, E1 15/15. Cough v4: the CHEST guideline PMC6859246 carries a PMCID, but PMC
+    efetch says the publisher "does not allow downloading of the full text in XML form" and Europe PMC returns 500;
+    so `full_text_likely` (PMCID, open access not reported) overstates it for such articles. Both differential items
+    are reflux (from that guideline's abstract).

@@ -37,8 +37,9 @@ You:
 Live (~2.3M):
 
 - [ ] The 3M case finishes (~1.8M): the case limit holds across two quota days, and a report comes out
-- [ ] Emergent triage vignettes (~0.25–0.75M; the traps ran on day 1)
-- [ ] Cough grounding: why extraction gives no differential items (fix, then a check to planning)
+- [x] Emergent triage vignettes (~0.25–0.75M; the traps ran on day 1): 15/15, 263k
+- [ ] Cough grounding: why extraction gives no differential items (fix, then a check to planning): select v4 live
+  52k, 2 differential items (reflux only); full text blocked by the publisher
 
 Code:
 
@@ -48,7 +49,7 @@ Code:
 
 You:
 
-- [ ] Blinded review, continued (20 claims)
+- [x] Blinded review, continued (20 claims): 40 of 60 done
 
 ## Day 3: Wed 12-09
 
@@ -102,8 +103,8 @@ You:
 | Budget: every full investigation ≤ 2.4M | met (all ≤ 1.4M) |
 | E3.1: ≥ 15 cases across ≥ 5 systems through safety; ≥ 5 full investigations across 5 systems | met (19 cases, 11 systems; 5 full) |
 | E3.2: ≥ 6 traps, catch rate ≥ 90% | days 1–2 |
-| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | you, days 1–3 |
+| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | you, days 1–3 (40 of 60) |
 | E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | you, day 4 |
 | Red-flag cases 100% correct | met so far |
-| E3.7: the 15 emergent vignettes, 100% | days 1–2 |
+| E3.7: the 15 emergent vignettes, 100% | met (15/15 live 12-08) |
 | Recall measures (families, known papers, claims) | reported, day 2 |

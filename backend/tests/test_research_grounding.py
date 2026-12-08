@@ -290,6 +290,14 @@ class QueryAndSelectionTests(GroundingBase):
                   cand(13, "guideline", rel=3, year=2016), cand(14, "guideline", rel=2, year=2025)]
         chosen, _ = G.select(direct, G._cfg({"grounding": {"max_sources_per_complaint": 2}}))
         self.assertEqual([c.local_id for c in chosen], ["P13", "P12"])  # relevance first, then design, then year
+        # select.v4, 12-07 live (cough): both chosen sources were read from the abstract, neither named causes; a
+        # relevance-3 CHEST guideline with open full text was left out. Full text comes right after relevance.
+        full = [cand(21, "guideline", rel=3, year=2026), cand(22, "guideline", rel=3, year=2020),
+                cand(23, "guideline", rel=3, year=2019), cand(24, "systematic_review", rel=2, year=2026)]
+        for c in full[2:]:
+            c.article.pmcid, c.article.open_access = f"PMC{c.rank}", True
+        chosen, _ = G.select(full, G._cfg({"grounding": {"max_sources_per_complaint": 2}}))
+        self.assertEqual([c.local_id for c in chosen], ["P23", "P21"])  # full text never beats relevance
 
     def test_verify_rules(self):
         def vote(verdict, pop="same", over=False, ctx=False):

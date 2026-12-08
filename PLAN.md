@@ -739,6 +739,7 @@ Note: `final_report`.
 
 **3. Selection (code).** Up to `grounding.max_sources_per_complaint` (6) sources:
 - order: screening relevance 3 before 2 (decisions.md 2026-12-05), then guidelines, systematic reviews, narrative reviews in high-relevance journals;
+- within the same relevance, a source with open full text (an open-access PMCID) first: an abstract rarely names causes (`grounding.select.v4`, decisions.md 2026-12-08);
 - newest first within each kind (`grounding.select.v2`, in the reuse key);
 - at most 2 sources from the same organisation or author group.
 

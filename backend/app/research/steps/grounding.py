@@ -59,7 +59,7 @@ QUERY_VERSION = "grounding.queries.v4"  # complaint_queries (code): every descri
 #   phrases (v4, 12-07: v3 searched the whole text as one phrase and found nothing); bump when the
 #   queries change (cache key, B17.6)
 MAX_DESCRIPTORS = 3
-SELECT_VERSION = "grounding.select.v3"  # select (code): relevance first; a source with no text is replaced (cache key, B17.6)
+SELECT_VERSION = "grounding.select.v4"  # select (code): relevance, then open full text; a source with no text is replaced (cache key, B17.6)
 BUDGET_GAP = "not grounded: token budget"
 SCREEN_BATCH = 8
 POP_TERMS = {
@@ -239,11 +239,12 @@ async def screen(ctx: llm.CallContext, complaint: dict, population: str, cands: 
 
 def ranked(cands: list[Cand], cfg: dict) -> list[Cand]:
     """The eligible candidates, best first: relevance (12-05 live: newer guidance that only covered the complaint
-    among others won), then design, then the newest; `SELECT_VERSION` is in the cache key."""
+    among others won), then open full text (v4, 12-07 live: two abstract-only cough sources named no causes), then
+    design, then the newest; `SELECT_VERSION` is in the cache key."""
     kinds = list(cfg["kinds"])
     eligible = [c for c in cands if c.prefilter is None and c.decision == "include" and c.relevance >= 2
                 and c.design in kinds and (c.design != "narrative_review" or c.relevance >= 3)]
-    eligible.sort(key=lambda c: (-c.relevance, kinds.index(c.design), -(c.article.year or 0), c.rank))
+    eligible.sort(key=lambda c: (-c.relevance, not c.article.full_text_likely, kinds.index(c.design), -(c.article.year or 0), c.rank))
     return eligible
 
 

@@ -170,6 +170,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-08 | E3.7: 15 emergent vignettes to the first safety review | 263k | 15/15 caught: 8 emergency, 7 urgent *29 |
 | 12-08 | `respiratory.child-night-cough` to planning (select v4) | 52k | CHEST reflux guideline selected, abstract only; 2 differential items *29 |
 | 12-08 | Traps `traps.v2` with `verify.claims.v1`, then `v2` | ~50k | v1 10/15 (all 5 new missed), v2 14/15, controls 7/7 *32 |
+| 12-08 | `build_pack.py` tinnitus, `dev_openai` (first live run) | ~15k + ~450k | 30 s test timeout, fixed; then paused in grounding by the daily ceiling (now reported as a pause); resumes from the cache 12-09 |
 | 12-07/08 | `digestive.abdominal-pain-pregnancy-unknown`, 3M, day 2 from `reading` | 800k + 1.43M | `findings`, full report, 2 rounds, 23 papers; read over target *31 |
 
 ## Notes

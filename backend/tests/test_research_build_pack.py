@@ -66,6 +66,15 @@ class AssemblyTests(ResearchTestCase):
         from eval.tools import build_pack as BP
         self.assertGreaterEqual(inspect.signature(BP.ground).parameters["timeout"].default, 3600)
 
+    def test_a_quota_wait_is_reported_as_a_pause_not_as_no_items(self):
+        inv = self.db.create_investigation("Synthetic pack build: Tinnitus.", profile="dev_openai",
+                                           settings_snapshot={}, synthetic=True, title="build_pack:tinnitus")
+        self.assertIsNone(B.quota_paused(self.db, inv))
+        with self.db.tx() as conn:
+            self.db.queue_task(conn, inv, "ground", "ground:tinnitus")
+            conn.execute("UPDATE research_tasks SET error_kind = 'quota', not_before = '2026-12-09T00:00:00.000Z'")
+        self.assertEqual(B.quota_paused(self.db, inv), "2026-12-09T00:00:00.000Z")
+
     def test_areas_match_the_knowledge_loader(self):
         self.assertEqual(typing.get_args(PACK_AREAS), loader.AREAS)
 

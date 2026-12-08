@@ -390,10 +390,25 @@ def write(out_dir: Path, pack: loader.Pack, built: Built, text: str) -> list[Pat
 
 # ---------- the whole build ----------
 
+class QuotaPaused(RuntimeError):
+    """The daily token ceiling stopped the build; the answers so far are cached, so running it again resumes."""
+
+
+def quota_paused(db: ResearchDB, inv_id: int) -> str | None:
+    """`not_before` of a task that waits for the daily quota reset, or None (12-08: such a wait made the worker idle
+    and the build reported "no verified guideline items")."""
+    row = db.query("SELECT MAX(not_before) AS t FROM research_tasks WHERE investigation_id = ? AND status = 'queued' "
+                   "AND error_kind = 'quota'", (inv_id,))
+    return row[0]["t"] if row and row[0]["t"] else None
+
+
 async def build(ctx: llm.CallContext, db: ResearchDB, *, key: str, term: str, descriptor: dict,
                 out_dir: Path = DRAFTS_DIR, source_check: SourceCheck | None = live_source_check,
                 current: loader.Pack | None = None) -> dict:
     inv_id = await ground(ctx, db, key=key, text=term, descriptor=descriptor)
+    if (until := quota_paused(db, inv_id)) is not None:
+        raise QuotaPaused(f"Paused by the daily token ceiling until {until}: run the same command again after the "
+                          "reset; the model answers so far are cached.")
     k = collect(db, inv_id)
     if not k.items:
         raise RuntimeError(f"Grounding found no verified guideline items for {term!r}: nothing to draft "

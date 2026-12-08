@@ -62,3 +62,6 @@ Deferred from PLAN v9; none is needed for the M1 gate.
   restarts the API and kills calls in flight; their held reservations are booked in full (12-04: three `verify`
   calls of investigation 4, ~59k). `scripts/dev.mjs` could defer the restart until no task is `running` (ask the
   API or the DB), with a "restart pending" line, and restart at once only on a second change or a key press.
+- Grounding full text when the publisher blocks XML (12-08: the CHEST cough guideline PMC6859246, "does not allow
+  downloading of the full text in XML form"): Unpaywall PDF (off in `budget`) and PDF reading (M2); and
+  `full_text_likely` should not count a PMCID whose open access is unknown as full text.

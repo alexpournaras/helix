@@ -16,12 +16,12 @@ Day-by-day plan for the M1 week (12-07 → 12-13): `docs/m1-week.md`.
   searched too now (`grounding.queries.v3`, 12-06). 12-07 live: v3's text queries found 0 hits (whole text as one
   phrase); short phrases since (`grounding.queries.v4`), live: facial numbness grounds on a trigeminal SR, not
   scleroderma. Left: the chosen SR is about treating trigeminal neuralgia (little for the differential) *25 *27 *28
-- [ ] Cough grounding gave no differential items. 12-07 live (`grounding.select.v3`): CICADA read with text this time,
+- [x] Cough grounding gave no differential items. 12-07 live (`grounding.select.v3`): CICADA read with text this time,
   but 13 management topics, 1 evaluation item, still no differential items. Cause: both grounding sources were read from
   the abstract only (no open full text), and neither abstract names causes. 12-08 live (`grounding.select.v4`, full
   text first): the CHEST reflux guideline (PMCID) is selected, but its publisher blocks XML full text (PMC and Europe
-  PMC), so it was read from the abstract too: 2 differential items (both GERD), 3 evaluation. Left: decide whether
-  this is enough for M1 *28 *29
+  PMC), so it was read from the abstract too: 2 differential items (both GERD), 3 evaluation. Closed for M1 as a
+  known limitation; full text from PDFs is in the backlog (M2) *28 *29
 - [ ] E3.2 traps (10/10 caught live; `traps.v2` 14/15 with `verify.claims.v2`), E3.3 blinded review (40 of 60
   graded: 32 faithful, 8 partly = 80%, under the 92% gate; fix `read.claims.v4` + `verify.claims.v2` 12-08, needs
   fresh claims from new runs and a new review *32), E3.7 emergent vignettes (15/15

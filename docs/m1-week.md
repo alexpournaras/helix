@@ -39,12 +39,15 @@ Live (~2.3M):
 - [x] The 3M case finishes (~1.8M): the case limit holds across two quota days, and a report comes out: 2.23M in
   total (1.43M today), `findings`, full report, 2 rounds
 - [x] Emergent triage vignettes (~0.25–0.75M; the traps ran on day 1): 15/15, 263k
-- [ ] Cough grounding: why extraction gives no differential items (fix, then a check to planning): select v4 live
-  52k, 2 differential items (reflux only); full text blocked by the publisher
+- [x] Cough grounding: why extraction gives no differential items (fix, then a check to planning): select v4 live
+  52k, 2 differential items (reflux only); full text blocked by the publisher. Closed as an M1 known limitation
+  (full text from PDFs via Unpaywall: backlog, M2)
 
 Code:
 
-- [ ] Fixes from day 1 and day 2 results (each with tests, decisions, PLAN)
+- [x] Fixes from day 1 and day 2 results (each with tests, decisions, PLAN): select v4, read.claims.v4 +
+  verify.claims.v2, build_pack timeout. Moved to day 3: hypotheses (pack etiologies, the new-medicine cause),
+  numbness grounding on a treatment SR, reading over target
 - [x] E2 checks script: hypothesis-family recall, known-paper recall, claim recall from the kept folders (reported,
   no threshold in M1): `eval/recall.py`; families 27/49 (55%) over 7 cases, tinnitus papers 7/7 found, 1/7 read;
   references are an agent draft for your review, no key claims yet
@@ -72,6 +75,11 @@ Code:
 
 - [ ] Planning: every etiology of a curated pack becomes its own hypothesis (no "other causes" catch-all), within
   `plan.max_hypotheses`; tests, version bump, PLAN, decisions
+- [ ] Planning also proposes a medicine cause when the person reports a new or changed medicine (12-08: no such
+  hypothesis for a 78-year-old after a new blood-pressure tablet); checked live on Thursday's dizziness run
+- [ ] Grounding: prefer evaluation or diagnosis sources over treatment-only ones (numbness: the trigeminal SR is
+  about treating neuralgia)
+- [ ] Reading over its target in the 3M case (1.17M): look at why (no fix needed for M1)
 - [ ] Hard-kill test plan for the tinnitus run (kill during reading, then resume)
 - [ ] `eval/review.py` draws from given folders only (the fresh v4 runs), as a new review set
 - [ ] Gate report skeleton (`docs/m1-gate.md`)

@@ -29,7 +29,7 @@ only. The order is decided day by day (`docs/m1-week.md`).
 | Run | Tokens (estimate) | For |
 |---|---|---|
 | Tinnitus full investigation with the hard kill | 1.4M | E2, E3.3, E3.4 |
-| Fresh full runs: cardiovascular, pregnancy, skin (also confirm plan v4) | 1M each | E3.3, E3.4, planning v4 |
+| Fresh full runs: pregnancy, skin (also confirm plan v4; cardiovascular done 12-09) | 1M each | E3.3, E3.4, planning v4 |
 
 ## Later: Claude (Anthropic)
 
@@ -179,6 +179,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-09 | Heartburn in pregnancy and facial numbness to planning (plan v3, then v4 on the same folders) | 83k + 108k, plan 16–30k each run | v3 3/6, 3/7; v4 2/6, 5/7 *34 |
 | 12-09 | `build_pack.py` tinnitus, resumed | ~0.5M before a quota refusal | 25 reservations (1.67M) left held, never sent: released; reserve after the limiter slot *34 |
 | 12-09 | `build_pack.py` tinnitus, resumed again; then a rerun from the cache | 291k + 0 | draft written; sources checked through esummary *36 |
+| 12-09 | `cardiovascular.older-dizzy-standing`, 1M (read.claims.v4, plan v4, select v5) | 786k | `findings`, full report; 71 claims; families 5/8 *37 |
 
 ## Notes
 
@@ -399,3 +400,9 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     PubMed URLs are now checked through esummary (test), and the rerun from the cache (0 tokens) shows all ok. First
     look: the draft's etiologies are partly categories ("subjective non-pulsatile tinnitus") rather than causes, and
     the evaluations are fine-grained (19); the review decides what, if anything, is merged.
+37. 12-09 fresh cardiovascular run (kept `...older-dizzy-standing-ht1v81ko`): 785,851 tokens (assess 155k, grounding
+    63k, intake_safety 49k, plan 39k, read 328k just over its 325k target, report 84k, screen 67k); `findings`, full
+    report, 1 round, 5 papers; claims 71 active (63 supported, 8 partial), 7 rejected. Hypotheses (7): initial,
+    classical and plain orthostatic hypotension (three overlapping: a merge for consolidation, backlog),
+    medication-related OH, volume depletion, arrhythmia (red flag), anaemia. Families 5/8 (was 4/8): missed
+    electrolytes, autonomic, vestibular. Pilot review set `pilot-1209`: 15 claims from this run.

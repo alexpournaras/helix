@@ -69,3 +69,6 @@ Deferred from PLAN v9; none is needed for the M1 gate.
   shows `read` over target (12-09, the 3M case: round 1 685k of 845k, both rounds 1.17M). Count round 1 only (the
   calls need a round, e.g. from the task), or give round 2 its own target from the pool.
 - Quota: a call cancelled while `ledger.reserve` runs in its thread still leaves that reservation held (booked in full after `STALE_SECONDS`). Rare after the 12-09 reorder; a fix would record the reservation id before the await returns, or release held rows of a process at exit.
+- Planning consolidation keeps overlapping hypotheses (12-09 cardiovascular: "initial", "classical" and plain
+  orthostatic hypotension, 3 of 7 slots) while electrolytes from a new diuretic were left out: merge subtypes of one
+  condition unless they are researched differently.

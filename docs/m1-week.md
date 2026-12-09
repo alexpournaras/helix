@@ -74,6 +74,10 @@ Live (~2.4M):
   same day: numbness 5/7, heartburn 2/6 (pre-eclampsia is answered negative in that case) (progress *34)
 - [x] `build_pack.py` for the tinnitus pack (started 12-08 evening on the leftover; resumes from the cache): draft
   written 12-09 (291k), for your review (progress *36)
+- [x] Moved up from Thursday on the day's leftover (1.16M): fresh full case, 1M, cardiovascular
+  `older-dizzy-standing` (also checks the medicine hypothesis and plan v4): 786k, `findings`, full report, 5 papers,
+  71 active claims; families 5/8 (medicine, dehydration, anaemia now in) (progress *37). A 15-claim pilot set
+  (`--set pilot-1209`) gives an early E3.3 signal; it is not the gate set
 
 Code:
 
@@ -113,19 +117,23 @@ Live (~2.4M):
      tinnitus-1210-resumed`: the worker requeues the running tasks (a restart is counted), as the app does.
   4. Pass: the case completes with a report; each paper is read once (no duplicate `paper_reads`); `restarts` ≥ 1
      on the killed tasks; E1 ok; the killed calls' held reservations are settled or booked (ledger)
-- [ ] One more full case, 1M (cardiovascular `older-dizzy-standing`: also checks the medicine hypothesis)
+- [ ] One more full case, 1M (pregnancy `heartburn-pregnant`; cardiovascular ran on day 3)
+
+You:
+
+- [ ] Fresh blinded review starts on the claims of the cardiovascular and tinnitus runs (`eval.review --set fresh`)
 
 ## Day 5: Fri 12-11
 
 Live (~2.4M):
 
-- [ ] Two more full cases, 1M each (pregnancy `heartburn-pregnant`, skin `hand-dermatitis`): 4 systems of fresh claims
+- [ ] One more full case, 1M (skin `hand-dermatitis`): 4 systems of fresh claims; the rest of the day for fixes
 
 Code: draw 60 fresh claims (≥ 3 systems), recall on the new folders, gate checklist below filled in.
 
 You:
 
-- [ ] Fresh blinded review, first 30 claims
+- [ ] Fresh blinded review, up to 30 claims
 - [ ] Read the reports against the E3.4 rubric (the 4 fresh ones + 1 earlier, ≥ 5 systems): also the human checkpoint
 
 ## Day 6: Sat 12-12

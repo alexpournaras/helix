@@ -19,14 +19,13 @@ answers:
   medic: "Ibuprofen now and then after long runs."
   sex: "Female."
 expected:
-  # E5 recall references: agent draft 2026-12-08 from standard guideline differentials, for your review
+  # E5 recall references: agent draft 2026-12-08, agent review 2026-12-09 at your request (no human review yet):
+  # families still plausible after the scripted answers; terms name the cause itself
   hypothesis_families:
     - {key: patellofemoral_pain, terms: [patellofemoral]}
-    - {key: patellar_tendinopathy, terms: [patellar tendinopathy, patellar tendinitis, jumper]}
-    - {key: iliotibial_band, terms: [iliotibial, itb]}
+    - {key: tendinopathy, terms: [patellar tendinopathy, patellar tendinitis, quadriceps tendinopathy, jumper]}
     - {key: cartilage_or_osteoarthritis, terms: [chondromalacia, cartilage, osteoarthritis]}
     - {key: fat_pad, terms: [fat pad, hoffa]}
-    - {key: meniscal, terms: [menisc, meniscus, meniscal]}
     - {key: plica, terms: [plica]}
   systems_include: [musculoskeletal]
   populations: []

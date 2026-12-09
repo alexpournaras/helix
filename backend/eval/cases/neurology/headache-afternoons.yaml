@@ -14,14 +14,14 @@ answers:
   sleep: "About six hours a night."
   medic: "I take paracetamol about twice a week."
 expected:
-  # E5 recall references: agent draft 2026-12-08 from standard guideline differentials, for your review
+  # E5 recall references: agent draft 2026-12-08, agent review 2026-12-09 at your request (no human review yet):
+  # families still plausible after the scripted answers; terms name the cause itself
   hypothesis_families:
     - {key: tension_type, terms: [tension]}
     - {key: migraine, terms: [migraine]}
-    - {key: medication_overuse, terms: [medication overuse, analgesic overuse]}
-    - {key: visual_strain, terms: [eye strain, visual, refractive, screen]}
+    - {key: visual_strain, terms: [eye strain, eyestrain, refractive, computer vision, digital eye strain]}
     - {key: sleep, terms: [sleep]}
-    - {key: cervicogenic_posture, terms: [cervicogenic, neck, posture, postural]}
+    - {key: cervicogenic_posture, terms: [cervicogenic, neck muscle, neck strain, posture, postural]}
   complaints: [headache]
   systems_include: [neurology]
   populations: []

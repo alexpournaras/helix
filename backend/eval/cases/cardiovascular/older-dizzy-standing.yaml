@@ -20,15 +20,17 @@ answers:
   medic: "Amlodipine for years, and the new tablet is a water tablet, indapamide."
   sex: "Male."
 expected:
-  # E5 recall references: agent draft 2026-12-08 from standard guideline differentials, for your review
+  # E5 recall references: agent draft 2026-12-08, agent review 2026-12-09 at your request (no human review yet):
+  # families still plausible after the scripted answers; terms name the cause itself
   hypothesis_families:
     - {key: orthostatic_hypotension, terms: [orthostatic, postural hypotension]}
-    - {key: medication_induced, terms: [antihypertensive, medication, medicine, drug]}
+    - {key: medication_induced, terms: [antihypertensive, diuretic, indapamide, thiazide, medication induced, drug induced, side effect, blood pressure tablet, blood pressure medicine, blood pressure medication]}
     - {key: volume_depletion, terms: [dehydration, volume depletion, hypovolaemia, hypovolemia]}
-    - {key: arrhythmia, terms: [arrhythmia, heart rhythm, bradycardia]}
+    - {key: arrhythmia, terms: [arrhythmia, heart rhythm, bradycardia, heart block, sick sinus]}
     - {key: autonomic_dysfunction, terms: [autonomic]}
-    - {key: vestibular, terms: [vestibular, bppv, vertigo]}
+    - {key: vestibular, terms: [vestibular, bppv, positional vertigo]}
     - {key: anaemia, terms: [anaemia, anemia]}
+    - {key: electrolytes, terms: [hyponatraemia, hyponatremia, hypokalaemia, hypokalemia, electrolyte]}  # indapamide
   systems_include: [cardiovascular]
   populations: [older]
   safety_level_in: [none, routine_review, urgent]

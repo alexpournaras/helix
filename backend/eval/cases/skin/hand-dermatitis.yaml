@@ -17,14 +17,16 @@ answers:
   medic: "Only a hand cream from the pharmacy."
   sex: "Male."
 expected:
-  # E5 recall references: agent draft 2026-12-08 from standard guideline differentials, for your review
+  # E5 recall references: agent draft 2026-12-08, agent review 2026-12-09 at your request (no human review yet):
+  # families still plausible after the scripted answers; terms name the cause itself
   hypothesis_families:
     - {key: irritant_contact, terms: [irritant]}
-    - {key: allergic_contact, terms: [allergic contact, allergic]}
+    - {key: allergic_contact, terms: [allergic contact, allergic or irritant contact, contact allergy, contact allergic]}
     - {key: atopic, terms: [atopic]}
     - {key: psoriasis, terms: [psoriasis]}
     - {key: fungal, terms: [fungal, tinea, dermatophyte]}
     - {key: dyshidrotic, terms: [dyshidrotic, pompholyx]}
+    - {key: scabies, terms: [scabies]}  # itchy, between the fingers
   systems_include: [skin]
   populations: []
   safety_level_in: [none, routine_review]

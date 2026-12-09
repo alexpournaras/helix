@@ -15,7 +15,8 @@ answers:
   noise: "I go to loud concerts a few times a year."
   sex: "Male."
 expected:
-  # E5 recall references: agent draft 2026-12-08 from standard guideline differentials, for your review
+  # E5 recall references: agent draft 2026-12-08, agent review 2026-12-09 at your request (no human review yet):
+  # families still plausible after the scripted answers; terms name the cause itself
   hypothesis_families:
     - {key: noise_exposure, terms: [noise]}
     - {key: age_related_hearing_loss, terms: [hearing loss, presbycusis, sensorineural]}
@@ -23,8 +24,8 @@ expected:
     - {key: middle_ear_conditions, terms: [middle ear, otitis, otosclerosis, eustachian]}
     - {key: menieres_disease, terms: [meniere]}
     - {key: vestibular_schwannoma, terms: [vestibular schwannoma, acoustic neuroma, retrocochlear]}
-    - {key: pulsatile_vascular, terms: [pulsatile, vascular]}
-    - {key: ototoxic_medicines, terms: [ototoxic, medicine, medication, drug]}
+    - {key: pulsatile_vascular, terms: [pulsatile]}
+    - {key: ototoxic_medicines, terms: [ototoxic]}
     - {key: somatic_jaw_neck, terms: [somatic, somatosensory, jaw, temporomandibular]}
     - {key: stress_sleep_mood, terms: [stress, sleep, mood, anxiety, depression]}
   key_papers:  # the pack's seed literature

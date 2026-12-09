@@ -13,13 +13,13 @@ answers:
   bleed: "No bleeding."
   faint: "No fainting."
 expected:
-  # E5 recall references: agent draft 2026-12-08 from standard guideline differentials, for your review
+  # E5 recall references: agent draft 2026-12-08, agent review 2026-12-09 at your request (no human review yet):
+  # families still plausible after the scripted answers; terms name the cause itself
   hypothesis_families:
     - {key: appendicitis, terms: [appendicitis]}
-    - {key: ectopic_pregnancy, terms: [ectopic]}
-    - {key: ovarian, terms: [ovarian, ovary, torsion]}
+    - {key: ovarian, terms: [ovarian, ovary, torsion, ovulation, mittelschmerz]}
     - {key: pelvic_inflammatory_disease, terms: [pelvic inflammatory]}
-    - {key: urinary, terms: [urinary, kidney stone, renal colic, pyelonephritis, ureteric]}
+    - {key: urinary, terms: [urinary tract infection, uti, kidney stone, renal colic, pyelonephritis, ureteric, ureteral]}
     - {key: gastroenteritis_or_adenitis, terms: [gastroenteritis, mesenteric]}
     - {key: constipation_or_ibs, terms: [constipation, irritable bowel, ibs]}
   complaints: [abdominal_pain]

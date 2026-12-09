@@ -15,7 +15,8 @@ Day-by-day plan and the gate checklist: `docs/m1-week.md`. History and numbers a
   on the fresh runs *34
 - [ ] Facial numbness grounding: `grounding.select.v5` (treatment-only last) built; not exercised live 12-09, the
   search found no treatment SR this time and chose a neurosarcoidosis case report + SR (relevance 2) *34
-- [ ] E5 recall: you review the draft references (case `expected`); key claims; the knee case has no kept folder *30
+- [ ] E5 recall: references reviewed by the agent 12-09 at your request (40/51 families, 78%); key claims; the
+  knee case has no kept folder *30 *35
 - [ ] Case limits: a case over 2.4M and rounds 3+ not shown live yet (the 3M case ended at 2.23M) *31
 - [ ] 1C.3 `build_pack.py` live: tinnitus pack draft (two fixes 12-08; resumes from the cache) *4
 - [ ] Human checkpoint: you read the M1 reports (E3.4), then we fix *1
@@ -375,3 +376,12 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     this time: 12 candidates (other search hits than 12-07), one eligible (neurosarcoidosis case report + SR, relevance
     2), so select v5 had no treatment-only source to move. Quota: `build_pack.py` left 25 reservations (1.67M) held
     after a refusal; none had been sent; released, and calls now reserve after the limiter slot (decisions.md).
+35. 12-09 E5 references, agent review at your request (no human review): a family must still be plausible after
+    the scripted answers, and its terms must name the cause (a term in any description counts as covered, so
+    "medication", "allergic", "vascular", "neck" or "screen" matched everywhere). Removed: ectopic (negative
+    test), multiple sclerosis (normal MRI), pre-eclampsia and biliary (answered negative), medication overuse
+    (~8 days a month), protracted bacterial bronchitis (dry cough), reflux in the child, iliotibial band and meniscal
+    (anterior pain, no mechanical symptoms). Added: electrolytes (indapamide), scabies (finger webs), ovulation pain.
+    Same kept folders (heartburn and numbness: the v4 runs): 40/51 (78%). Real gaps left: dizziness (volume
+    depletion with 1 L a day, electrolytes, autonomic, anaemia), hand dermatitis (fungal, dyshidrotic), heartburn
+    (dyspepsia, peptic ulcer), PID, sleep in the headache case, anxiety in numbness.

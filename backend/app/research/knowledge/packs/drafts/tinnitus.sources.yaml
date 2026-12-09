@@ -1,0 +1,43 @@
+# New sources cited by the draft (merge into sources.yaml).
+sources:
+- id: pmid_38317449
+  title: 'Consensus Statements on the Definition, Classification, and Diagnostic Tests for Tinnitus: A Delphi Study Conducted
+    by the Korean Tinnitus Study Group. (2024)'
+  publisher: Journal of Korean medical science
+  url: https://pubmed.ncbi.nlm.nih.gov/38317449/
+  kind: review
+- id: pmid_39747584
+  title: 'ESR Essentials: diagnostic strategies in tinnitus-practice recommendations by the European Society of Head and Neck
+    Radiology. (2025)'
+  publisher: European radiology
+  url: https://pubmed.ncbi.nlm.nih.gov/39747584/
+  kind: guideline
+- id: pmid_40111327
+  title: 'Clinical Practice Guideline for Management of Tinnitus: Recommendations From the US VA/DOD Clinical Practice Guideline
+    Work Group. (2025)'
+  publisher: JAMA otolaryngology-- head & neck surgery
+  url: https://pubmed.ncbi.nlm.nih.gov/40111327/
+  kind: guideline
+- id: pmid_40441764
+  title: 'Pharmacotherapy options for the management of subjective tinnitus: a systematic review and network meta-analysis.
+    (2025)'
+  publisher: BMJ open
+  url: https://pubmed.ncbi.nlm.nih.gov/40441764/
+  kind: review
+- id: pmid_42409067
+  title: Clinical Practice Guideline for the Diagnosis and Management of Tinnitus in Korea. (2026)
+  publisher: Clinical and experimental otorhinolaryngology
+  url: https://pubmed.ncbi.nlm.nih.gov/42409067/
+  kind: guideline
+- id: pmid_42861423
+  title: 'Clinical Practice Guideline: Tinnitus Update. (2026)'
+  publisher: 'Otolaryngology--head and neck surgery : official journal of American Academy of Otolaryngology-Head and Neck
+    Surgery'
+  url: https://pubmed.ncbi.nlm.nih.gov/42861423/
+  kind: guideline
+- id: pmid_42861486
+  title: Executive Summary of the Clinical Practice Guideline on Tinnitus Update. (2026)
+  publisher: 'Otolaryngology--head and neck surgery : official journal of American Academy of Otolaryngology-Head and Neck
+    Surgery'
+  url: https://pubmed.ncbi.nlm.nih.gov/42861486/
+  kind: guideline

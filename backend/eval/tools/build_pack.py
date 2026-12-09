@@ -291,22 +291,34 @@ def check(built: Built, known: dict[str, loader.Source]) -> loader.Pack:
 SourceCheck = Callable[[list[dict], list[str]], Awaitable[dict]]
 
 
-async def live_source_check(sources: list[dict], pmids: list[str]) -> dict:
-    """{"sources": {id: {status, …}}, "papers": {pmid: {status, title}}}: every URL fetched, PMIDs via esummary."""
+PUBMED_URL = re.compile(r"^https?://pubmed\.ncbi\.nlm\.nih\.gov/(\d+)/?$")
+
+
+async def live_source_check(sources: list[dict], pmids: list[str], *, transport: Any = None) -> dict:
+    """{"sources": {id: {status, …}}, "papers": {pmid: {status, title}}}: every URL fetched, PMIDs via esummary.
+    A PubMed URL is checked through esummary too: the website answers 403 to automated fetches (12-09 live)."""
     import httpx
     from app.literature.sources.ncbi import eutil
     from eval.tools.check_sources import UA, _check_url
     out: dict = {"sources": {}, "papers": {}}
-    async with httpx.AsyncClient(timeout=40, follow_redirects=True, headers={"User-Agent": UA}) as client:
-        for s in sources:
-            out["sources"][s["id"]] = {"url": s["url"], **await _check_url(client, s["url"])}
-        if pmids:
-            data = (await eutil(client, "esummary.fcgi", {"db": "pubmed", "id": ",".join(pmids), "retmode": "json"})).json()
+    on_pubmed = {s["id"]: m.group(1) for s in sources if (m := PUBMED_URL.match(s.get("url") or ""))}
+    wanted = list(dict.fromkeys([*pmids, *on_pubmed.values()]))
+    async with httpx.AsyncClient(timeout=40, follow_redirects=True, headers={"User-Agent": UA},
+                                 transport=transport) as client:
+        summaries: dict[str, dict] = {}
+        if wanted:
+            data = (await eutil(client, "esummary.fcgi", {"db": "pubmed", "id": ",".join(wanted), "retmode": "json"})).json()
             result = data.get("result") or {}
-            for pmid in pmids:
+            for pmid in wanted:
                 rec = result.get(pmid) or {}
                 ok = isinstance(rec, dict) and rec.get("title") and "error" not in rec
-                out["papers"][pmid] = {"status": "ok" if ok else "missing", "title": (rec.get("title") or "")[:200]}
+                summaries[pmid] = {"status": "ok" if ok else "missing", "title": (rec.get("title") or "")[:200]}
+        for s in sources:
+            if s["id"] in on_pubmed:
+                out["sources"][s["id"]] = {"url": s["url"], "via": "esummary", **summaries[on_pubmed[s["id"]]]}
+            else:
+                out["sources"][s["id"]] = {"url": s["url"], **await _check_url(client, s["url"])}
+        out["papers"] = {pmid: summaries[pmid] for pmid in pmids}
     return out
 
 

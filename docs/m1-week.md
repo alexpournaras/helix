@@ -72,7 +72,8 @@ Live (~2.4M):
 - [x] Plan v3 check to planning (~100k each): `pregnancy.heartburn-pregnant`, `neurology.face-numbness-episodes`;
   pass: more hypotheses, pre-eclampsia and migraine aura / MS among them, recall up. v3 failed (3/6, 3/7); v4 the
   same day: numbness 5/7, heartburn 2/6 (pre-eclampsia is answered negative in that case) (progress *34)
-- [ ] `build_pack.py` for the tinnitus pack (started 12-08 evening on the leftover; resumes from the cache)
+- [x] `build_pack.py` for the tinnitus pack (started 12-08 evening on the leftover; resumes from the cache): draft
+  written 12-09 (291k), for your review (progress *36)
 
 Code:
 
@@ -119,7 +120,6 @@ Live (~2.4M):
 Live (~2.4M):
 
 - [ ] Two more full cases, 1M each (pregnancy `heartburn-pregnant`, skin `hand-dermatitis`): 4 systems of fresh claims
-- [ ] `build_pack.py` finishes on what is left (or moves to M2 if the quota runs out)
 
 Code: draw 60 fresh claims (≥ 3 systems), recall on the new folders, gate checklist below filled in.
 

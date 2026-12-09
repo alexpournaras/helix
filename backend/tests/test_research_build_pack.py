@@ -181,3 +181,32 @@ class BuildFlowTests(ResearchTestCase):
         self.assertIn("pmid_1001` ok", text)
         # Drafts never load as packs.
         self.assertEqual(sorted(loader.load_packs()), ["tinnitus"])
+
+
+class SourceCheckTests(ResearchTestCase):
+    async def test_pubmed_urls_are_checked_through_esummary_not_the_website(self):
+        # 12-09 live: pubmed.ncbi.nlm.nih.gov answers 403 to automated fetches, so all 7 real guideline sources of
+        # the tinnitus draft were listed as "did not resolve". A PubMed URL is now checked like a seed PMID.
+        import httpx
+        seen = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request.url.host)
+            if request.url.host == "pubmed.ncbi.nlm.nih.gov":
+                return httpx.Response(403, text="blocked")
+            if request.url.path.endswith("esummary.fcgi"):
+                ids = request.url.params["id"].split(",")
+                result = {i: {"title": f"Paper {i}"} for i in ids if i != "999"}
+                result.update({"999": {"error": "cannot get document summary"}} if "999" in ids else {})
+                return httpx.Response(200, json={"result": {"uids": ids, **result}})
+            return httpx.Response(200, text="<html><title>Guideline</title></html>",
+                                  headers={"content-type": "text/html"})
+
+        sources = [{"id": "pmid_101", "url": "https://pubmed.ncbi.nlm.nih.gov/101/"},
+                   {"id": "pmid_999", "url": "https://pubmed.ncbi.nlm.nih.gov/999/"},
+                   {"id": "nice", "url": "https://example.org/guidance"}]
+        out = await B.live_source_check(sources, ["202"], transport=httpx.MockTransport(handler))
+        self.assertEqual({k: v["status"] for k, v in out["sources"].items()},
+                         {"pmid_101": "ok", "pmid_999": "missing", "nice": "ok"})
+        self.assertEqual(out["papers"]["202"]["status"], "ok")
+        self.assertNotIn("pubmed.ncbi.nlm.nih.gov", seen)

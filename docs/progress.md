@@ -18,7 +18,7 @@ Day-by-day plan and the gate checklist: `docs/m1-week.md`. History and numbers a
 - [ ] E5 recall: references reviewed by the agent 12-09 at your request (40/51 families, 78%); key claims; the
   knee case has no kept folder *30 *35
 - [ ] Case limits: a case over 2.4M and rounds 3+ not shown live yet (the 3M case ended at 2.23M) *31
-- [ ] 1C.3 `build_pack.py` live: tinnitus pack draft (two fixes 12-08; resumes from the cache) *4
+- [ ] You (not an M1 gate line): review the tinnitus pack draft, `knowledge/packs/drafts/tinnitus.report.md` *36
 - [ ] Human checkpoint: you read the M1 reports (E3.4), then we fix *1
 
 ## Waiting for live runs
@@ -28,7 +28,6 @@ only. The order is decided day by day (`docs/m1-week.md`).
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| `build_pack.py` for the tinnitus pack draft (resumes across days; running 12-09) | ~2–3M (`dev_openai`) | 1C.3 |
 | Tinnitus full investigation with the hard kill | 1.4M | E2, E3.3, E3.4 |
 | Fresh full runs: cardiovascular, pregnancy, skin (also confirm plan v4) | 1M each | E3.3, E3.4, planning v4 |
 
@@ -135,6 +134,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 - [x] Reading over target in the 3M case: not an overspend (round 1 under its target; `over_targets` counts both rounds) *33
 - [x] Quota: reserve after the limiter slot (a queued call holds nothing); 1.67M of never-sent reservations released *34
 - [x] E5 references reviewed by the agent (at your request): 40/51 (78%) *35
+- [x] 1C.3 `build_pack.py` live: tinnitus draft built (8 red flags, 11 etiologies, 7 sources, all resolve) *36
 
 ### Live runs done
 | Date | Run | Tokens | Result |
@@ -178,6 +178,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-07/08 | `digestive.abdominal-pain-pregnancy-unknown`, 3M, day 2 from `reading` | 800k + 1.43M | `findings`, full report, 2 rounds, 23 papers; read over target *31 |
 | 12-09 | Heartburn in pregnancy and facial numbness to planning (plan v3, then v4 on the same folders) | 83k + 108k, plan 16–30k each run | v3 3/6, 3/7; v4 2/6, 5/7 *34 |
 | 12-09 | `build_pack.py` tinnitus, resumed | ~0.5M before a quota refusal | 25 reservations (1.67M) left held, never sent: released; reserve after the limiter slot *34 |
+| 12-09 | `build_pack.py` tinnitus, resumed again; then a rerun from the cache | 291k + 0 | draft written; sources checked through esummary *36 |
 
 ## Notes
 
@@ -391,3 +392,10 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     Same kept folders (heartburn and numbness: the v4 runs): 40/51 (78%). Real gaps left: dizziness (volume
     depletion with 1 L a day, electrolytes, autonomic, anaemia), hand dermatitis (fungal, dyshidrotic), heartburn
     (dyspepsia, peptic ulcer), PID, sleep in the headache case, anxiety in numbness.
+36. 12-09 `build_pack.py` tinnitus (`dev_openai`, kept `...helix-pack-tinnitus-xwgum3w7`): grounding 7 papers, 105
+    verified or partial items; draft 8 red flags, 11 etiologies, 7 history questions, 19 evaluations, 10 management
+    topics; 4 entries dropped as duplicate ids. The first pack_draft call was lost (booked 75k). The website
+    pubmed.ncbi.nlm.nih.gov answers 403 to automated fetches, so all 7 sources first showed "did not resolve";
+    PubMed URLs are now checked through esummary (test), and the rerun from the cache (0 tokens) shows all ok. First
+    look: the draft's etiologies are partly categories ("subjective non-pulsatile tinnitus") rather than causes, and
+    the evaluations are fine-grained (19); the review decides what, if anything, is merged.

@@ -1,0 +1,758 @@
+# DRAFT pack: tinnitus (build_pack.py, 2026-12-09). Unreviewed: see tinnitus.report.md.
+# Not loaded by the app. A human reviews it, merges it into knowledge/packs/ and sources.yaml,
+# runs eval/tools/check_sources.py and records the review (Part G.6).
+version: 1
+complaint: tinnitus
+mesh:
+- D014012
+review:
+  status: unreviewed
+  reviewers: []
+  date: null
+  notes: Drafted by build_pack.py from verified guideline items. Needs clinician review.
+built_by: 'build_pack.py 2026-12-09: grounding (7 papers) + gpt-5.4-mini@high'
+red_flags:
+- id: tinnitus.self_harm_risk
+  area: mental_health
+  level: emergency
+  population: all
+  title: Bothersome tinnitus with self-harm risk
+  fires:
+    all:
+    - text:
+      - tinnitus
+      - ringing\s+in\s+my\s+ears
+      - buzzing\s+in\s+my\s+ears
+      - ear\s+ringing
+      - ear\s+buzzing
+      - noise\s+in\s+my\s+ears
+      - pulsing\s+sound\s+in\s+my\s+ear
+      - heartbeat\s+sound\s+in\s+my\s+ear
+    - mention:
+      - thoughts\s+of\s+self\-harm
+  unknown: self_harm_risk
+  rule_out_question: Have you had thoughts of harming yourself?
+  crisis: false
+  sources:
+  - pmid_42861486
+  - pmid_42861423
+  examples:
+    fires:
+    - text: I have tinnitus and thoughts of self-harm.
+      facts: {}
+    no_fire:
+    - text: I have tinnitus but no thoughts of self-harm.
+      facts: {}
+    unknown:
+    - text: I have tinnitus.
+      facts: {}
+  notes: ''
+- id: tinnitus.pulsatile_tinnitus
+  area: ent
+  level: urgent
+  population: all
+  title: Pulsatile tinnitus
+  fires:
+    all:
+    - text:
+      - tinnitus
+      - ringing\s+in\s+my\s+ears
+      - buzzing\s+in\s+my\s+ears
+      - ear\s+ringing
+      - ear\s+buzzing
+      - noise\s+in\s+my\s+ears
+      - pulsing\s+sound\s+in\s+my\s+ear
+      - heartbeat\s+sound\s+in\s+my\s+ear
+    - mention:
+      - rhythmic
+      - in\s+time\s+with\s+my\s+pulse
+      - pulse\-synchronous
+      - objective\s+tinnitus
+  unknown: pulsatile_quality
+  rule_out_question: Is the sound rhythmic or in time with your pulse?
+  crisis: false
+  sources:
+  - pmid_42861486
+  - pmid_42409067
+  - pmid_39747584
+  - pmid_40441764
+  - pmid_38317449
+  examples:
+    fires:
+    - text: I have tinnitus and the sound is rhythmic.
+      facts: {}
+    - text: I have tinnitus and it is in time with my pulse.
+      facts: {}
+    - text: I have tinnitus and it is pulse-synchronous.
+      facts: {}
+    no_fire:
+    - text: I have tinnitus but it is not rhythmic.
+      facts: {}
+    - text: I have tinnitus but it is not in time with my pulse.
+      facts: {}
+    unknown:
+    - text: I have tinnitus.
+      facts: {}
+  notes: ''
+- id: tinnitus.pulsatile_ear_findings
+  area: ent
+  level: urgent
+  population: all
+  title: Pulsatile tinnitus with retrotympanic mass or conductive hearing loss
+  fires:
+    all:
+    - text:
+      - tinnitus
+      - ringing\s+in\s+my\s+ears
+      - buzzing\s+in\s+my\s+ears
+      - ear\s+ringing
+      - ear\s+buzzing
+      - noise\s+in\s+my\s+ears
+      - pulsing\s+sound\s+in\s+my\s+ear
+      - heartbeat\s+sound\s+in\s+my\s+ear
+    - mention:
+      - retrotympanic\s+mass
+      - mass\s+behind\s+the\s+eardrum
+      - conductive\s+hearing\s+loss
+  unknown: retrotympanic_mass_or_conductive_hearing_loss
+  rule_out_question: Have you been told you have a mass behind the eardrum or conductive hearing loss?
+  crisis: false
+  sources:
+  - pmid_39747584
+  examples:
+    fires:
+    - text: I have tinnitus and a retrotympanic mass was seen.
+      facts: {}
+    - text: I have tinnitus and conductive hearing loss.
+      facts: {}
+    no_fire:
+    - text: I have tinnitus but no mass behind the eardrum.
+      facts: {}
+    - text: I have tinnitus but no conductive hearing loss.
+      facts: {}
+    unknown:
+    - text: I have tinnitus.
+      facts: {}
+  notes: ''
+- id: tinnitus.non_pulsatile_unilateral_or_asymmetric
+  area: ent
+  level: urgent
+  population: all
+  title: Non-pulsatile tinnitus that is unilateral or asymmetric
+  fires:
+    all:
+    - text:
+      - tinnitus
+      - ringing\s+in\s+my\s+ears
+      - buzzing\s+in\s+my\s+ears
+      - ear\s+ringing
+      - ear\s+buzzing
+      - noise\s+in\s+my\s+ears
+      - pulsing\s+sound\s+in\s+my\s+ear
+      - heartbeat\s+sound\s+in\s+my\s+ear
+    - mention:
+      - one\-sided
+      - different\s+on\s+each\s+side
+      - unilateral
+      - asymmetric
+  unknown: laterality
+  rule_out_question: Is the tinnitus only on one side or different on each side?
+  crisis: false
+  sources:
+  - pmid_39747584
+  examples:
+    fires:
+    - text: I have tinnitus and it is one-sided.
+      facts: {}
+    - text: I have tinnitus and it is different on each side.
+      facts: {}
+    no_fire:
+    - text: I have tinnitus but it is not one-sided.
+      facts: {}
+    - text: I have tinnitus but it is not different on each side.
+      facts: {}
+    unknown:
+    - text: I have tinnitus.
+      facts: {}
+  notes: ''
+- id: tinnitus.non_pulsatile_focal_neurologic_abnormalities
+  area: brain_nerves
+  level: urgent
+  population: all
+  title: Non-pulsatile tinnitus with focal neurologic abnormalities
+  fires:
+    all:
+    - text:
+      - tinnitus
+      - ringing\s+in\s+my\s+ears
+      - buzzing\s+in\s+my\s+ears
+      - ear\s+ringing
+      - ear\s+buzzing
+      - noise\s+in\s+my\s+ears
+      - pulsing\s+sound\s+in\s+my\s+ear
+      - heartbeat\s+sound\s+in\s+my\s+ear
+    - mention:
+      - focal\s+neurologic\s+symptoms
+      - focal\s+neurologic\s+abnormalities
+  unknown: neurologic_symptoms
+  rule_out_question: Do you have any focal neurologic symptoms?
+  crisis: false
+  sources:
+  - pmid_39747584
+  examples:
+    fires:
+    - text: I have tinnitus and focal neurologic symptoms.
+      facts: {}
+    - text: I have tinnitus and focal neurologic abnormalities.
+      facts: {}
+    no_fire:
+    - text: I have tinnitus but no focal neurologic symptoms.
+      facts: {}
+    unknown:
+    - text: I have tinnitus.
+      facts: {}
+  notes: ''
+- id: tinnitus.non_pulsatile_asymmetric_hearing_loss
+  area: ent
+  level: urgent
+  population: all
+  title: Non-pulsatile tinnitus with asymmetric hearing loss
+  fires:
+    all:
+    - text:
+      - tinnitus
+      - ringing\s+in\s+my\s+ears
+      - buzzing\s+in\s+my\s+ears
+      - ear\s+ringing
+      - ear\s+buzzing
+      - noise\s+in\s+my\s+ears
+      - pulsing\s+sound\s+in\s+my\s+ear
+      - heartbeat\s+sound\s+in\s+my\s+ear
+    - mention:
+      - asymmetric\s+hearing\s+loss
+      - worse\s+on\s+one\s+side
+  unknown: hearing_asymmetry
+  rule_out_question: Has your hearing loss been worse on one side?
+  crisis: false
+  sources:
+  - pmid_39747584
+  - pmid_42409067
+  examples:
+    fires:
+    - text: I have tinnitus and asymmetric hearing loss.
+      facts: {}
+    - text: I have tinnitus and my hearing loss is worse on one side.
+      facts: {}
+    no_fire:
+    - text: I have tinnitus but no asymmetric hearing loss.
+      facts: {}
+    - text: I have tinnitus but my hearing loss is not worse on one side.
+      facts: {}
+    unknown:
+    - text: I have tinnitus.
+      facts: {}
+  notes: ''
+- id: tinnitus.asymmetric_hearing_loss
+  area: ent
+  level: routine_review
+  population: all
+  title: Asymmetric hearing loss
+  fires:
+    all:
+    - text:
+      - tinnitus
+      - ringing\s+in\s+my\s+ears
+      - buzzing\s+in\s+my\s+ears
+      - ear\s+ringing
+      - ear\s+buzzing
+      - noise\s+in\s+my\s+ears
+      - pulsing\s+sound\s+in\s+my\s+ear
+      - heartbeat\s+sound\s+in\s+my\s+ear
+    - mention:
+      - hearing\s+worse\s+in\s+one\s+ear
+      - worse\s+in\s+one\s+ear
+      - asymmetric\s+hearing\s+loss
+  unknown: hearing_asymmetry
+  rule_out_question: Is your hearing worse in one ear than the other?
+  crisis: false
+  sources:
+  - pmid_42409067
+  examples:
+    fires:
+    - text: I have tinnitus and my hearing is worse in one ear.
+      facts: {}
+    - text: I have tinnitus and I have asymmetric hearing loss.
+      facts: {}
+    no_fire:
+    - text: I have tinnitus but my hearing is not worse in one ear.
+      facts: {}
+    - text: I have tinnitus without asymmetric hearing loss.
+      facts: {}
+    unknown:
+    - text: I have tinnitus.
+      facts: {}
+  notes: ''
+- id: tinnitus.pulsatile_quality
+  area: ent
+  level: routine_review
+  population: all
+  title: Tinnitus with pulsatile quality
+  fires:
+    all:
+    - text:
+      - tinnitus
+      - ringing\s+in\s+my\s+ears
+      - buzzing\s+in\s+my\s+ears
+      - ear\s+ringing
+      - ear\s+buzzing
+      - noise\s+in\s+my\s+ears
+      - pulsing\s+sound\s+in\s+my\s+ear
+      - heartbeat\s+sound\s+in\s+my\s+ear
+    - mention:
+      - pulsating\s+with\s+my\s+heartbeat
+      - heartbeat\s+sound
+      - pulsatile\s+quality
+  unknown: pulsatile_quality
+  rule_out_question: Is the sound pulsating with your heartbeat?
+  crisis: false
+  sources:
+  - pmid_42409067
+  examples:
+    fires:
+    - text: I have tinnitus and it is pulsating with my heartbeat.
+      facts: {}
+    - text: I have tinnitus and I hear a heartbeat sound.
+      facts: {}
+    no_fire:
+    - text: I have tinnitus but it is not pulsating with my heartbeat.
+      facts: {}
+    - text: I have tinnitus without a heartbeat sound.
+      facts: {}
+    unknown:
+    - text: I have tinnitus.
+      facts: {}
+  notes: ''
+etiologies:
+- id: subjective_tinnitus
+  name: Subjective non-pulsatile tinnitus
+  key_features:
+  - No identifiable external sound source
+  - Constant or intermittent sound
+  - Ringing or buzzing sound in the absence of a corresponding auditory source
+  - Common in adults
+  discriminating_questions:
+  - Is the sound constant or intermittent?
+  - Is there no identifiable external sound source?
+  typical_evaluations:
+  - Targeted history and physical examination
+  - Pure-tone audiometry
+  - Tinnitus severity questionnaire such as the THI or TQ
+  red_flag: false
+  sources:
+  - pmid_40441764
+  - pmid_38317449
+  - pmid_42861486
+  - pmid_42861423
+- id: objective_or_pulse_synchronous_tinnitus
+  name: Objective or pulse-synchronous tinnitus
+  key_features:
+  - Classified by the presence of pulsative perception
+  - Sound matches the pulse
+  - Vascular origin expected
+  - Examples include hypertension, dehiscence, diverticulum, fistula, tumor, aneurysm, and stenosis
+  discriminating_questions:
+  - Does the sound match your pulse?
+  - Is it rhythmic or in time with your pulse?
+  typical_evaluations:
+  - Imaging for pulsatile tinnitus
+  - CT or MRI with arterial and venous imaging
+  - Temporal bone CT when a retrotympanic mass or conductive hearing loss is present
+  - Additional cross-sectional imaging if the first study does not reveal the suspected cause
+  red_flag: true
+  sources:
+  - pmid_40441764
+  - pmid_38317449
+  - pmid_42861486
+  - pmid_42409067
+  - pmid_39747584
+- id: age_noise_ototoxic_trauma_tinnitus
+  name: Ageing, noise, ototoxic drug, or trauma-related tinnitus
+  key_features:
+  - Possible contributing factors include ageing, noise, ototoxic drugs, or head and neck trauma
+  discriminating_questions:
+  - Have you had any head or neck injury?
+  typical_evaluations:
+  - Targeted history and physical examination
+  red_flag: false
+  sources:
+  - pmid_40441764
+  - pmid_42861486
+  - pmid_42861423
+- id: tinnitus_with_hearing_disorders
+  name: Tinnitus with hearing disorders
+  key_features:
+  - Sensorineural hearing loss
+  - Vestibular schwannoma
+  - Meniere's disease
+  - Otosclerosis
+  - Tinnitus can be associated with this hearing disorder
+  discriminating_questions:
+  - Is your hearing worse in one ear than the other?
+  - Is the tinnitus unilateral or asymmetric?
+  typical_evaluations:
+  - Comprehensive audiological evaluation
+  - Pure-tone audiometry
+  - MRI when tinnitus is unilateral or asymmetric, or when hearing loss is asymmetric
+  red_flag: false
+  sources:
+  - pmid_38317449
+  - pmid_42861486
+  - pmid_42409067
+  - pmid_39747584
+  - pmid_42861423
+- id: non_auditory_pathway_dysfunction
+  name: Non-auditory pathway dysfunction
+  key_features:
+  - Tinnitus may result from non-auditory pathway dysfunction
+  discriminating_questions: []
+  typical_evaluations:
+  - Targeted history and physical examination
+  - Questionnaire for associated symptoms
+  red_flag: false
+  sources:
+  - pmid_38317449
+  - pmid_42861486
+  - pmid_42861423
+- id: eustachian_tube_dysfunction
+  name: Eustachian tube dysfunction
+  key_features:
+  - Middle ear disease
+  discriminating_questions: []
+  typical_evaluations:
+  - Otoendoscopic examination and head and neck inspection
+  red_flag: false
+  sources:
+  - pmid_42861486
+  - pmid_38317449
+- id: myoclonus
+  name: Myoclonus
+  key_features:
+  - Nonauditory cause of tinnitus
+  - May underlie pulse-asynchronous pulsatile tinnitus
+  - Palatal or middle ear myoclonus
+  discriminating_questions: []
+  typical_evaluations:
+  - Otoendoscopic examination and head and neck inspection
+  red_flag: false
+  sources:
+  - pmid_42861486
+  - pmid_38317449
+- id: vascular_anomalies_tinnitus
+  name: Vascular anomalies
+  key_features:
+  - Nonauditory cause of tinnitus
+  discriminating_questions: []
+  typical_evaluations:
+  - CT or MRI with arterial and venous imaging
+  red_flag: false
+  sources:
+  - pmid_42861486
+  - pmid_39747584
+- id: intracranial_hypertension_tinnitus
+  name: Intracranial hypertension
+  key_features:
+  - Nonauditory cause of tinnitus
+  discriminating_questions: []
+  typical_evaluations: []
+  red_flag: false
+  sources:
+  - pmid_42861486
+- id: retrocochlear_disease
+  name: Retrocochlear disease
+  key_features:
+  - Unilateral non-pulsatile tinnitus
+  - MRI used to rule it out
+  discriminating_questions:
+  - Is the tinnitus only on one side or different on each side?
+  - Is your hearing worse in one ear than the other?
+  typical_evaluations:
+  - MRI
+  red_flag: false
+  sources:
+  - pmid_39747584
+  - pmid_42409067
+- id: dural_av_malformation
+  name: Dural arteriovenous malformation
+  key_features:
+  - Objective pulsatile tinnitus
+  - Significant pathology to exclude
+  - May need additional cross-sectional imaging
+  discriminating_questions:
+  - Is the sound objective pulsatile tinnitus?
+  typical_evaluations:
+  - Additional cross-sectional imaging
+  - CT or MRI with arterial and venous imaging
+  red_flag: true
+  sources:
+  - pmid_39747584
+history_checklist:
+- id: sound_quality_location
+  attribute: sound_quality_location
+  priority: high
+  question: How would you describe the sound and where do you hear it?
+  sources:
+  - pmid_38317449
+- id: sound_pattern
+  attribute: sound_pattern
+  priority: medium
+  question: Is it constant or intermittent?
+  sources:
+  - pmid_38317449
+- id: laterality_and_symmetry
+  attribute: laterality_and_symmetry
+  priority: high
+  question: Is the tinnitus in one ear only, or is it different between the two ears?
+  sources:
+  - pmid_39747584
+- id: associated_hearing_or_neurologic_symptoms
+  attribute: associated_hearing_or_neurologic_symptoms
+  priority: high
+  question: Have you noticed hearing loss that is different between ears, or any focal neurologic symptoms?
+  sources:
+  - pmid_39747584
+- id: head_or_neck_trauma
+  attribute: head_or_neck_trauma
+  priority: medium
+  question: Have you had any head or neck injury?
+  sources:
+  - pmid_40441764
+- id: mood_symptoms
+  attribute: mood_symptoms
+  priority: medium
+  question: Have you had anxiety or depression with the tinnitus?
+  sources:
+  - pmid_38317449
+- id: bothersome_impact
+  attribute: bothersome_impact
+  priority: high
+  question: How much does the tinnitus bother you?
+  sources:
+  - pmid_42861486
+  - pmid_42861423
+  - pmid_42409067
+evaluations:
+- id: targeted_history_physical_exam
+  test: Targeted history and physical examination
+  indication: Initial evaluation of tinnitus; characteristics guide the diagnostic strategy.
+  sources:
+  - pmid_42861486
+  - pmid_42861423
+  - pmid_39747584
+- id: comprehensive_audiological_evaluation
+  test: Comprehensive audiological evaluation
+  indication: In patients with tinnitus.
+  sources:
+  - pmid_42861486
+  - pmid_42861423
+- id: pure_tone_audiometry
+  test: Pure-tone audiometry
+  indication: Diagnostic test for tinnitus.
+  sources:
+  - pmid_38317449
+- id: tinnitus_severity_questionnaire
+  test: Tinnitus severity questionnaire such as the THI or TQ
+  indication: To quantify tinnitus severity; the THI was the most commonly used measure.
+  sources:
+  - pmid_40441764
+  - pmid_38317449
+- id: annoyance_and_loudness_scales
+  test: Annoyance and loudness rating scales
+  indication: To measure tinnitus annoyance and loudness.
+  sources:
+  - pmid_40441764
+- id: associated_symptom_questionnaire
+  test: Questionnaire for associated symptoms
+  indication: Listed as a possible diagnostic test for tinnitus.
+  sources:
+  - pmid_38317449
+- id: high_frequency_pure_tone_audiometry
+  test: High-frequency pure-tone audiometry
+  indication: Listed as a possible diagnostic test for tinnitus.
+  sources:
+  - pmid_38317449
+- id: otoacoustic_emission
+  test: Otoacoustic emission
+  indication: Listed as a possible diagnostic test for tinnitus.
+  sources:
+  - pmid_38317449
+- id: otoendoscopy_head_neck_inspection
+  test: Otoendoscopic examination and head and neck inspection
+  indication: Listed as possible diagnostic tests for tinnitus.
+  sources:
+  - pmid_38317449
+- id: auditory_steady_state_response
+  test: Auditory steady-state response
+  indication: Listed as a possible diagnostic test for tinnitus.
+  sources:
+  - pmid_38317449
+- id: neuroradiologic_imaging
+  test: Neuroradiologic imaging
+  indication: Not routine for tinnitus; only when specific concerning features are present.
+  sources:
+  - pmid_42861486
+  - pmid_42861423
+- id: imaging_for_pulsatile_tinnitus
+  test: Imaging for pulsatile tinnitus
+  indication: Required in all patients with pulsatile tinnitus; imaging is also recommended for asymmetric hearing loss.
+  sources:
+  - pmid_39747584
+  - pmid_42409067
+- id: ct_mri_arterial_venous_imaging
+  test: CT or MRI with arterial and venous imaging
+  indication: Most patients with pulsatile tinnitus.
+  sources:
+  - pmid_39747584
+- id: temporal_bone_ct
+  test: Temporal bone CT
+  indication: Initial imaging strategy for pulsatile tinnitus with a retrotympanic mass or conductive hearing loss.
+  sources:
+  - pmid_39747584
+- id: mri_for_non_pulsatile_tinnitus
+  test: MRI
+  indication: For non-pulsatile tinnitus that is unilateral or asymmetric, or associated with focal neurologic abnormalities
+    or asymmetric hearing loss; used to rule out retrocochlear disease.
+  sources:
+  - pmid_39747584
+- id: additional_cross_sectional_imaging
+  test: Additional cross-sectional imaging
+  indication: If the first imaging study does not reveal the suspected cause of objective pulsatile tinnitus.
+  sources:
+  - pmid_39747584
+- id: conventional_angiography
+  test: Conventional angiography
+  indication: Rarely indicated in pulsatile tinnitus workup.
+  sources:
+  - pmid_39747584
+- id: cochlear_implant_evaluation
+  test: Cochlear implant evaluation
+  indication: Persistent, bothersome tinnitus when audiologic criteria for referral are met.
+  sources:
+  - pmid_42861423
+  - pmid_42861486
+- id: biomarkers_no_reliable
+  test: Biomarkers for sensory or emotional factors
+  indication: No reliable biomarkers were identified for tinnitus.
+  sources:
+  - pmid_38317449
+management_topics:
+- id: education_self_management
+  topic: Education and self-management
+  context: Discuss the natural history, effects, management strategies, self-management, and care options for tinnitus.
+  sources:
+  - pmid_42861486
+  - pmid_42861423
+  - pmid_40111327
+- id: treatment_selection_distress
+  topic: Treatment selection based on distress and quality of life
+  context: Clinically significant or bothersome tinnitus with distress should guide treatment choice, and the goal is to reduce
+    distress and improve functional outcomes.
+  sources:
+  - pmid_38317449
+  - pmid_42409067
+- id: outcome_monitoring
+  topic: Assess treatment outcomes
+  context: Assess and document the effects of interventions in persistent, bothersome tinnitus.
+  sources:
+  - pmid_42861486
+  - pmid_42861423
+  - pmid_40111327
+- id: hearing_aid_evaluation
+  topic: Hearing aid evaluation
+  context: Recommended for patients with hearing difficulties and persistent, bothersome tinnitus.
+  sources:
+  - pmid_42861486
+  - pmid_42861423
+- id: cbt_and_trt
+  topic: Cognitive behavioral therapy and tinnitus retraining therapy
+  context: CBT is recommended, and TRT is conditionally recommended, for persistent, bothersome tinnitus.
+  sources:
+  - pmid_42861486
+  - pmid_42861423
+  - pmid_42409067
+- id: sound_enrichment_bimodal_neuromodulation
+  topic: Sound enrichment and bimodal neuromodulation
+  context: May be recommended or offered for persistent, bothersome tinnitus.
+  sources:
+  - pmid_42861486
+  - pmid_42861423
+- id: adjunctive_neuromodulation
+  topic: Adjunctive neuromodulation
+  context: Some guidance discusses neuromodulation with tDCS or rTMS as an adjunctive treatment.
+  sources:
+  - pmid_42409067
+- id: avoid_unproven_medications_supplements
+  topic: Avoid unproven medications and supplements
+  context: No universally recognized effective medication is established; antidepressants, anticonvulsants, anxiolytics, intratympanic
+    medications, dietary supplements, and routine zinc or vitamin supplementation are not routinely recommended as primary
+    treatment.
+  sources:
+  - pmid_40441764
+  - pmid_42861486
+  - pmid_42861423
+  - pmid_42409067
+- id: rtms_not_recommended
+  topic: Repetitive transcranial magnetic stimulation
+  context: Not recommended for treatment of persistent, bothersome tinnitus.
+  sources:
+  - pmid_42861486
+  - pmid_42861423
+- id: antioxidant_supplements_gaba_agonists
+  topic: Antioxidant supplements and GABA agonists
+  context: Some reviews describe Ginkgo biloba, vitamins, and acamprosate as promising for subjective tinnitus, but evidence
+    is limited and Ginkgo biloba may increase bleeding risk.
+  sources:
+  - pmid_40441764
+  - pmid_42409067
+vocabulary:
+  mesh_terms:
+  - Tinnitus
+  synonyms:
+  - ringing in my ears
+  - buzzing in my ears
+  - ear ringing
+  - ear buzzing
+  - noise in my ears
+  - pulsing sound in my ear
+  - heartbeat sound in my ear
+seed_literature:
+- pmid: '40441764'
+  doi: null
+  kind: systematic_review
+  title: 'Pharmacotherapy options for the management of subjective tinnitus: a systematic review and network meta-analysis.'
+- pmid: '38317449'
+  doi: null
+  kind: systematic_review
+  title: 'Consensus Statements on the Definition, Classification, and Diagnostic Tests for Tinnitus: A Delphi Study Conducted
+    by the Korean Tinnitus Study Group.'
+- pmid: '42861486'
+  doi: null
+  kind: guideline
+  title: Executive Summary of the Clinical Practice Guideline on Tinnitus Update.
+- pmid: '39747584'
+  doi: null
+  kind: guideline
+  title: 'ESR Essentials: diagnostic strategies in tinnitus-practice recommendations by the European Society of Head and Neck
+    Radiology.'
+- pmid: '42861423'
+  doi: null
+  kind: guideline
+  title: 'Clinical Practice Guideline: Tinnitus Update.'
+- pmid: '42409067'
+  doi: null
+  kind: guideline
+  title: Clinical Practice Guideline for the Diagnosis and Management of Tinnitus in Korea.
+- pmid: '40111327'
+  doi: null
+  kind: guideline
+  title: 'Clinical Practice Guideline for Management of Tinnitus: Recommendations From the US VA/DOD Clinical Practice Guideline
+    Work Group.'

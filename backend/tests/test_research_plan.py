@@ -326,9 +326,15 @@ class CheckTests(PlanBase):
         # (no pre-eclampsia, no migraine aura or multiple sclerosis); v3 asks for the clinician's differential too.
         from app.research import llm
         from app.research.steps import plan as P
-        self.assertEqual((P.GENERATE_VERSION, P.CONSOLIDATE_VERSION), ("plan.generate.v3", "plan.consolidate.v3"))
+        self.assertEqual((P.GENERATE_VERSION, P.CONSOLIDATE_VERSION), ("plan.generate.v4", "plan.consolidate.v3"))
         self.assertIn("not the whole differential", llm.prompt(P.GENERATE_VERSION))
         self.assertIn("starting or changing", llm.prompt(P.GENERATE_VERSION))
+        # v4, 12-09 live: v3 still missed pre-eclampsia and migraine aura or MS; numbness spent 4 of 8 slots on the
+        # secondary sleep complaint and 2 on rare causes from one weak grounding source.
+        gen = llm.prompt(P.GENERATE_VERSION)
+        self.assertIn("chief complaint first", gen)
+        self.assertIn("serious cause to rule out belongs in the plan", gen)
+        self.assertNotIn("don't pad with causes the brief gives no reason for", gen)
         self.assertIn("own proposal", llm.prompt(P.CONSOLIDATE_VERSION))
 
     def test_every_feature_explained_or_uncovered(self):

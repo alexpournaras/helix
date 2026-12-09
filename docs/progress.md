@@ -11,8 +11,10 @@ Day-by-day plan and the gate checklist: `docs/m1-week.md`. History and numbers a
 - [ ] 1H M1 gate (E5): every line of the checklist in `docs/m1-week.md` *6 *25
 - [ ] E3.3 blinded review on 60 fresh claims (after `read.claims.v4`); the first set was 32/40 faithful (80%) *32
 - [ ] E2 on the tinnitus run (Thu): hypothesis families covered, hard kill resumes (`--resume-stage recover`) *30
-- [ ] Planning v3 (`plan.generate.v3`): live check to planning on heartburn in pregnancy and facial numbness *30
-- [ ] Facial numbness grounding: the chosen SR is about treating trigeminal neuralgia, not the differential *28
+- [ ] Planning v4 (`plan.generate.v4`): checked live to planning 12-09 (numbness 3/7 → 5/7, heartburn 2/6); confirm
+  on the fresh runs *34
+- [ ] Facial numbness grounding: `grounding.select.v5` (treatment-only last) built; not exercised live 12-09, the
+  search found no treatment SR this time and chose a neurosarcoidosis case report + SR (relevance 2) *34
 - [ ] E5 recall: you review the draft references (case `expected`); key claims; the knee case has no kept folder *30
 - [ ] Case limits: a case over 2.4M and rounds 3+ not shown live yet (the 3M case ended at 2.23M) *31
 - [ ] 1C.3 `build_pack.py` live: tinnitus pack draft (two fixes 12-08; resumes from the cache) *4
@@ -360,3 +362,16 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     misread a table (denominator; "only in EMT"); R024 renamed a non-coronary chest CT as cardiac CT; R022 gave a
     narrower population. All 8 were `supported` by the verifier. The 60 drawn claims come from the old folders, so
     the last 20 grades measure the old prompts; passing E3.3 needs claims from runs with `read.claims.v4`.
+33. 12-09 reading in the 3M case (kept `...8w_1xtey`): read + verify + reread were 685k in round 1 (13 papers;
+    read 428k, verify 203k, 2 rereads 54k) and 483k in round 2 (9 papers; 279k, 149k, 55k), about 53k a paper in
+    both rounds. Round 1 stayed under the 845k read target; round 2 was paid from the pool as designed. The
+    "over target" comes from `budgets.over_targets`, which compares the whole case's read tokens with the round-1
+    target (backlog). The read task estimate (80k) is above the ~53k a paper actually costs.
+34. 12-09 planning live (to planning only, kept `...heartburn-pregnant-w4iusrar`, `...face-numbness-episodes-b7g1wqg6`):
+    intake + grounding 83k and 108k, plan 16k-30k each. v3: heartburn 6 hypotheses, families 3/6; numbness 8, 3/7
+    (4 slots on sleep, 2 rare causes from the one grounding source). v4: numbness 5/7 (missed multiple sclerosis,
+    anxiety/hyperventilation), heartburn 2/6 with 5 hypotheses (missed dyspepsia, peptic ulcer; pre-eclampsia and
+    biliary are answered negative by the case's scripted answers: the draft references to review). Numbness grounding
+    this time: 12 candidates (other search hits than 12-07), one eligible (neurosarcoidosis case report + SR, relevance
+    2), so select v5 had no treatment-only source to move. Quota: `build_pack.py` left 25 reservations (1.67M) held
+    after a refusal; none had been sent; released, and calls now reserve after the limiter slot (decisions.md).

@@ -298,6 +298,21 @@ class QueryAndSelectionTests(GroundingBase):
             c.article.pmcid, c.article.open_access = f"PMC{c.rank}", True
         chosen, _ = G.select(full, G._cfg({"grounding": {"max_sources_per_complaint": 2}}))
         self.assertEqual([c.local_id for c in chosen], ["P23", "P21"])  # full text never beats relevance
+        # select.v5, 12-07 live (facial numbness): the chosen SR was about treating trigeminal neuralgia; grounding
+        # needs the differential, so a treatment-only source comes after one on evaluation, within the same relevance.
+        treat = [cand(31, "systematic_review", rel=3, year=2025), cand(32, "guideline", rel=3, year=2018),
+                 cand(33, "systematic_review", rel=2, year=2024)]
+        treat[0].article.title = "Treatment of trigeminal neuralgia: a systematic review"
+        treat[0].article.pmcid, treat[0].article.open_access = "PMC31", True
+        treat[1].article.title = "Facial numbness: diagnosis and management guideline"
+        treat[2].article.title = "Evaluation of facial sensory loss"
+        chosen, _ = G.select(treat, G._cfg({"grounding": {"max_sources_per_complaint": 2}}))
+        self.assertEqual([c.local_id for c in chosen], ["P32", "P31"])  # treatment-only last, never below relevance 2
+        self.assertTrue(G.treatment_only(treat[0].article))
+        self.assertFalse(G.treatment_only(treat[1].article))  # "diagnosis and management" covers evaluation
+        self.assertFalse(G.treatment_only(art(40)))
+        self.assertTrue(G.treatment_only(art(41, title="Pain outcomes and safety in trigeminal neuralgia")))  # the 12-07 SR
+        self.assertFalse(G.treatment_only(art(42, title="Management of tinnitus in adults")))
 
     def test_verify_rules(self):
         def vote(verdict, pop="same", over=False, ctx=False):

@@ -171,6 +171,34 @@ class CallLayerTests(ResearchTestCase):
             await llm.complete_json(self.ctx(timeout), "intake", Out, "", "b", prompt_version="t.v1")
         self.assertGreater(self.status().used, 1000)  # booked at its full reservation (input + 1000 output)
 
+    async def test_a_call_queued_at_the_limiter_holds_no_reservation(self):
+        # 12-09 live (build_pack): 29 verify calls reserved 1.9M at once while queued at the concurrency limiter; a
+        # quota refusal cancelled 25 of them and their reservations (1.67M) stayed held, to be booked in full after
+        # an hour, though no request had been sent. The slot now comes before the reservation.
+        class Gate:
+            def __init__(self):
+                self.waiting = asyncio.Event()
+
+            async def acquire(self):
+                self.waiting.set()
+                await asyncio.Event().wait()  # never gets a slot
+
+            async def release(self):
+                raise AssertionError("no slot was taken")
+
+        gate = Gate()
+        p = CountedFake("openai", lambda r: {"answer": "hi"})
+        ctx = self.ctx(p)
+        with patch.object(Limiters, "get", lambda self, family: gate):
+            task = asyncio.create_task(llm.complete_json(ctx, "intake", Out, "", "a", prompt_version="t.v1"))
+            await gate.waiting.wait()
+            self.assertEqual(self.status().reserved, 0)  # queued: nothing reserved
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+        self.assertEqual((self.status().used, self.status().reserved), (0, 0))  # released: nothing was sent
+        self.assertEqual(p.requests, [])
+
     async def test_quota_error_is_not_a_failed_panel_member(self):
         p = CountedFake("openai", lambda r: {"answer": "hi"})
         ctx = self.ctx(p, ceiling=500)

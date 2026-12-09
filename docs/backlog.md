@@ -65,3 +65,7 @@ Deferred from PLAN v9; none is needed for the M1 gate.
 - Grounding full text when the publisher blocks XML (12-08: the CHEST cough guideline PMC6859246, "does not allow
   downloading of the full text in XML form"): Unpaywall PDF (off in `budget`) and PDF reading (M2); and
   `full_text_likely` should not count a PMCID whose open access is unknown as full text.
+- `budgets.over_targets` counts every round against the round-1 targets, so a case with a second round always
+  shows `read` over target (12-09, the 3M case: round 1 685k of 845k, both rounds 1.17M). Count round 1 only (the
+  calls need a round, e.g. from the task), or give round 2 its own target from the pool.
+- Quota: a call cancelled while `ledger.reserve` runs in its thread still leaves that reservation held (booked in full after `STALE_SECONDS`). Rare after the 12-09 reorder; a fix would record the reservation id before the await returns, or release held rows of a process at exit.

@@ -69,8 +69,9 @@ reports at the same time. Priority when the quota is short: tinnitus run > fresh
 
 Live (~2.4M):
 
-- [ ] Plan v3 check to planning (~100k each): `pregnancy.heartburn-pregnant`, `neurology.face-numbness-episodes`;
-  pass: more hypotheses, pre-eclampsia and migraine aura / MS among them, recall up
+- [x] Plan v3 check to planning (~100k each): `pregnancy.heartburn-pregnant`, `neurology.face-numbness-episodes`;
+  pass: more hypotheses, pre-eclampsia and migraine aura / MS among them, recall up. v3 failed (3/6, 3/7); v4 the
+  same day: numbness 5/7, heartburn 2/6 (pre-eclampsia is answered negative in that case) (progress *34)
 - [ ] `build_pack.py` for the tinnitus pack (started 12-08 evening on the leftover; resumes from the cache)
 
 Code:
@@ -82,9 +83,10 @@ Code:
 - [x] Planning also proposes a medicine cause when the person reports a new or changed medicine (12-08: no such
   hypothesis for a 78-year-old after a new blood-pressure tablet); checked live on Thursday's dizziness run. It was
   there, inside "orthostatic hypotension"; plan v3 also asks for it explicitly
-- [ ] Grounding: prefer evaluation or diagnosis sources over treatment-only ones (numbness: the trigeminal SR is
-  about treating neuralgia)
-- [ ] Reading over its target in the 3M case (1.17M): look at why (no fix needed for M1)
+- [x] Reading over its target in the 3M case (1.17M): look at why (no fix needed for M1). Not an overspend: round 1
+  read 685k (13 papers, under the 845k target), round 2 483k (9 papers) from the pool; `over_targets` compares
+  all rounds with the round-1 target (progress *33)
+- [x] Grounding: treatment-only sources after the others within a relevance (`grounding.select.v5`)
 - [x] Hard-kill test plan for the tinnitus run (kill during reading, then resume): `--resume-stage recover` (test) and
   the procedure on day 4
 - [x] `eval/review.py` draws from given folders only (the fresh v4 runs), as a new review set: `--set fresh`

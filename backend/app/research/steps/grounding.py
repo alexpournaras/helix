@@ -59,7 +59,12 @@ QUERY_VERSION = "grounding.queries.v4"  # complaint_queries (code): every descri
 #   phrases (v4, 12-07: v3 searched the whole text as one phrase and found nothing); bump when the
 #   queries change (cache key, B17.6)
 MAX_DESCRIPTORS = 3
-SELECT_VERSION = "grounding.select.v4"  # select (code): relevance, then open full text; a source with no text is replaced (cache key, B17.6)
+SELECT_VERSION = "grounding.select.v5"  # select (code): relevance, then not treatment-only (v5), then open full text; a
+#   source with no text is replaced (cache key, B17.6)
+TREATMENT_WORDS = re.compile(r"\b(treat\w*|therap\w*|surg\w*|pharmacolog\w*|drugs?|efficacy|interventions?|"
+                             r"rehabilitation|botulinum|injections?|outcomes?|safety|effectiveness|relief)\b", re.I)
+EVALUATION_WORDS = re.compile(r"\b(diagnos\w*|evaluat\w*|assess\w*|differential|investigat\w*|work-?up|"
+                              r"aetiolog\w*|etiolog\w*|causes?|approach|red flags?|recogni[sz]\w*)\b", re.I)
 BUDGET_GAP = "not grounded: token budget"
 SCREEN_BATCH = 8
 POP_TERMS = {
@@ -237,14 +242,22 @@ async def screen(ctx: llm.CallContext, complaint: dict, population: str, cands: 
 
 # ---------- 4. selection ----------
 
+def treatment_only(article: Article) -> bool:
+    """A title about treating a condition with no word for evaluation or diagnosis (select.v5, 12-07 live: the facial
+    numbness SR was about treating trigeminal neuralgia, which names no differential)."""
+    title = article.title or ""
+    return bool(TREATMENT_WORDS.search(title)) and not EVALUATION_WORDS.search(title)
+
+
 def ranked(cands: list[Cand], cfg: dict) -> list[Cand]:
     """The eligible candidates, best first: relevance (12-05 live: newer guidance that only covered the complaint
     among others won), then open full text (v4, 12-07 live: two abstract-only cough sources named no causes), then
-    design, then the newest; `SELECT_VERSION` is in the cache key."""
+    design, then the newest; within a relevance, a treatment-only source comes after the others (v5);
+    `SELECT_VERSION` is in the cache key."""
     kinds = list(cfg["kinds"])
     eligible = [c for c in cands if c.prefilter is None and c.decision == "include" and c.relevance >= 2
                 and c.design in kinds and (c.design != "narrative_review" or c.relevance >= 3)]
-    eligible.sort(key=lambda c: (-c.relevance, not c.article.full_text_likely, kinds.index(c.design), -(c.article.year or 0), c.rank))
+    eligible.sort(key=lambda c: (-c.relevance, treatment_only(c.article), not c.article.full_text_likely, kinds.index(c.design), -(c.article.year or 0), c.rank))
     return eligible
 
 

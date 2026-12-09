@@ -262,9 +262,15 @@ async def _call(ctx: CallContext, provider: Any, request: StructuredRequest, rol
                 prompt_version: str, key: str, attempt: str) -> ProviderResult:
     limiter = ctx.limiters.get(ref.family)
     for retry in range(IN_CALL_RETRIES + 1):
-        reservation = await _reserve(ctx, provider, request, role, ref)
-        started = time.monotonic()
+        # The slot first, then the reservation: a queued call holds none (12-09 live: build_pack queued 29 verify
+        # calls that reserved 1.9M at once; the refusal cancelled 25 of them and their reservations stayed held).
         await limiter.acquire()
+        try:
+            reservation = await _reserve(ctx, provider, request, role, ref)
+        except BaseException:
+            await limiter.release()
+            raise
+        started = time.monotonic()
         try:
             result = await provider.complete(request)
         except ModelError as exc:

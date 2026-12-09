@@ -28,10 +28,9 @@ only. The order is decided day by day (`docs/m1-week.md`).
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| Plan v3 check to planning: `pregnancy.heartburn-pregnant`, `neurology.face-numbness-episodes` | ~0.2M | planning v3 |
-| `build_pack.py` for the tinnitus pack draft (resumes across days) | ~2–3M (`dev_openai`) | 1C.3 |
+| `build_pack.py` for the tinnitus pack draft (resumes across days; running 12-09) | ~2–3M (`dev_openai`) | 1C.3 |
 | Tinnitus full investigation with the hard kill | 1.4M | E2, E3.3, E3.4 |
-| Fresh full runs: cardiovascular, pregnancy, skin | 1M each | E3.3, E3.4 |
+| Fresh full runs: cardiovascular, pregnancy, skin (also confirm plan v4) | 1M each | E3.3, E3.4, planning v4 |
 
 ## Later: Claude (Anthropic)
 
@@ -132,6 +131,11 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 - [x] E5 recall script (`eval/recall.py`): covered 38/56 (68%), named 32/56; draft references in the case files *30
 - [x] Eval tools: `eval/review.py --set`, `eval/run.py --resume-stage recover`, `build_pack.py` timeout and quota pause
 
+### 12-09
+- [x] Reading over target in the 3M case: not an overspend (round 1 under its target; `over_targets` counts both rounds) *33
+- [x] Quota: reserve after the limiter slot (a queued call holds nothing); 1.67M of never-sent reservations released *34
+- [x] E5 references reviewed by the agent (at your request): 40/51 (78%) *35
+
 ### Live runs done
 | Date | Run | Tokens | Result |
 |---|---|---|---|
@@ -172,6 +176,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-08 | Traps `traps.v2` with `verify.claims.v1`, then `v2` | ~50k | v1 10/15 (all 5 new missed), v2 14/15, controls 7/7 *32 |
 | 12-08 | `build_pack.py` tinnitus, `dev_openai` (first live run) | ~15k + ~450k | 30 s test timeout, fixed; then paused in grounding by the daily ceiling (now reported as a pause); resumes from the cache 12-09 |
 | 12-07/08 | `digestive.abdominal-pain-pregnancy-unknown`, 3M, day 2 from `reading` | 800k + 1.43M | `findings`, full report, 2 rounds, 23 papers; read over target *31 |
+| 12-09 | Heartburn in pregnancy and facial numbness to planning (plan v3, then v4 on the same folders) | 83k + 108k, plan 16–30k each run | v3 3/6, 3/7; v4 2/6, 5/7 *34 |
+| 12-09 | `build_pack.py` tinnitus, resumed | ~0.5M before a quota refusal | 25 reservations (1.67M) left held, never sent: released; reserve after the limiter slot *34 |
 
 ## Notes
 

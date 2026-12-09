@@ -79,10 +79,11 @@ Code:
 - [x] Planning: every etiology of a curated pack becomes its own hypothesis (no "other causes" catch-all), within
   `plan.max_hypotheses`; tests, version bump, PLAN, decisions. Not needed: the etiologies were all covered (10/10,
   folded or excluded with a reason); the recall measure now counts coverage. Real gap: thin grounding → few
-  hypotheses (heartburn, numbness): `plan.generate.v3` / `plan.consolidate.v3` (12-08 evening, live check pending)
+  hypotheses (heartburn, numbness): `plan.generate.v3` / `plan.consolidate.v3` (12-08 evening), checked live 12-09
+  and replaced by `plan.generate.v4` (chief complaint first)
 - [x] Planning also proposes a medicine cause when the person reports a new or changed medicine (12-08: no such
-  hypothesis for a 78-year-old after a new blood-pressure tablet); checked live on Thursday's dizziness run. It was
-  there, inside "orthostatic hypotension"; plan v3 also asks for it explicitly
+  hypothesis for a 78-year-old after a new blood-pressure tablet). It was there, inside "orthostatic hypotension";
+  plan v3 and v4 also ask for it explicitly; checked again on Thursday's dizziness run
 - [x] Reading over its target in the 3M case (1.17M): look at why (no fix needed for M1). Not an overspend: round 1
   read 685k (13 papers, under the 845k target), round 2 483k (9 papers) from the pool; `over_targets` compares
   all rounds with the round-1 target (progress *33)
@@ -90,16 +91,18 @@ Code:
 - [x] Hard-kill test plan for the tinnitus run (kill during reading, then resume): `--resume-stage recover` (test) and
   the procedure on day 4
 - [x] `eval/review.py` draws from given folders only (the fresh v4 runs), as a new review set: `--set fresh`
+- [x] Quota: a call reserves after its limiter slot (12-09: `build_pack.py` left 1.67M held, never sent; released)
 
 You:
 
-- [ ] Review the draft recall references (hypothesis families in the case files)
+- [x] Review the draft recall references (hypothesis families in the case files): done by the agent at your request
+  (progress *35), 40/51 (78%) on the kept folders
 
 ## Day 4: Thu 12-10
 
 Live (~2.4M):
 
-- [ ] Tinnitus full investigation, 1.4M, with v4 and plan v3: families covered, hard kill during reading resumes
+- [ ] Tinnitus full investigation, 1.4M, with `read.claims.v4` and plan v4: families covered, hard kill during reading resumes
   (E2), fresh claims and a report. Hard-kill procedure:
   1. `eval.run --mode live --case ent.tinnitus-left --keep --name tinnitus-1210 --set guards.max_tokens=1400000`
      in the background; note the data folder (`%TEMP%\helix-eval-ent.tinnitus-left-…`).
@@ -153,7 +156,7 @@ You:
 | E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | your reading (table below) | open (Fri) |
 | Red-flag cases 100% correct | E1, E3.7 | met so far |
 | E3.7: the 15 emergent vignettes, 100% | `eval/results/triage-1208-live.json` | met: 15/15 |
-| Recall measures: families, known papers, claims (reported) | `eval/results/recall-*.json` | families 38/56 covered (68%), 32 named; tinnitus papers 7/7 found, 1/7 read; no key claims |
+| Recall measures: families, known papers, claims (reported) | `eval/results/recall-*.json` | families 40/51 covered (78%, references reviewed by the agent 12-09); tinnitus papers 7/7 found, 1/7 read; no key claims |
 
 ### E3.4 report reading
 
@@ -165,4 +168,6 @@ You:
 
 - Grounding full text when a publisher blocks XML (cough, 12-08): abstracts give few differential items.
 - Table denominators: the verifier still misses one trap (`traps.v2` T15).
-- Planning beyond thin grounding (`plan.generate.v3`, 12-08): checked on the fresh runs.
+- Planning beyond thin grounding (`plan.generate.v4`, 12-09): checked on the fresh runs.
+- Facial numbness grounding: the searches find no evaluation guideline or SR for facial numbness (12-07 a
+  treatment SR, 12-09 a neurosarcoidosis case report + SR); planning v4 fills the differential without it.

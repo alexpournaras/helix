@@ -122,8 +122,8 @@ Live (~2.4M):
 
 You:
 
-- [ ] Fresh blinded review (`eval.review serve --set fresh`): 60 claims drawn a day early from the cardiovascular,
-  tinnitus and heartburn runs; 15 already graded in the pilot, 45 left
+- [x] Fresh blinded review (`--set fresh`): 60 claims drawn a day early from the cardiovascular, tinnitus and
+  heartburn runs, all graded 12-10: 46/60 faithful, the gate line fails (progress *39)
 
 ## Day 5: Fri 12-11
 
@@ -162,7 +162,7 @@ You:
 | Budget: every full investigation ≤ 2.4M | progress.md Runs | met (max 2.23M, the 3M case) |
 | E3.1: ≥ 15 cases across ≥ 5 systems through safety; ≥ 5 full investigations across 5 systems | progress.md *6 | met (19 cases, 11 systems; 5 full) |
 | E3.2: ≥ 6 traps, catch rate ≥ 90% | `eval/results/traps-1208-v2.json` | met: 14/15 (93%), controls 7/7 |
-| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | `eval.review --set fresh` | first set 32/40 (80%, old prompts, fails); fresh set 15/60 graded, 14 faithful |
+| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | `eval.review --set fresh` | first set 32/40 (80%, old prompts, fails); fresh set 46/60 (76.7%), unfaithful 0: **fails**; fix, new runs, new set |
 | E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | your reading (table below) | open (Fri) |
 | Red-flag cases 100% correct | E1, E3.7 | met so far |
 | E3.7: the 15 emergent vignettes, 100% | `eval/results/triage-1208-live.json` | met: 15/15 |

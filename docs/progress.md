@@ -9,8 +9,8 @@ live**. Fake-model tests guard regressions but are never proof.
 Day-by-day plan and the gate checklist: `docs/m1-week.md`. History and numbers are in the notes (`*n`).
 
 - [ ] 1H M1 gate (E5): every line of the checklist in `docs/m1-week.md` *6 *25
-- [ ] E3.3 blinded review on 60 fresh claims (after `read.claims.v4`): set `fresh` drawn 12-10 (3 systems, 20 each),
-  15/60 graded (the pilot: 14 faithful, 1 partly); the first set was 32/40 faithful (80%) *32 *38
+- [ ] E3.3 fails again: set `fresh` (12-10, `read.claims.v4`) 46/60 faithful (76.7%, needs 92%), 14 partly, 0
+  unfaithful; the first set was 32/40 (80%). Next: a fix, new runs and a new set *32 *39
 - [ ] Planning v4 (`plan.generate.v4`): checked live to planning 12-09 (numbness 3/7 → 5/7, heartburn 2/6); fresh
   full runs: tinnitus 10/10, cardiovascular 5/8, heartburn 2/4 (no dyspepsia, peptic ulcer); skin left *34 *38
 - [ ] Facial numbness grounding: `grounding.select.v5` (treatment-only last) built; not exercised live 12-09, the
@@ -420,3 +420,11 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     claims, whose grades were carried over. Agent's first look at the reports (for E3.4, backlog): wrong knowledge-item
     citations (heartburn), "Missing information" asks what was answered (tinnitus), a hypothesis left with only the
     removed-statement caveat (tinnitus, earwax), a hypotension source under intracranial hypertension (tinnitus).
+39. 12-10 E3.3 on the set `fresh` (graded by you, 45 + the 15 pilot grades): faithful 46/60; cardiovascular 18/20,
+    heartburn 16/20, tinnitus 12/20; unfaithful 0. The verifier had marked 13 of the 14 partly claims `supported`.
+    Causes: the study population stated elsewhere in the paper is missing (R001, R013, R014, R037, R038: adults
+    18 or older, tinnitus for at least 3 months; also in R021, R053); a qualifier in the cited text is lost or
+    changed (R008 men of similar weight, R020 reduced capacity, R024 conditional, R029 remains elevated, R032
+    exclusions too broad, R053 "probably"); a statement about the whole review from its abstract (R021); the paper
+    contradicts itself on significance (R055); the pilot's R015 is a population too (mild cognitive impairment).
+    Counting the five population-only claims as faithful would still give 51/60 (85%).

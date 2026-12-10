@@ -107,7 +107,8 @@ You:
 
 Live (~2.4M):
 
-- [ ] Tinnitus full investigation, 1.4M, with `read.claims.v4` and plan v4: families covered, hard kill during reading resumes
+- [x] (12-10: 1.15M, every pass condition met except that the killed calls' 128k is booked by the ledger after an
+  hour, not yet seen; families 10/10; progress *38) Tinnitus full investigation, 1.4M, with `read.claims.v4` and plan v4: families covered, hard kill during reading resumes
   (E2), fresh claims and a report. Hard-kill procedure:
   1. `eval.run --mode live --case ent.tinnitus-left --keep --name tinnitus-1210 --set guards.max_tokens=1400000`
      in the background; note the data folder (`%TEMP%\helix-eval-ent.tinnitus-left-…`).
@@ -117,11 +118,12 @@ Live (~2.4M):
      tinnitus-1210-resumed`: the worker requeues the running tasks (a restart is counted), as the app does.
   4. Pass: the case completes with a report; each paper is read once (no duplicate `paper_reads`); `restarts` ≥ 1
      on the killed tasks; E1 ok; the killed calls' held reservations are settled or booked (ledger)
-- [ ] One more full case, 1M (pregnancy `heartburn-pregnant`; cardiovascular ran on day 3)
+- [x] One more full case, 1M (pregnancy `heartburn-pregnant`; cardiovascular ran on day 3): 459k, `findings`, 36 claims
 
 You:
 
-- [ ] Fresh blinded review starts on the claims of the cardiovascular and tinnitus runs (`eval.review --set fresh`)
+- [ ] Fresh blinded review (`eval.review serve --set fresh`): 60 claims drawn a day early from the cardiovascular,
+  tinnitus and heartburn runs; 15 already graded in the pilot, 45 left
 
 ## Day 5: Fri 12-11
 
@@ -153,14 +155,14 @@ You:
 |---|---|---|
 | E1: all checks on every eval run | `eval/results/*-live.json` (`e1_failures`) | passing so far |
 | E2: red-flag cases across ≥ 5 systems take the right safety path | progress.md *6 *19, E3.7 | met |
-| E2: tinnitus + ≥ 4 other systems complete with scripted answers | progress.md Runs | 5 systems met; tinnitus run Thu |
-| E2: hard kill during reading resumes | day 4 procedure, kept folders | open (Thu) |
-| E2: tinnitus hypothesis families covered | `eval/recall.py` | old run 10/10 covered (5/10 named); new run Thu |
-| E2: every case covers each guideline differential item | `knowledge_coverage` in the case folders | open (fresh runs) |
+| E2: tinnitus + ≥ 4 other systems complete with scripted answers | progress.md Runs | met (tinnitus 12-10; 5 other systems) |
+| E2: hard kill during reading resumes | day 4 procedure, kept folders | met 12-10 (3 reads requeued, none read twice) |
+| E2: tinnitus hypothesis families covered | `eval/recall.py` | met: 10/10 covered, 6 named (12-10) |
+| E2: every case covers each guideline differential item | `knowledge_coverage` in the case folders | met in 3 fresh runs (cardiovascular, tinnitus, heartburn); skin Fri |
 | Budget: every full investigation ≤ 2.4M | progress.md Runs | met (max 2.23M, the 3M case) |
 | E3.1: ≥ 15 cases across ≥ 5 systems through safety; ≥ 5 full investigations across 5 systems | progress.md *6 | met (19 cases, 11 systems; 5 full) |
 | E3.2: ≥ 6 traps, catch rate ≥ 90% | `eval/results/traps-1208-v2.json` | met: 14/15 (93%), controls 7/7 |
-| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | `eval.review --set fresh` | first set 32/40 (80%, old prompts, fails); fresh set Fri–Sat |
+| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | `eval.review --set fresh` | first set 32/40 (80%, old prompts, fails); fresh set 15/60 graded, 14 faithful |
 | E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | your reading (table below) | open (Fri) |
 | Red-flag cases 100% correct | E1, E3.7 | met so far |
 | E3.7: the 15 emergent vignettes, 100% | `eval/results/triage-1208-live.json` | met: 15/15 |

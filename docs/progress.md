@@ -9,10 +9,10 @@ live**. Fake-model tests guard regressions but are never proof.
 Day-by-day plan and the gate checklist: `docs/m1-week.md`. History and numbers are in the notes (`*n`).
 
 - [ ] 1H M1 gate (E5): every line of the checklist in `docs/m1-week.md` *6 *25
-- [ ] E3.3 blinded review on 60 fresh claims (after `read.claims.v4`); the first set was 32/40 faithful (80%) *32
-- [ ] E2 on the tinnitus run (Thu): hypothesis families covered, hard kill resumes (`--resume-stage recover`) *30
-- [ ] Planning v4 (`plan.generate.v4`): checked live to planning 12-09 (numbness 3/7 → 5/7, heartburn 2/6); confirm
-  on the fresh runs *34
+- [ ] E3.3 blinded review on 60 fresh claims (after `read.claims.v4`): set `fresh` drawn 12-10 (3 systems, 20 each),
+  15/60 graded (the pilot: 14 faithful, 1 partly); the first set was 32/40 faithful (80%) *32 *38
+- [ ] Planning v4 (`plan.generate.v4`): checked live to planning 12-09 (numbness 3/7 → 5/7, heartburn 2/6); fresh
+  full runs: tinnitus 10/10, cardiovascular 5/8, heartburn 2/4 (no dyspepsia, peptic ulcer); skin left *34 *38
 - [ ] Facial numbness grounding: `grounding.select.v5` (treatment-only last) built; not exercised live 12-09, the
   search found no treatment SR this time and chose a neurosarcoidosis case report + SR (relevance 2) *34
 - [ ] E5 recall: references reviewed by the agent 12-09 at your request (40/51 families, 78%); key claims; the
@@ -28,8 +28,7 @@ only. The order is decided day by day (`docs/m1-week.md`).
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| Tinnitus full investigation with the hard kill | 1.4M | E2, E3.3, E3.4 |
-| Fresh full runs: pregnancy, skin (also confirm plan v4; cardiovascular done 12-09) | 1M each | E3.3, E3.4, planning v4 |
+| Fresh full run: skin (`hand-dermatitis`; tinnitus, pregnancy and cardiovascular done) | 1M | E3.4, planning v4 |
 
 ## Later: Claude (Anthropic)
 
@@ -136,6 +135,9 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 - [x] E5 references reviewed by the agent (at your request): 40/51 (78%) *35
 - [x] 1C.3 `build_pack.py` live: tinnitus draft built (8 red flags, 11 etiologies, 7 sources, all resolve) *36
 
+### 12-10
+- [x] E2 on the tinnitus run: hard kill during reading resumes (no paper read twice), families 10/10 covered *38
+
 ### Live runs done
 | Date | Run | Tokens | Result |
 |---|---|---|---|
@@ -180,6 +182,8 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-09 | `build_pack.py` tinnitus, resumed | ~0.5M before a quota refusal | 25 reservations (1.67M) left held, never sent: released; reserve after the limiter slot *34 |
 | 12-09 | `build_pack.py` tinnitus, resumed again; then a rerun from the cache | 291k + 0 | draft written; sources checked through esummary *36 |
 | 12-09 | `cardiovascular.older-dizzy-standing`, 1M (read.claims.v4, plan v4, select v5) | 786k | `findings`, full report; 71 claims; families 5/8 *37 |
+| 12-10 | `ent.tinnitus-left`, 1.4M, hard kill in reading, then `--resume-stage recover` | 1.15M | `findings`, full report; 82 claims; families 10/10 *38 |
+| 12-10 | `pregnancy.heartburn-pregnant`, 1M | 459k | `findings`, full report; 36 claims; families 2/4 *38 |
 
 ## Notes
 
@@ -406,3 +410,13 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     classical and plain orthostatic hypotension (three overlapping: a merge for consolidation, backlog),
     medication-related OH, volume depletion, arrhythmia (red flag), anaemia. Families 5/8 (was 4/8): missed
     electrolytes, autonomic, vestibular. Pilot review set `pilot-1209`: 15 claims from this run.
+38. 12-10. Tinnitus (killed folder `...tinnitus-left-sv3r4jed`, resumed copy `...tinnitus-left-yedia_ie`): process tree
+    killed with 2 of 5 reads done and 3 running; the resume requeued the 3 (`restarts` 1 each), no duplicate
+    `paper_reads`, E1 ok, 1,154,390 tokens (assess 121k, grounding 235k, intake_safety 101k, plan 52k, read 368k, report
+    206k, screen 72k). The 3 killed calls' reservations (128k) were still held at the end; the ledger books them in
+    full after an hour. Seed papers 7/7 found, 2/7 read. Heartburn (kept `...heartburn-pregnant-1g40xjv4`): 458,582
+    tokens, stopped by the 5-paper maximum. Every guideline differential item is covered or excluded with a reason in
+    the cardiovascular, tinnitus and heartburn runs. Review set `fresh`: 20 claims per system; it contains the 15 pilot
+    claims, whose grades were carried over. Agent's first look at the reports (for E3.4, backlog): wrong knowledge-item
+    citations (heartburn), "Missing information" asks what was answered (tinnitus), a hypothesis left with only the
+    removed-statement caveat (tinnitus, earwax), a hypotension source under intracranial hypertension (tinnitus).

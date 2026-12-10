@@ -8,18 +8,21 @@ live**. Fake-model tests guard regressions but are never proof.
 
 Day-by-day plan and the gate checklist: `docs/m1-week.md`. History and numbers are in the notes (`*n`).
 
+**These close M1:**
+
 - [ ] 1H M1 gate (E5): every line of the checklist in `docs/m1-week.md` *6 *25
-- [ ] E3.3 fails again: set `fresh` (12-10, `read.claims.v4`) 46/60 faithful (76.7%, needs 92%), 14 partly, 0
-  unfaithful; the first set was 32/40 (80%). Next: a fix, new runs and a new set *32 *39
-- [ ] Planning v4 (`plan.generate.v4`): checked live to planning 12-09 (numbness 3/7 → 5/7, heartburn 2/6); fresh
-  full runs: tinnitus 10/10, cardiovascular 5/8, heartburn 2/4 (no dyspepsia, peptic ulcer); skin left *34 *38
-- [ ] Facial numbness grounding: `grounding.select.v5` (treatment-only last) built; not exercised live 12-09, the
-  search found no treatment SR this time and chose a neurosarcoidosis case report + SR (relevance 2) *34
-- [ ] E5 recall: references reviewed by the agent 12-09 at your request (40/51 families, 78%); key claims; the
-  knee case has no kept folder *30 *35
+- [ ] E3.3 blinded review ≥ 92% faithful: 80% (12-08), 76.7% (12-10, set `fresh`). Claim wording check
+  (`read.refine.v4`) built and checked on the graded claims; left: 3 new runs, a new set of 60, your grades *39 *40
+- [ ] E3.4 and human checkpoint: you read ≥ 5 reports (≥ 5 systems), then we fix *1
+
+**These don't block M1** (reported or carried into M2; moved here 12-10):
+
+- [ ] Planning v4 recall: tinnitus 10/10, cardiovascular 5/8, numbness 5/7, heartburn 2/4 (no dyspepsia, peptic
+  ulcer) *34 *38
+- [ ] Facial numbness grounding: `grounding.select.v5` (treatment-only last) not exercised live yet *34
+- [ ] E5 recall: key claims; the knee case has no kept folder *30 *35
 - [ ] Case limits: a case over 2.4M and rounds 3+ not shown live yet (the 3M case ended at 2.23M) *31
-- [ ] You (not an M1 gate line): review the tinnitus pack draft, `knowledge/packs/drafts/tinnitus.report.md` *36
-- [ ] Human checkpoint: you read the M1 reports (E3.4), then we fix *1
+- [ ] You: review the tinnitus pack draft, `knowledge/packs/drafts/tinnitus.report.md` *36
 
 ## Waiting for live runs
 
@@ -28,7 +31,7 @@ only. The order is decided day by day (`docs/m1-week.md`).
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| Fresh full run: skin (`hand-dermatitis`; tinnitus, pregnancy and cardiovascular done) | 1M | E3.4, planning v4 |
+| Fri 12-11: skin `hand-dermatitis`, respiratory `child-night-cough`, neurology `face-numbness-episodes` | 0.6–0.7M each, ~2M | E3.3 (new set, with `read.refine.v4`), E3.4 |
 
 ## Later: Claude (Anthropic)
 
@@ -184,6 +187,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-09 | `cardiovascular.older-dizzy-standing`, 1M (read.claims.v4, plan v4, select v5) | 786k | `findings`, full report; 71 claims; families 5/8 *37 |
 | 12-10 | `ent.tinnitus-left`, 1.4M, hard kill in reading, then `--resume-stage recover` | 1.15M | `findings`, full report; 82 claims; families 10/10 *38 |
 | 12-10 | `pregnancy.heartburn-pregnant`, 1M | 459k | `findings`, full report; 36 claims; families 2/4 *38 |
+| 12-10 | Claim wording check on the 60 graded claims (`eval.refine_check`, v1 to v4) | 429k | v4: 11 of 14 partly claims fixed, no faithful one worse (agent's reading) *40 |
 
 ## Notes
 
@@ -428,3 +432,9 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     exclusions too broad, R053 "probably"); a statement about the whole review from its abstract (R021); the paper
     contradicts itself on significance (R055); the pilot's R015 is a population too (mild cognitive impairment).
     Counting the five population-only claims as faithful would still give 51/60 (85%).
+40. 12-10 `read.refine` (decisions.md), runs on the set `fresh`: v1 on the 14 failed claims (64k): wording fixed, the
+    study population still missing; v2 (71k): the population asked for once per paper, 13 fixed; v3 on all 60 (201k):
+    12 fixed but ~10 of the 46 faithful ones worse (the population took in the outcome, "adults with initial OH" for a
+    prevalence; a subgroup was replaced; needless additions); v4 on all 60 (93k, without verification): 11 of 14 fixed,
+    37 of 46 faithful unchanged and 9 more exact. Left: R020, R021 ("did not report"), R032 (partly). The agent judged
+    these against your notes; the claims guided the prompt, so only the new set counts. Estimate was ~50k, spent 429k.

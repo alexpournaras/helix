@@ -492,6 +492,32 @@ class PaperAssessment(_Out):
     applicability: Applicability
 
 
+# ---------- claim wording check (B8.14, `read.refine`) ----------
+
+class StudyLimit(_Out):
+    kind: Literal["age", "duration"]
+    text: str  # "aged 40 years or older", as the paper states it for its whole study or target population
+    sentence_ids: list[str] = Field(default_factory=list)
+
+
+class RefinedClaim(_Out):
+    pair: str  # `C{n}` from the material
+    own_result: bool  # this paper's own result or recommendation: the study limits apply
+    group: str = ""  # characteristics of the people behind the result, matching of the comparator
+    strength: str = ""  # hedges, strength of a recommendation, stated certainty
+    conflict: str = ""  # what another sentence says against it
+    gaps: list[str] = Field(default_factory=list)  # what the claim dropped, added or changed
+    changed: bool
+    claim: str = ""
+    population: str = ""
+    sentence_ids: list[str] = Field(default_factory=list)
+
+
+class RefineBatch(_Out):
+    study_limits: list[StudyLimit] = Field(default_factory=list)
+    items: list[RefinedClaim] = Field(default_factory=list)
+
+
 # ---------- claim verification (B8.15) ----------
 
 class ClaimVote(_Out):

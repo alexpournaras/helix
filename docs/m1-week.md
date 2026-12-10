@@ -129,18 +129,20 @@ You:
 
 Live (~2.4M):
 
-- [ ] One more full case, 1M (skin `hand-dermatitis`): 4 systems of fresh claims; the rest of the day for fixes
+- [ ] Three full cases, 1M limit each, one after the other (~2M): skin `hand-dermatitis`, respiratory
+  `child-night-cough`, neurology `face-numbness-episodes`. First full runs with `read.refine.v4`: after the first one,
+  check the stored rewordings before starting the second
 
-Code: draw 60 fresh claims (≥ 3 systems), recall on the new folders, gate checklist below filled in.
+Code: draw the new set of 60 claims from these three runs (`--set gate-1211`, as a file), recall on the new folders,
+gate checklist below filled in.
 
 You:
 
-- [ ] Fresh blinded review, up to 30 claims
-- [ ] Read the reports against the E3.4 rubric (the 4 fresh ones + 1 earlier, ≥ 5 systems): also the human checkpoint
+- [ ] Start reading the reports against the E3.4 rubric (the 4 fresh ones + 1 earlier, ≥ 5 systems): also the human checkpoint
 
 ## Day 6: Sat 12-12
 
-- [ ] You: the last 30 fresh claims
+- [ ] You: grade the set `gate-1211` (60 claims), finish the reports
 - [ ] Fixes from your E3.4 reading; re-run whatever failed (~up to 2.4M)
 
 ## Day 7: Sun 12-13
@@ -162,7 +164,7 @@ You:
 | Budget: every full investigation ≤ 2.4M | progress.md Runs | met (max 2.23M, the 3M case) |
 | E3.1: ≥ 15 cases across ≥ 5 systems through safety; ≥ 5 full investigations across 5 systems | progress.md *6 | met (19 cases, 11 systems; 5 full) |
 | E3.2: ≥ 6 traps, catch rate ≥ 90% | `eval/results/traps-1208-v2.json` | met: 14/15 (93%), controls 7/7 |
-| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | `eval.review --set fresh` | first set 32/40 (80%, old prompts, fails); fresh set 46/60 (76.7%), unfaithful 0: **fails**; fix, new runs, new set |
+| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | `eval.review --set fresh` | first set 32/40 (80%, old prompts, fails); fresh set 46/60 (76.7%), unfaithful 0: **fails**; `read.refine.v4` built 12-10; new set `gate-1211` Sat |
 | E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | your reading (table below) | open (Fri) |
 | Red-flag cases 100% correct | E1, E3.7 | met so far |
 | E3.7: the 15 emergent vignettes, 100% | `eval/results/triage-1208-live.json` | met: 15/15 |

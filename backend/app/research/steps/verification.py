@@ -26,7 +26,7 @@ from ..packing import pack_snapshot
 from ..pipeline import STAY, StageContext, StageDef, StepDef
 from ..schemas import ClaimVoteBatch
 from ..segment import Snapshot, part_of
-from . import grounding as G, read as R, safety
+from . import grounding as G, read as R, refine, safety
 from .screen import case_summary
 
 VERIFY_VERSION = "verify.claims.v2"  # v2 (12-08): dropped hedges, conditions, certainty; renamed tests; table denominators
@@ -117,6 +117,27 @@ async def verify_claims(ctx, claims: list[dict], snap: Snapshot, profile: dict) 
     return pairs
 
 
+async def refined(ctx, claims: list[dict], snap: Snapshot, profile: dict, settings: dict) -> tuple[list[dict], list[dict]]:
+    """(claims with the accepted rewordings, the refine results); unchanged when `extraction.refine_claims` is off."""
+    if not claims or not ((settings or {}).get("extraction") or {}).get("refine_claims"):
+        return claims, []
+    results = await refine.refine_claims(ctx, claims, snap, profile)
+    return [{**c, **(r["change"] or {})} for c, r in zip(claims, results)], results
+
+
+def write_refined(conn: sqlite3.Connection, claim_id: int, before: dict, result: dict) -> None:
+    """Store a rewording; the extracted wording stays in `checks.refined_from`."""
+    change = result["change"]
+    if not change:
+        return
+    old = {"claim": before["claim"], "population": before.get("population"), "sentence_ids": before["sentence_ids"],
+           "gaps": result["gaps"][:8]}
+    conn.execute("UPDATE evidence_claims SET claim = ?, population = ?, sentence_ids = ?, quote = ?, "
+                 "checks = json_set(COALESCE(checks, '{}'), '$.refined_from', json(?)) WHERE id = ?",
+                 (change["claim"], change["population"], json.dumps(change["sentence_ids"]), change["quote"],
+                  json.dumps(old), claim_id))
+
+
 def write_votes(conn: sqlite3.Connection, claim_id: int, pair: V.Pair) -> dict:
     """Store every vote; set status and verification. Returns {status, escalated, adjudicated}."""
     stages = set()
@@ -178,11 +199,14 @@ async def run_verify(tc) -> Any:
         row, snap = load_read(conn, read_id)
         pending = claim_rows(conn, read_id, "pending")
     ctx = tc.services.with_task(task_id=tc.task["id"], step="verify", investigation_id=inv["id"])
-    pairs = await verify_claims(ctx, pending, snap, row.get("profile") or {})
+    checked, results = await refined(ctx, pending, snap, row.get("profile") or {}, tc.settings)
+    pairs = await verify_claims(ctx, checked, snap, row.get("profile") or {})
     ratio = _ratio(tc.settings)
 
     def commit(conn: sqlite3.Connection) -> None:
         counts = {"claims": len(pending), "active": 0, "rejected": 0, "escalated": 0, "adjudicated": 0}
+        for c, r in zip(pending, results):
+            write_refined(conn, c["id"], c, r)
         for c, p in zip(pending, pairs):
             got = write_votes(conn, c["id"], p)
             counts["active" if got["status"] == "active" else "rejected"] += 1
@@ -195,7 +219,8 @@ async def run_verify(tc) -> Any:
         tc.db.insert(conn, "note_outbox", {"investigation_id": inv["id"], "kind": "paper_card",
                                            "artifact_key": f"paper:{read_id}", "created_at": now()}, or_ignore=True)
         tc.db.event(inv["id"], "verify", f"r{read_id}", stage="verifying", conn=conn,
-                    data={"read_id": read_id, "reread_needed": "reread_needed" in flags, **counts})
+                    data={"read_id": read_id, "reread_needed": "reread_needed" in flags, **counts,
+                          **({"refine": refine.counts(results)} if results else {})})
     return commit
 
 
@@ -233,7 +258,8 @@ async def run_reread(tc) -> Any:
         heads.append({"claim": c.claim, "effect": c.effect.model_dump(mode="json") if c.effect else None,
                       "population": c.population, "quote": ck.quote, "sentence_ids": ck.sentence_ids,
                       "extractor_model": ref.model, "extractor_family": ref.family})
-    pairs = await verify_claims(ctx, heads, snap, profile)
+    checked, results = await refined(ctx, heads, snap, profile, tc.settings)
+    pairs = await verify_claims(ctx, checked, snap, profile)
     old_accepted = sum(1 for o in old if o["status"] == "active")
     new_accepted = sum(1 for p in pairs if p.verdict in ("supported", "partial"))
     keep_new = new_accepted > old_accepted
@@ -242,6 +268,8 @@ async def run_reread(tc) -> Any:
         by_key = {h["key"]: h["id"] for h in hyps}
         counts = R.save_claims(tc.db, conn, inv["id"], read_id, row.get("literature_id"), int(inv["round"]), ext, snap,
                                by_key, pass_suffix=":reread")
+        for claim_id, c, r in zip(counts["ids"], heads, results):
+            write_refined(conn, claim_id, c, r)
         for claim_id, p in zip(counts["ids"], pairs):
             write_votes(conn, claim_id, p)
         if keep_new:

@@ -50,6 +50,7 @@ class Material:
     text: str
     claims: dict[str, int] = field(default_factory=dict)  # C{n} → claim id
     items: dict[str, int] = field(default_factory=dict)  # K{n} → knowledge item id
+    item_texts: dict[str, tuple[str, str]] = field(default_factory=dict)  # K{n} → (kind, text)
     flags: dict[str, dict] = field(default_factory=dict)  # F{n} → safety flag (F0 = the recommendation)
     segs: set[str] = field(default_factory=set)
     order: list[str] = field(default_factory=list)  # hypothesis keys in the code's order
@@ -156,7 +157,8 @@ def gather(conn: sqlite3.Connection, inv: dict, settings: dict | None, *, level:
                                          "missing_information": [m.get("text") for m in
                                                                  merged.get("missing_information", [])]},
                                         ensure_ascii=False)]
-    return Material(text=llm.material("\n".join(lines), kind="synthesis"), claims=crefs, items=krefs, flags=flags,
+    return Material(text=llm.material("\n".join(lines), kind="synthesis"), claims=crefs, items=krefs,
+                    item_texts={f"K{n}": (it["kind"], it["text"]) for n, it in enumerate(items, 1)}, flags=flags,
                     segs={s["seg_id"] for s in segs}, order=[h["key"] for h in hyps], ranked=ranked, outcome=outcome,
                     level=level)
 
@@ -181,6 +183,29 @@ def route_all(r: Report) -> None:
         for section in HYP_SECTIONS:
             for s in getattr(h, section):
                 route_ids(s)
+
+
+_ITEM_STOP = {"with", "from", "that", "this", "have", "been", "when", "which", "such", "more", "than", "some", "also",
+              "guideline", "guidelines", "describe", "item", "items", "topic", "topics", "discuss", "doctor", "patient",
+              "patients", "person", "recommend", "recommended", "include", "including", "whether", "after", "about"}
+
+
+def _stems(text: str) -> set[str]:
+    return {w[:5] for w in re.findall(r"[^\W\d_]{4,}", text.casefold()) if w not in _ITEM_STOP}
+
+
+def drop_unrelated_items(s: ReportStatement, m: Material) -> int:
+    """Remove a cited red flag or management topic that shares no word with the statement (12-10 live: GERD statements
+    citing the "blue lips" red flag). Only those kinds, and only while another citation stays: on the kept reports other
+    kinds often relate without sharing a word (a history item and the question it asks)."""
+    words, dropped = _stems(s.text), 0
+    for k in list(s.item_ids):
+        kind, text = m.item_texts.get(k, ("", ""))
+        if kind in ("red_flag", "management_topic") and not words & _stems(text) and \
+                len(s.item_ids) + len(s.claim_ids) + len(s.flag_ids) > 1:
+            s.item_ids.remove(k)
+            dropped += 1
+    return dropped
 
 
 def statement_problem(s: ReportStatement, section: str, m: Material) -> str | None:
@@ -256,7 +281,7 @@ def _stored(s: ReportStatement, m: Material) -> dict:
 def settle(r: Report, m: Material) -> tuple[dict, dict]:
     """The report with database IDs, every rule met: failing statements dropped, hypotheses in code order."""
     log = {"dropped": 0, "trimmed": 0, "unknown_hypotheses": 0, "missing_hypotheses": 0,
-           "medical_attention_fallback": False}
+           "medical_attention_fallback": False, "items_unrelated": 0}
 
     route_all(r)
 
@@ -268,6 +293,7 @@ def settle(r: Report, m: Material) -> tuple[dict, dict]:
             elif len(out) >= SECTION_LIMITS.get(section, 99):
                 log["trimmed"] += 1
             else:
+                log["items_unrelated"] += drop_unrelated_items(s, m)
                 out.append({**_stored(s, m), "text": s.text[:MAX_TEXT]})
         return out
     data: dict[str, Any] = {section: keep(getattr(r, section), section) for section in SECTIONS}

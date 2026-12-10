@@ -979,6 +979,8 @@ multi_query = min(1, (n_queries − 1)/3); seed or grounding source +0.1; popula
 - Numbers in the effect must appear in the cited cells or sentences, otherwise the effect is cleared. `n` must appear in the cited text or the profile.
 - Unknown hypothesis keys are dropped; claims with no link are set to neutral.
 
+**Claim wording check (`read.refine.v4`, `extraction.refine_claims`, on in `budget`; decisions.md 2026-12-10).** Before verification, every claim is compared with the abstract and its paragraphs and corrected where it changes or drops a limit the paper attaches to it (group, comparator, hedge, strength, exact verb, a conflicting p-value). The study's age and duration limits are added by code next to the population. Code refuses a rewording with a number that isn't in the text or that loses one. The extracted wording stays in `checks.refined_from`.
+
 ### B8.15 verify (panel → escalate → adjudicate)
 
 **Budget:** one verifier for every claim, a second opinion on the B17.5 item 5 triggers and on a 5% random audit, adjudication only when those two disagree.
@@ -1552,7 +1554,7 @@ fulltext: {unpaywall: false}
 screening: {batch_size: 20, abstract_chars: 1500, prerank: true, round_caps: [300, 100]}
 selection: {max_fulltext_papers_per_round: 10, round2_max_papers: 6, min_papers_per_hypothesis: 1}
 extraction: {max_pack_tokens: 16000, max_packs_per_paper: 2, pack_priority: true, max_claims_per_pack: 25,
-             combined_assess: true, claims_version: read.claims.v4}
+             combined_assess: true, claims_version: read.claims.v4, refine_claims: true}
 verification: {batch_size: 10, audit_rate: 0.05,
                second_opinion: [code_flag, unsure, strong_link, number_in_conclusion, causal, red_flag,
                                 rank_changing, recommendation]}

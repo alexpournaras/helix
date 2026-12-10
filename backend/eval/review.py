@@ -90,7 +90,7 @@ def load_claims(folder: Path) -> list[dict]:
                    "population": c["population"]}
             out.append({"case": case_of(folder), "folder": folder.name, "claim_id": c["id"], "title": title,
                         "claim": claim_text(row), "quote": c["quote"] or "",
-                        "paragraph": G._context(snaps[c["read_id"]], ids) if ids else "",
+                        "paragraph": G._context(snaps[c["read_id"]], ids, limit=12000) if ids else "",
                         "verification": c["verification"], "evidence_type": c["evidence_type"]})
     return out
 

@@ -73,8 +73,9 @@ Deferred from PLAN v9; none is needed for the M1 gate.
   orthostatic hypotension, 3 of 7 slots) while electrolytes from a new diuretic were left out: merge subtypes of one
   condition unless they are researched differently.
 - Report quality from the 12-10 runs (to fix together with the E3.4 reading):
-  - Knowledge-item citations (`item_ids`) are not support-checked: in the heartburn report GERD statements R49 and R51
-    cite the red flags "painful or swollen leg" and "blue lips" (items 21 and 20), and no issue was raised.
+  - Knowledge-item citations (`item_ids`) are not support-checked. Red flags and management topics that share no word
+    with the statement are dropped since 12-10 (decisions.md); other kinds, and a wrong item that is the only
+    citation, still pass.
   - "Missing information" asks for what the person already answered (tinnitus: pulsatile, vertigo).
   - A hypothesis whose only explanation is removed keeps just the "statement was removed" caveat (tinnitus, earwax).
   - A source about intracranial hypotension is listed for a hypothesis about intracranial hypertension (tinnitus).

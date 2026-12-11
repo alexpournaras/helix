@@ -7,6 +7,7 @@ problem_text: >
   Synthetic case. A 34-year-old woman reports a dull headache on both sides most afternoons for three weeks,
   worse after long screen work. No fever, no weakness, no vision changes.
 answers:
+  ruleout.core.emergency_signs: "No, none of these."
   sudden: "No, it builds up slowly over the afternoon."
   worst: "No, it is not the worst headache I have had."
   neck: "No stiff neck."

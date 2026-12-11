@@ -112,6 +112,11 @@ def fallback_question(key: str, text: str, *, priority: int, item_id: int | None
             "origin": "grounding" if item_id else "intake"}
 
 
+def loses_a_sign(kept: str, dropped: str) -> bool:
+    """A question that names several signs is dropped only for one that asks most of them."""
+    return len(safety.content_words(dropped)) >= 4 and not safety.covers(kept, dropped, 0.6)
+
+
 def plan(proposals: list[Question], *, existing: list[dict], rule_outs: list[dict], unknowns, items,
          merges, max_per_round: int) -> tuple[list[dict], list[int], list[tuple[int, str]]]:
     """(new question rows, ids of existing rows to ask now, (id, kept key) of rule-outs merged away).
@@ -142,7 +147,8 @@ def plan(proposals: list[Question], *, existing: list[dict], rule_outs: list[dic
     by_key = {r["key"]: r for r in rule_outs}
     for m in merges:
         for k in m.drop:
-            if k in by_key and k != m.keep:
+            if k in by_key and k != m.keep and m.keep in by_key and \
+                    not loses_a_sign(by_key[m.keep]["text"], by_key[k]["text"]):
                 merged.append((by_key.pop(k)["id"], m.keep))
     pending = sorted(by_key.values(), key=lambda r: r["id"])
     # Safety first, then priority-1 required items, then priority and expected impact.
@@ -171,11 +177,12 @@ async def run(tc) -> Any:
     status = {r["key"]: r["status"] for r in existing}
     pending_keys = set((review or {}).get("panel", {}).get("questions") or [])
     rule_outs = [r for r in existing if r["origin"] == "safety" and r["status"] == "open" and r["key"] in pending_keys]
-    unknowns = [u for u in brief.unknowns if status.get(u.key) in (None, "open")]
+    cfg = {"max_per_round": 10, "max_rounds": 2, **((tc.settings or {}).get("questions") or {})}
+    safety_only = q > int(cfg["max_rounds"])  # the extra round (safety.questions_needed)
+    unknowns = [] if safety_only else [u for u in brief.unknowns if status.get(u.key) in (None, "open")]
     asked_items = {r["item_id"] for r in existing if r.get("item_id")}
-    open_items = [i for i in items if i["id"] not in asked_items]
+    open_items = [] if safety_only else [i for i in items if i["id"] not in asked_items]
     asked = [r for r in existing if r["status"] != "open" or r["qround"]]
-    cfg = {"max_per_round": 10, **((tc.settings or {}).get("questions") or {})}
     ctx = tc.services.with_task(task_id=tc.task["id"], step="questions", investigation_id=inv["id"])
     proposals: list[Question] = []
     merges = []

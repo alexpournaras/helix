@@ -9,6 +9,12 @@ problem_text: >
   Synthetic case. I am 29 and 24 weeks pregnant with my first baby. For about two weeks I have had a burning
   feeling behind my breastbone after meals and when I lie down at night.
 answers:
+  ruleout.core.emergency_signs: "No chest pain apart from the burning, no trouble breathing, no fainting, no weakness or trouble speaking, no confusion, no black stools and no vomiting of blood."
+  breath: "No trouble breathing."
+  black: "No black stools or bleeding."
+  faint: "No fainting."
+  leg: "No pain or swelling in my legs."
+  blood pressure: "Normal at my last check-up, two weeks ago."
   bleed: "No bleeding."
   headache: "No headaches."
   vision: "No problems with my vision."

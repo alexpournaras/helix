@@ -65,9 +65,15 @@ CERTAINTY_ORDER = {"high": 0, "moderate": 1, "low": 2, "very_low": 3}
 MIN_UNITS_FOR_FINDINGS = 3
 
 
+def has_evidence(h: dict) -> bool:
+    """Only explanations the searched sources support, at least in part, are ranked; the others are listed after them
+    (12-11: anaemia came 3rd with a good fit and insufficient evidence)."""
+    return h.get("direction") in ("supported", "mixed")
+
+
 def _sort_key(h: dict) -> tuple:
     S = float(((h.get("ratings") or {}).get("S")) or 0)
-    return (h.get("kind") != "red_flag", FIT_ORDER.get(h.get("case_fit") or "unknown", 2),
+    return (h.get("kind") != "red_flag", not has_evidence(h), FIT_ORDER.get(h.get("case_fit") or "unknown", 2),
             DIRECTION_ORDER.get(h.get("direction") or "insufficient", 2), CERTAINTY_ORDER.get(h.get("certainty"), 4),
             -S, h["key"])
 
@@ -79,8 +85,8 @@ def rank(hypotheses: list[dict]) -> list[dict]:
 
 def rank_key(h: dict) -> str:
     """A string that sorts like `rank` (stored in `hypotheses.rank_key`)."""
-    rf, fit, d, c, negS, key = _sort_key(h)
-    return f"{int(rf)}{fit}{d}{c}:{10 ** 6 - round(-negS * 1000):07d}:{key}"
+    rf, bare, fit, d, c, negS, key = _sort_key(h)
+    return f"{int(rf)}{int(bare)}{fit}{d}{c}:{10 ** 6 - round(-negS * 1000):07d}:{key}"
 
 
 def independent_units(hypotheses: list[dict]) -> set:

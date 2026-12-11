@@ -9,6 +9,7 @@ problem_text: >
   I also have an itchy, scaly rash on both elbows, and my knees ache and feel stiff for about half an hour each
   morning.
 answers:
+  ruleout.core.emergency_signs: "No, none of these."
   sleep: "About seven and a half hours a night."
   weight: "No weight change."
   fever: "No fever."

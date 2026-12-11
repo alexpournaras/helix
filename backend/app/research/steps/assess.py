@@ -51,7 +51,7 @@ MATRIX_STEP = StepDef("matrix", run_matrix, code_step=True)
 
 # ---------- fit and analysis (B8.20, B8.21) ----------
 
-FIT_VERSION = "fit.v1"
+FIT_VERSION = "fit.v2"  # v2 (12-11): what the cause itself produces, its usual picture, timing that argues against
 ANALYSIS_VERSION = "analysis.v1"
 MAX_CLAIMS = 40
 
@@ -134,7 +134,9 @@ async def run_fit(tc) -> Any:
     log: dict = {}
     if keys:
         refs = {f"C{n}": c["id"] for n, c in enumerate(claims, 1)}
-        body = "\n".join([f"Hypothesis: {json.dumps(hypothesis_block(h), ensure_ascii=False)}", "", "Case features:",
+        body = "\n".join([f"Hypothesis: {json.dumps(hypothesis_block(h), ensure_ascii=False)}",
+                          f"What would tell it apart: {'; '.join(h.get('discriminators') or []) or '(none)'}", "",
+                          "Case features:",
                           *[f"- {f.key}: {f.text}" for f in features], "", "Claims:",
                           *(claims_block(claims) or ["(none found in the searched sources)"])])
         ctx = tc.services.with_task(task_id=tc.task["id"], step="fit", investigation_id=inv["id"])

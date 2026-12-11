@@ -8,6 +8,11 @@ problem_text: >
   Synthetic case. I am 27 and work as a hairdresser. For three months the skin on the backs of my hands and
   between my fingers has been dry, red, itchy and cracked. It gets better on holidays and worse after busy weeks.
 answers:
+  ruleout.core.emergency_signs: "No chest pain, no trouble breathing, no fainting, no weakness or trouble speaking, no confusion, no black stools and no vomiting of blood."
+  swell: "No swelling of my face, lips or hands."
+  breath: "No trouble breathing."
+  pain: "It stings when the skin cracks, but it is not very painful."
+  warm: "The skin is not hot."
   fever: "No fever."
   blister: "A few tiny itchy blisters at times, no large blisters."
   spread: "It is only on my hands."

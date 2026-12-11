@@ -33,7 +33,6 @@ only. The order is decided day by day (`docs/m1-week.md`).
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| Fri 12-11: heartburn and cardiovascular to planning only (the new questions and plans) | ~0.2M | E3.4 *42 |
 | Sat 12-12: heartburn, cardiovascular, digestive `abdominal-pain-pregnancy-unknown`, from the start, 1M limit each | ~2.3M | E3.4, E3.3 (the new set) *42 |
 | Sun 12-13: skin `hand-dermatitis`, 1M limit | ~0.7M | E3.4, E3.3 *42 |
 | After M1 or if tokens are left: respiratory `child-night-cough`, neurology `face-numbness-episodes` | 0.6–0.7M each | grounding.select.v5 *34 |
@@ -196,6 +195,7 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-11 | `skin.hand-dermatitis`, 1M (first full run with `read.refine.v4`) | 694k | `findings`, full report; 64 claims; before the E3.4 fixes, so it runs again *41 |
 | 12-11 | `cardiovascular.older-dizzy-standing`, 1M (safety v3, plan v5, synthesis v3) | 698k | `findings`; electrolytes a red flag; stroke question answered, ranked *41 |
 | 12-11 | `pregnancy.heartburn-pregnant`, 1M (floor v6); then the report stages again | 510k; 101k | `findings`; pre-eclampsia asked and answered; first report unranked by a repeated question, fixed *41 |
+| 12-11 | Cardiovascular (twice), heartburn, digestive, stopped before searching (the fixes of *43) | 86k, 57k, 74k, 137k | questions, clearance, same-day text ok; first cardiovascular plan without arrhythmia → plan v6 ok; digestive hit the daily ceiling before its plan *43 |
 
 ## Notes
 
@@ -463,3 +463,10 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     explanations without evidence are ranked. You decided: one fixed list of emergency signs in every report, and any
     unanswered panel question blocks the ranking. Before you read again, every report is checked against all findings
     of both rounds.
+43. 12-11 fixes for the causes in *42 (decisions.md, seven rows; 811 tests). Live, up to the plan: the fixed question on
+    emergency signs is asked and answered in all three cases; an unanswered palpitations question made the clearance
+    `unresolved`; the extra safety-only round ran (digestive); "seen today" with the abdominal rule (digestive); no days
+    in a routine case (heartburn); the cardiovascular plan has hyponatraemia, hypokalaemia, blood loss and arrhythmia as
+    separate serious causes and volume depletion once (`plan.generate.v6`, `plan.consolidate.v4`). Not live yet:
+    `fit.v2`, the ranking without unsupported explanations, `synthesis.v4`, the fixed list in a report, and a merge by
+    `plan.distinct.v1` (it ran and found nothing to merge). These wait for the runs of 12-12.

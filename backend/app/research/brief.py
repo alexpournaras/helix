@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any, Iterable, Iterator
 
-from .schemas import BriefCheck, CaseBrief, Unknown
+from .schemas import BriefCheck, CaseBrief, Feature, Unknown
 
 _GONE = object()
 _TOKEN = re.compile(r"([a-z_]+)|\[(\d+)\]")
@@ -200,6 +200,54 @@ def apply_check(brief: CaseBrief, check: BriefCheck) -> tuple[CaseBrief, dict[st
 
 
 # ---------- derived values ----------
+
+MAX_FEATURES = 12
+# The symptom details the fit must weigh, with the words that make each one readable on its own. Onset and severity are
+# left out: they rarely tell causes apart and would only add "unknown" ratings.
+FEATURE_SLOTS = (("triggers", "brought on by: "), ("duration", "lasts: "), ("pattern", "pattern: "),
+                 ("character", "feels like: "), ("relievers", "eased by: "), ("modifiers", "changed by: "))
+_FEATURE_STOP = {"a", "an", "and", "the", "of", "in", "on", "at", "to", "for", "with", "or", "my", "by", "when", "is",
+                 "it", "i", "have", "has", "feeling", "symptom", "symptoms"}
+
+
+# "for two weeks" says since when, not how long an episode lasts.
+_SINCE = re.compile(r"\b(weeks?|months?|years?)\b", re.I)
+
+
+def _feature_words(text: str) -> set[str]:
+    return {w[:5] for w in re.findall(r"[^\W_]+", text.lower()) if w not in _FEATURE_STOP}
+
+
+def complete_features(brief: CaseBrief) -> CaseBrief:
+    """The brief with every stated detail of its main symptoms among `case_features` (12-11 live: "burning after meals
+    and when lying down" left the single feature "first pregnancy", so no explanation could be rated; "a few seconds"
+    was missing from a dizziness case). The model's own features stay first; a detail whose words one feature already
+    has is not repeated. Used on every read, so older cases get it too."""
+    out = list(brief.case_features)
+    known = [_feature_words(f.text) for f in out]
+    used = {f.key for f in out}
+
+    def add(key: str, text: str, facts: list) -> None:
+        words = set().union(*(_feature_words(f.text) for f in facts))
+        if len(out) >= MAX_FEATURES or key in used or not words or any(words <= k for k in known):
+            return
+        out.append(Feature(key=key, text=text[:500], seg_ids=list(dict.fromkeys(s for f in facts for s in f.seg_ids)),
+                           implied=any(getattr(f, "implied", False) for f in facts)))
+        known.append(_feature_words(text))
+        used.add(key)
+
+    for n, s in enumerate(brief.symptoms[:3], 1):
+        where = [f for f in (s.body_site, s.laterality) if f is not None
+                 and not _feature_words(f.text) <= _feature_words(s.name.text)]
+        add(f"symptom_{n}", s.name.text + (f" ({', '.join(f.text for f in where)})" if where else ""), [s.name, *where])
+        for slot, label in FEATURE_SLOTS:
+            f = getattr(s, slot)
+            if f is not None and not (slot == "duration" and _SINCE.search(f.text)):
+                add(f"symptom_{n}_{slot}", f"{s.name.text}, {label}{f.text}", [f])
+    for n, f in enumerate(brief.associated_symptoms, 1):
+        add(f"associated_{n}", f.text, [f])
+    return brief.model_copy(update={"case_features": out})
+
 
 def flags(brief: CaseBrief) -> set[str]:
     """Model flags ∪ keyword flags over conditions and medications."""

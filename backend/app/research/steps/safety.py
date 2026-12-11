@@ -25,7 +25,14 @@ from ..pipeline import Complete, StageContext, StageDef, StepDef, Wait
 from ..schemas import CaseBrief, SafetyReview
 from . import intake
 
-PANEL_VERSION = "safety.panel.v3"  # v3 (12-11): same-day timing, a level on each rule-out question
+PANEL_VERSION = "safety.panel.v4"  # v4 (12-11): beside the core question; v3: same-day timing, question levels
+# Every case is asked the emergency signs once, in fixed words (12-11 reading: breathlessness and black stools were
+# never asked, because the panel chose other questions).
+CORE_KEY = "ruleout.core.emergency_signs"
+CORE_QUESTION = ("Do you have any of these now, or have you had them since this began: chest pain, sudden trouble "
+                 "breathing, fainting, new weakness on one side or trouble speaking, new confusion, black or bloody "
+                 "stools, or vomiting blood?")
+OWN_PREFIXES = ("ruleout.panel.", "ruleout.core.")  # the questions Helix itself asks, not a rule or a guideline item
 URGENCY_LEVEL = {"emergency": "emergency", "urgent": "urgent", "routine": "routine_review",
                  "routine_review": "routine_review"}
 STATE_ORDER = ("not_applicable", "unknown", "fires")
@@ -96,7 +103,7 @@ def current_brief(conn: sqlite3.Connection, investigation_id: int) -> tuple[int,
     if row is None:
         return None
     data = row["data"] if isinstance(row["data"], dict) else json.loads(row["data"])
-    return int(row["version"]), CaseBrief.model_validate(data)
+    return int(row["version"]), B.complete_features(CaseBrief.model_validate(data))
 
 
 # ---------- the step ----------
@@ -104,7 +111,7 @@ def current_brief(conn: sqlite3.Connection, investigation_id: int) -> tuple[int,
 def asked_rule_outs(conn: sqlite3.Connection, investigation_id: int) -> list[dict]:
     """The safety questions saved by earlier reviews of this investigation (key, text, status, why), with the level
     the panel gave each of its own."""
-    levels: dict[str, str] = {}
+    levels: dict[str, str] = {CORE_KEY: "emergency"}
     for r in conn.execute("SELECT panel FROM safety_reviews WHERE investigation_id = ? ORDER BY id",
                           (investigation_id,)):
         levels.update((_decode(r)["panel"] or {}).get("question_levels") or {})
@@ -114,30 +121,39 @@ def asked_rule_outs(conn: sqlite3.Connection, investigation_id: int) -> list[dic
 
 
 def unanswered_panel(asked: list[dict]) -> list[dict]:
-    """The panel's own rule-outs that were put to the person and not answered. A question that a later review closed
-    itself, or whose sign was answered under another key, doesn't count."""
+    """Helix's own rule-outs (the panel's and the core question) without an answer. A question that a later review
+    closed itself, one merged into an answered question, or one answered under another key, doesn't count."""
     done = [q for q in asked if q["status"] == "answered"]
-    answered = {key_signature(q["key"]) for q in done}
-    return [q for q in asked if q["key"].startswith("ruleout.panel.") and q["status"] == "skipped" and q.get("level")
+    answered, done_keys = {key_signature(q["key"]) for q in done}, {q["key"] for q in done}
+
+    def merged_away(q: dict) -> bool:
+        m = re.search(r"merged with ([\w.:-]+)\)", q.get("why") or "")
+        return bool(m) and m.group(1) in done_keys
+    return [q for q in asked if q["key"].startswith(OWN_PREFIXES) and q["status"] != "answered" and q.get("level")
+            and not merged_away(q)
             and "superseded by safety review" not in (q.get("why") or "") and key_signature(q["key"]) not in answered
             and not any(covers(d.get("text") or "", q.get("text") or "") for d in done)]
 
 
-def covers(asked_text: str, text: str) -> bool:
-    """True when `asked_text` already asks (nearly) every sign in `text`: at least 4 content words, 80% of them shared.
+def covers(asked_text: str, text: str, share: float = 0.8) -> bool:
+    """True when `asked_text` already asks (nearly) every sign in `text`: at least 4 content words, `share` of them
+    shared.
     12-11 live: the panel repeated the pre-eclampsia rule's question in other words, and the repeat, skipped, left the
     case unresolved although the rule's question was answered."""
-    words = lambda t: {_stem(w) for w in re.findall(r"[a-z]+", t.lower()) if w not in STOP_WORDS and len(w) > 1}
-    new = words(text)
-    return len(new) >= 4 and len(new & words(asked_text)) >= 0.8 * len(new)
+    new = content_words(text)
+    return len(new) >= 4 and len(new & content_words(asked_text)) >= share * len(new)
+
+
+def content_words(text: str) -> set[str]:
+    return {_stem(w) for w in re.findall(r"[a-z]+", text.lower()) if w not in STOP_WORDS and len(w) > 1}
 
 
 STOP_WORDS = {"a", "an", "and", "any", "of", "on", "or", "in", "the", "to", "with", "your", "you", "do", "have",
-              "has", "recent", "recently"}
+              "has", "recent", "recently", "because", "when", "this", "happen", "happens", "these", "been", "had"}
 
 
 def _stem(word: str) -> str:
-    for suffix in ("ness", "ial", "ing", "al", "es", "s", "e"):
+    for suffix in ("ness", "ial", "ing", "al", "ed", "es", "s", "e"):
         if word.endswith(suffix) and len(word) - len(suffix) >= 3:
             return word[:-len(suffix)]
     return word
@@ -212,14 +228,20 @@ def combine(rules: R.RuleOutcome, members: list[tuple[str, SafetyReview]], items
             continue  # no plain question from the guideline extraction; the panel's own questions cover it
         questions.append({"key": f"ruleout.{i['ref']}", "text": i["question"], "why": i["text"],
                           "targets": [i["ref"]], "item_id": i["id"]})
+    stop = level == "emergency" or crisis  # nothing holds up an emergency
+    if not stop and not any(q["key"] == CORE_KEY and q["status"] != "open" for q in asked or []):
+        questions.append({"key": CORE_KEY, "text": CORE_QUESTION, "why": "asked in every case", "targets": []})
+        question_levels[CORE_KEY] = "emergency"
     earlier = {key_signature(q["key"]): q for q in asked or [] if q["key"].startswith("ruleout.panel.")}
+    answered_texts = {" ".join(q["text"].lower().split()) for q in asked or []
+                      if q["status"] == "answered" and q.get("text")}
     # A rule's own rule-out already asks it (12-06 live: `panel.stroke_signs` copied `rule:neuro.stroke_signs`).
     panel_seen: set[frozenset[str]] = {key_signature(h.ref.rsplit(".", 1)[-1]) for h in rules.unknown}
     rule_texts = {" ".join(q["text"].lower().split()) for q in questions}
     for _, review in members:
         for q in review.rule_out_questions:
             sig = key_signature(q.key)
-            if not sig or sig in panel_seen or any(covers(t, q.text) for t in rule_texts) \
+            if not sig or sig in panel_seen or any(covers(t, q.text) for t in rule_texts | answered_texts) \
                     or " ".join(q.text.lower().split()) in rule_texts:
                 for key in [k for k in question_levels if key_signature(k) == sig and q.level == "emergency"]:
                     question_levels[key] = "emergency"  # two members, one sign: the more cautious level
@@ -232,6 +254,17 @@ def combine(rules: R.RuleOutcome, members: list[tuple[str, SafetyReview]], items
             questions.append({"key": key, "text": prev["text"] if prev else q.text, "why": "safety panel",
                               "targets": []})
             question_levels[key] = q.level
+    # A panel question not yet put to the person stays, unless this review asks the same in other words (12-11: the
+    # second review closed "black stools or vomiting blood" before anyone asked it).
+    for q in asked or []:
+        if stop or not q["key"].startswith("ruleout.panel.") or q["status"] != "open" or not q.get("text") \
+                or any(q["key"] == x["key"] for x in questions) or key_signature(q["key"]) in panel_seen \
+                or any(covers(x["text"], q["text"], 0.6) or
+                       content_words(q["text"]) <= content_words(x["text"]) for x in questions) \
+                or any(covers(t, q["text"]) for t in answered_texts):
+            continue
+        questions.append({"key": q["key"], "text": q["text"], "why": "safety panel", "targets": []})
+        question_levels[q["key"]] = q.get("level") or "urgent"
     seen, unique = set(), []
     for q in questions:
         if q["key"] not in seen:
@@ -250,9 +283,11 @@ def combine(rules: R.RuleOutcome, members: list[tuple[str, SafetyReview]], items
 
 
 def _clearance(level: str, open_emergency: list[str], open_urgent: list[str]) -> dict:
+    """Unresolved: an emergency-level rule-out, or any question of Helix's own at any level, has no answer (the second
+    part is the owner's decision of 12-11)."""
     if level == "emergency":
         state = "emergency"
-    elif open_emergency:
+    elif open_emergency or any(k.startswith(OWN_PREFIXES) for k in open_urgent):
         state = "unresolved"
     elif level == "urgent":
         state = "urgent"
@@ -275,27 +310,34 @@ def clearance(level: str, unknown_rules: list, unknown_items: list[dict], unansw
 
 
 def latest_clearance(conn: sqlite3.Connection, investigation_id: int) -> dict:
-    """The latest review's clearance; a panel rule-out that has been answered since then is no longer open."""
+    """The latest review's clearance, with Helix's own questions as they stand now (answered or still open)."""
     row = conn.execute("SELECT level, panel FROM safety_reviews WHERE investigation_id = ? ORDER BY id DESC LIMIT 1",
                        (investigation_id,)).fetchone()
     found = ((_decode(row)["panel"] or {}).get("clearance") if row else None) or \
         {"state": "passed", "open_emergency": [], "open_urgent": []}
-    keys = [*found["open_emergency"], *found["open_urgent"]]
-    if not any(k.startswith("ruleout.panel.") for k in keys):
+    if row is None:
         return found
-    still = {q["key"] for q in unanswered_panel(asked_rule_outs(conn, investigation_id))}
-    keep = lambda ks: [k for k in ks if not k.startswith("ruleout.panel.") or k in still]
-    return _clearance(row["level"], keep(found["open_emergency"]), keep(found["open_urgent"]))
+    still = unanswered_panel(asked_rule_outs(conn, investigation_id))
+
+    def now_open(keys: list[str], level: str) -> list[str]:
+        return [k for k in keys if not k.startswith(OWN_PREFIXES)] + [q["key"] for q in still if q["level"] == level]
+    return _clearance(row["level"], now_open(found["open_emergency"], "emergency"),
+                      now_open(found["open_urgent"], "urgent"))
 
 
-def emergency_signs_asked(conn: sqlite3.Connection, investigation_id: int) -> list[str]:
-    """The emergency rules' own questions that were put to this person (curated text), for the report's medical
-    attention section: the signs to act on if they appear later."""
+def emergency_signs(conn: sqlite3.Connection, inv: dict) -> list[str]:
+    """What the report lists as reasons to get help at once: the fixed signs for this person's populations, then the
+    titles of the emergency rules whose question was put to this person and that the fixed list doesn't cover."""
+    signs = R.warning_signs(inv.get("special_populations") or [])
     rules = {f"ruleout.rule:{r.id}": r for r in R.loader.floor().rules}
     for pack in R.loader.load_packs().values():
         rules.update({f"ruleout.pack:{pack.complaint}:{r.id}": r for r in pack.red_flags})
-    return [q["text"] for q in asked_rule_outs(conn, investigation_id)
-            if (r := rules.get(q["key"])) and r.level == "emergency" and not r.crisis]
+    for q in asked_rule_outs(conn, inv["id"]):
+        r = rules.get(q["key"])
+        if r and r.level == "emergency" and not r.crisis and r.population == "all" and r.title not in signs \
+                and not covers(" ".join(signs), r.title, 0.6):
+            signs.append(r.title)
+    return signs
 
 
 def ranking_allowed(conn: sqlite3.Connection, investigation_id: int) -> bool:
@@ -389,12 +431,14 @@ def questions_needed(sc: StageContext, review: dict | None) -> bool:
     rnd = sc.inv["round"]
     used = sc.conn.execute("SELECT COUNT(*) AS n FROM research_tasks WHERE investigation_id = ? AND step = 'questions' "
                            "AND key LIKE ?", (sc.id, f"questions:r{rnd}:%")).fetchone()["n"]
-    if used >= int(_questions_cfg(sc)["max_rounds"]):
-        return False
     asked = {r["key"]: r["status"] for r in sc.conn.execute(
         "SELECT key, status FROM clarifying_questions WHERE investigation_id = ?", (sc.id,))}
     pending_keys = set((review or {}).get("panel", {}).get("questions") or [])
     rule_out = any(asked.get(k) == "open" for k in pending_keys)
+    limit = int(_questions_cfg(sc)["max_rounds"])
+    if used >= limit:
+        # One more round, for safety questions only: whatever the panel asks is put to the person (12-11).
+        return bool(limit) and rule_out and used == limit
     if sc.inv.get("segment_no", 0) and not rule_out:
         return False  # a follow-up cycle asks only for pending rule-outs
     if rule_out:

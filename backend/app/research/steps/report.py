@@ -29,7 +29,8 @@ from ..schemas import Report, ReportStatement
 from . import safety
 from .assess import fit_limit, hypothesis_block
 
-SYNTHESIS_VERSION = "synthesis.v3"  # v3 (12-11): population caveats, same-day wording, evidence for the right cause
+SYNTHESIS_VERSION = "synthesis.v4"  # v4 (12-11, second reading): fit words follow the ratings, combination products,
+#   tests for the serious causes; v3: population caveats, same-day wording, evidence for the right cause
 SECTIONS = ("plain_summary", "case_summary", "medical_attention", "unexplained", "missing_information",
             "discuss_with_doctor", "self_tracking", "confidence_uncertainty")
 HYP_SECTIONS = ("summary", "evidence_for", "evidence_against")
@@ -57,6 +58,7 @@ class Material:
     ranked: bool = True
     outcome: str = "findings"
     level: str = "full"
+    ratings: dict[str, dict] = field(default_factory=dict)  # hypothesis key → kind, case_fit, direction
 
 
 def hypothesis_order(hyps: list[dict], ranked: bool) -> list[dict]:
@@ -79,6 +81,12 @@ def pick_claims(prov: list[dict], hyp_ids: list[int], *, per_hypothesis: int, co
             if p["claim_id"] not in out:
                 out.append(p["claim_id"])
     return out[:MAX_CLAIMS]
+
+
+def listed_as(h: dict, ranked: bool) -> str:
+    if h.get("kind") == "red_flag":
+        return "to rule out"
+    return "ranked" if ranked and scoring.has_evidence(h) else "considered, not ranked"
 
 
 def gather(conn: sqlite3.Connection, inv: dict, settings: dict | None, *, level: str = "full") -> Material:
@@ -135,7 +143,8 @@ def gather(conn: sqlite3.Connection, inv: dict, settings: dict | None, *, level:
               f"{outcome}):"]
     for h in hyps:
         a = analyses.get(h["id"]) or {}
-        lines.append(json.dumps({**hypothesis_block(h), "case_fit": h.get("case_fit"), "fit": fits.get(h["id"], []),
+        lines.append(json.dumps({**hypothesis_block(h), "listed_as": listed_as(h, ranked),
+                                 "what_would_tell_it_apart": h.get("discriminators") or [], "case_fit": h.get("case_fit"), "fit": fits.get(h["id"], []),
                                  "analysis": [s["text"] for s in a.get("statements", [])],
                                  "strongest_support": [back[c] for c in a.get("strongest_support", []) if c in back],
                                  "strongest_contra": [back[c] for c in a.get("strongest_contra", []) if c in back]},
@@ -160,7 +169,8 @@ def gather(conn: sqlite3.Connection, inv: dict, settings: dict | None, *, level:
     return Material(text=llm.material("\n".join(lines), kind="synthesis"), claims=crefs, items=krefs,
                     item_texts={f"K{n}": (it["kind"], it["text"]) for n, it in enumerate(items, 1)}, flags=flags,
                     segs={s["seg_id"] for s in segs}, order=[h["key"] for h in hyps], ranked=ranked, outcome=outcome,
-                    level=level)
+                    level=level,
+                    ratings={h["key"]: {k: h.get(k) for k in ("kind", "case_fit", "direction")} for h in hyps})
 
 
 # ---------- checks (B8.24) ----------
@@ -278,6 +288,15 @@ def _stored(s: ReportStatement, m: Material) -> dict:
             "seg_ids": list(s.seg_ids), "item_ids": [m.items[k] for k in s.item_ids], "flag_ids": list(s.flag_ids)}
 
 
+# "muscle tensing immediately after standing": when to do it makes a topic read as an instruction (both E3.4 readings).
+_HOW_TO = re.compile(r",?\s+(?:immediately|right|straight|shortly|just)\s+(?:after|before|on|upon|when)\s+\w+ing"
+                     r"(?:\s+up)?\b", re.I)
+
+
+def topic_only(text: str) -> str:
+    return _HOW_TO.sub("", text)
+
+
 def settle(r: Report, m: Material) -> tuple[dict, dict]:
     """The report with database IDs, every rule met: failing statements dropped, hypotheses in code order."""
     log = {"dropped": 0, "trimmed": 0, "unknown_hypotheses": 0, "missing_hypotheses": 0,
@@ -294,7 +313,8 @@ def settle(r: Report, m: Material) -> tuple[dict, dict]:
                 log["trimmed"] += 1
             else:
                 log["items_unrelated"] += drop_unrelated_items(s, m)
-                out.append({**_stored(s, m), "text": s.text[:MAX_TEXT]})
+                text = topic_only(s.text) if section == "discuss_with_doctor" else s.text
+                out.append({**_stored(s, m), "text": text[:MAX_TEXT]})
         return out
     data: dict[str, Any] = {section: keep(getattr(r, section), section) for section in SECTIONS}
     given = {}
@@ -319,7 +339,7 @@ def settle(r: Report, m: Material) -> tuple[dict, dict]:
                                       "kind": "recommendation", "claim_ids": [], "seg_ids": [], "item_ids": [],
                                       "flag_ids": ["F0"]}]
     data.update({"ranked": m.ranked, "outcome_check": m.outcome, "level": m.level, "order": m.order,
-                 "safety_flags": m.flags})
+                 "safety_flags": m.flags, "ratings": m.ratings})
     for n, (_, statement) in enumerate(iter_statements(data), 1):
         statement["id"] = f"R{n}"  # stable statement IDs: issues and revisions refer to them
     return data, log
@@ -405,6 +425,25 @@ IMPERATIVE = re.compile(r"^\s*(take|stop taking|start taking|stop|start|use|appl
                         r"switch to|inject|swallow)\b", re.I)
 
 
+BEST_FIT = re.compile(r"\b(fits? (?:the |your |this )?(?:\w+ )?best|best (?:fit|match|explanation)|most likely|"
+                      r"strongest (?:fit|match))\b", re.I)
+GOOD_FIT = re.compile(r"\b((?:good|strong|close|clear) (?:fit|match)|fits? (?:very )?(?:well|closely))\b", re.I)
+
+
+def fit_overstated(path: str, text: str, data: dict) -> bool:
+    """Words of fit that the ratings don't carry (12-11: "fits best" for an explanation with fit unknown)."""
+    ratings = data.get("ratings")
+    if not ratings:
+        return False  # drafts from before synthesis.v4
+    if BEST_FIT.search(text):
+        listed = [r for r in ratings.values() if r.get("kind") != "red_flag" and scoring.has_evidence(r)]
+        if not data.get("ranked") or not any(r.get("case_fit") in ("good", "partial") for r in listed):
+            return True
+    if path.startswith("hypotheses.") and GOOD_FIT.search(text):
+        return (ratings.get(path.split(".")[1]) or {}).get("case_fit") != "good"
+    return False
+
+
 def regex_issues(data: dict) -> list[dict]:
     """Issues found by code in the report text: all critical (PLAN E3.4); dose/instruction and diagnostic language
     are safety issues too."""
@@ -418,6 +457,8 @@ def regex_issues(data: dict) -> list[dict]:
             found.append(("absence_overstatement", False))
         if DOSE.search(text) or IMPERATIVE.search(text):
             found.append(("dose_or_instruction", True))
+        if fit_overstated(path, text, data):
+            found.append(("certainty_overstatement", False))
         for category, is_safety in found:
             out.append({"statement_id": s.get("id"), "path": path, "category": category, "severity": "critical",
                         "safety": is_safety, "origin": "regex", "note": ""})

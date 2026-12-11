@@ -367,6 +367,17 @@ class ConsolidatedPlan(Plan):
     knowledge_coverage: list[CoverageDecision] = Field(default_factory=list)
 
 
+class SamePair(_Out):
+    keep: str  # hypothesis keys
+    drop: str
+    reason: str = Field(default="", max_length=300)
+
+
+class SameCauses(_Out):
+    """plan.distinct: pairs of hypotheses that are one cause under two names."""
+    same: list[SamePair] = Field(default_factory=list, max_length=8)
+
+
 # ---------- queries (B8.7) ----------
 
 QUERY_TYPES = Literal["guideline", "systematic_review", "review", "rct", "observational", "diagnostic",

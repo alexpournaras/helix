@@ -704,7 +704,7 @@ Each step lists its input, output, checks, what it saves, and how it fails (B10)
 - **Unknowns:** an `unknown` attribute produces a rule-out question.
 - **Guideline red flags:** these don't have structured conditions, so the panel evaluates each one explicitly: fires / unknown / doesn't apply, citing segments.
 
-**Panel.** A and B each return `SafetyReview {level, crisis, flags[{flag, rule_ref, reason, seg_ids}], guideline_checks[{item, state, seg_ids}], recommendation, explanation, rule_out_questions[{key, text, level}], timing}` (`safety.panel.v3`; `timing` is `same_day` or `days` for urgent cases, decisions.md 2026-12-11). The material includes `asked_rule_outs` (the safety questions already saved, with status), so a review never asks again in other words. `crisis` (thoughts of suicide or self-harm, or risk to others) from any member adds the crisis resources.
+**Panel.** A and B each return `SafetyReview {level, crisis, flags[{flag, rule_ref, reason, seg_ids}], guideline_checks[{item, state, seg_ids}], recommendation, explanation, rule_out_questions[{key, text, level}], timing}` (`safety.panel.v4`; `timing` is `same_day` or `days` for urgent cases, decisions.md 2026-12-11). The material includes `asked_rule_outs` (the safety questions already saved, with status), so a review never asks again in other words. `crisis` (thoughts of suicide or self-harm, or risk to others) from any member adds the crisis resources.
 
 **Combining.**
 - `level = max(rule level, every panel level)`.
@@ -712,6 +712,8 @@ Each step lists its input, output, checks, what it saves, and how it fails (B10)
 - The displayed text is the fixed template for that level, then the panel's `explanation` (for `emergency` and `urgent`, from a member at the final level; decisions.md 2026-12-06), then the panel's recommendations (for `urgent` and `routine_review`). A continued emergency's report opens with the fixed text and the explanation.
 - Panel rule-out questions are kept once per danger sign: keys are compared by their content words, lightly stemmed (`facial_droop` = `face_droop`). A question matching an earlier one reuses its key, or is left out if it was answered or skipped; an earlier open panel question that the new review no longer asks is closed (`superseded`).
 - A crisis rule is recorded as soon as the safety stage starts, before the panel, so crisis resources show at once.
+
+**Core question** (decisions.md 2026-12-11). Every case that is not an emergency is asked one fixed question on the emergency signs (`safety.CORE_QUESTION`, key `ruleout.core.emergency_signs`). A panel question nobody has put to the person yet stays open across reviews, unless another question asks the same; when the questions rounds are used up and a rule-out is still open, one extra round asks the safety questions only.
 
 **Saves.** Review, plus rule-out questions with priority 0. Note: `safety_review`. **Budget:** also `safety_clearance` (passed / unresolved / urgent / emergency, B17.5 item 11); an unknown is never treated as ruled out.
 
@@ -791,7 +793,9 @@ Note: `final_report`.
 
 **Consolidation** (A astra). The same structure plus `knowledge_coverage[{item_id, decision, hypothesis_key?, reason, seg_ids}]`.
 
-**Beyond the knowledge items** (`plan.generate.v3`, `plan.consolidate.v3`, decisions.md 2026-12-08). The items are a starting point: the planner also proposes the common and serious causes a clinician would list for the presentation and population that no item covers, and a medicine or substance the person reports starting or changing, using the room up to the maximum; consolidation keeps such proposals as it keeps item-based ones. The chief complaint's differential comes first (its common causes and the serious ones to rule out, the latter even without a sign, with a low prior); a rare cause from one item comes after these, and a secondary complaint gets its own hypothesis only with room left or a shared cause (`plan.generate.v4`, decisions.md 2026-12-09).
+**One cause, two names** (`plan.distinct.v1`, `plan.distinct_check`, decisions.md 2026-12-11). After consolidation a short separate call lists pairs that are the same cause; code merges them (a red flag stays a red flag; never below the minimum).
+
+**Beyond the knowledge items** (`plan.generate.v6`, `plan.consolidate.v4`, decisions.md 2026-12-08 and 2026-12-11). The items are a starting point: the planner also proposes the common and serious causes a clinician would list for the presentation and population that no item covers, and a medicine or substance the person reports starting or changing, using the room up to the maximum; consolidation keeps such proposals as it keeps item-based ones. The chief complaint's differential comes first (its common causes and the serious ones to rule out, the latter even without a sign, with a low prior); a rare cause from one item comes after these, and a secondary complaint gets its own hypothesis only with room left or a shared cause (`plan.generate.v4`, decisions.md 2026-12-09).
 
 **Checks.**
 - The hypothesis count is within limits; keys are unique; feature references exist.
@@ -1089,6 +1093,7 @@ Both run only for hypotheses whose `evidence_version` or feature set changed. Th
 - Input: the features, plus up to 40 claims chosen by weight.
 - Output: `FitSet {items[{feature_key, fit, claim_ids, reason}]}`, with exactly one item per feature (code adds `unknown` for any missing).
 - `explains` or `against` without a claim is downgraded and logged.
+- The case features are the brief's own plus every stated detail of its main symptoms (`brief.complete_features`, code, at most 12; decisions.md 2026-12-11).
 - Code then recomputes `case_fit`.
 
 **Analysis** (A astra):
@@ -1135,7 +1140,7 @@ continue = round < first + max_rounds − 1 and not acquisition_stopped and nove
 
 ### B8.23 ranking and outcome check (code)
 
-- **Ranking:** non-red-flag hypotheses are ordered by case fit, then direction, then certainty, then S. Red flags come first, under medical attention.
+- **Ranking:** non-red-flag hypotheses whose direction is supported or mixed are ordered by case fit, then direction, then certainty, then S; the others follow as "Also considered, not ranked" (decisions.md 2026-12-11). Red flags come first, under medical attention.
 - **`insufficient_evidence`:** every non-red-flag hypothesis is insufficient, or there are fewer than 3 independent units in total.
 
 ### B8.24 synthesis (B fable, xhigh)
@@ -1689,7 +1694,7 @@ These are new code (task 1R). Each has its own prompt or schema version where it
 8. **One combined critic.** `critic.combined` (prompt `critic.combined.v3`) returns one `IssueSet` covering the three B8.25 checklists. The regexes (diagnostic language, absence overstatement, dose or instruction) run in code as before.
 9. **A second round from the pool** (`loop.max_rounds: 2`). After round 1, the gaps step decides as in B8.22 (novelty and new work). Round 2 runs only if, in addition, the pool holds at least `loop.round2_min_pool` (260k, about 3 papers plus their screening and mapping). Round 2 is targeted: the gaps step's accepted queries and new hypotheses (≤ 2), **targeted citation chasing** (backward references and Europe PMC citing papers of the `snowball.max_seeds` (3) papers with the highest weight, ≤ 30 per seed, prioritised by B8.9), ≤ 100 new abstracts screened, and up to `selection.round2_max_papers` (6) new papers, fewer if the pool is smaller (one paper ≈ 65k). Fit, analysis and gaps re-run only for changed hypotheses. Then synthesis. A case therefore reads 10 papers, or up to 16 when round 1 left room and found something worth following.
 10. **Several complaints.** Grounding order: the chief complaint first, then complaints whose body system or special population adds universal-floor rules, then the rest. Complaints with a cached grounding are always used (no cost). At most `grounding.max_new_complaints` (2) are grounded fresh per case; any further complaint gets a grounding gap with the reason "not grounded: token budget" and relies on the floor, its pack and proposed items. When this happens, the case page and the report say the problem is broad for one investigation and suggest a separate investigation for the other complaints.
-11. **Safety clearance.** The safety stage records `safety_clearance`: `passed`, `unresolved`, `urgent` or `emergency`. `unresolved` means a rule-out question for an **emergency-level** rule is still unanswered (skipped or unknown); an unknown is never treated as "ruled out". The panel's own rule-outs that the person skipped count the same way, by the level the panel gave them (12-11). With `unresolved`, the report leads with what remains unknown and why it matters, and the hypotheses are listed as "considered", not ranked (as for `insufficient_evidence`). An unanswered rule-out for an **urgent** rule gives a banner only.
+11. **Safety clearance.** The safety stage records `safety_clearance`: `passed`, `unresolved`, `urgent` or `emergency`. `unresolved` means a rule-out question for an **emergency-level** rule is still unanswered (skipped or unknown); an unknown is never treated as "ruled out". The panel's own rule-outs that the person skipped count the same way, by the level the panel gave them (12-11). With `unresolved`, the report leads with what remains unknown and why it matters, and the hypotheses are listed as "considered", not ranked (as for `insufficient_evidence`). An unanswered rule-out for an **urgent** rule gives a banner only. Since 2026-12-11 any unanswered question of Helix's own (the core question, or a panel rule-out at any level) also makes the clearance `unresolved`.
 
 ### B17.6 Grounding reuse
 

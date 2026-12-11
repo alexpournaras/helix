@@ -93,8 +93,10 @@ class SafetyStepBase(ResearchTestCase):
                                providers={"openai": self.a, "anthropic": self.b},
                                limiters=Limiters({}), prices=PriceTable())
 
-    def seed(self, text, brief=None, *, complaints=None, settings=None, grounded=True):
-        """An investigation at the safety stage with segments and brief v1 (intake already done)."""
+    def seed(self, text, brief=None, *, complaints=None, settings=None, grounded=True,
+             core_answered=True):
+        """An investigation at the safety stage with segments and brief v1 (intake already done). `core_answered`: the
+        question on the emergency signs every case gets (12-11) has its answer, so a test sees only its own ones."""
         inv_id = self.db.create_investigation(text, profile="quality", settings_snapshot=settings or {},
                                               synthetic=True)
         complaints = complaints if complaints is not None else [{"key": "c", "text": "c", "seg_ids": ["U1"],
@@ -106,6 +108,11 @@ class SafetyStepBase(ResearchTestCase):
                               check=None, prompt_version="test")
             self.db.update_investigation(inv_id, conn=conn, stage="safety", complaints=complaints,
                                          special_populations=pops)
+            if core_answered:
+                self.db.insert(conn, "clarifying_questions", {
+                    "investigation_id": inv_id, "research_round": 1, "origin": "safety", "key": safety.CORE_KEY,
+                    "text": safety.CORE_QUESTION, "why": "asked in every case", "priority": 0, "qround": 0,
+                    "status": "answered", "answer": "None of these."})
             if grounded:
                 for c in complaints:
                     self.ground(conn, inv_id, c["key"], B.population_key(pops))
@@ -165,7 +172,7 @@ class SafetyStepTests(SafetyStepBase):
             {"key": "abdominal_pain_possible_pregnancy", "text": "Could you be pregnant?"},
             {"key": "fever", "text": "Do you have a fever?"}])
         await self.run_inv(inv_id, copy, copy)
-        keys = [r["key"] for r in self.db.query("SELECT key FROM clarifying_questions WHERE investigation_id = ? "
+        keys = [r["key"] for r in self.db.query("SELECT key FROM clarifying_questions WHERE why != 'asked in every case' AND investigation_id = ? "
                                                 "ORDER BY id", (inv_id,))]
         self.assertEqual(keys, ["ruleout.rule:gut.abdominal_pain_possible_pregnancy", "ruleout.panel.fever"])
 
@@ -366,7 +373,8 @@ class SafetyStepTests(SafetyStepBase):
         inv_id = self.seed("Synthetic case. A mild itch on my arm for a week.")
         qs = [{"key": "fever", "text": "Do you have a fever?"}]
         await self.run_inv(inv_id, lambda r: review(rule_out_questions=qs), lambda r: review(rule_out_questions=qs))
-        rows = self.db.query("SELECT key, priority FROM clarifying_questions WHERE investigation_id = ?", (inv_id,))
+        rows = self.db.query("SELECT key, priority FROM clarifying_questions WHERE why != 'asked in every case' AND "
+                             "investigation_id = ?", (inv_id,))
         self.assertEqual(rows, [{"key": "ruleout.panel.fever", "priority": 0}])
 
     def test_key_signature_matches_wording_variants(self):
@@ -384,7 +392,7 @@ class SafetyStepTests(SafetyStepBase):
         b = lambda r: review(rule_out_questions=[{"key": "face_droop", "text": "Does your face droop?"},
                                                  {"key": "arm_leg_weakness", "text": "Any arm or leg weakness?"}])
         await self.run_inv(inv_id, a, b)
-        keys = [r["key"] for r in self.db.query("SELECT key FROM clarifying_questions WHERE investigation_id = ? "
+        keys = [r["key"] for r in self.db.query("SELECT key FROM clarifying_questions WHERE why != 'asked in every case' AND investigation_id = ? "
                                                 "ORDER BY id", (inv_id,))]
         self.assertEqual(keys, ["ruleout.panel.facial_droop", "ruleout.panel.arm_or_leg_weakness"])
         self.assertEqual(self.reviews(inv_id)[0]["panel"]["questions"], keys)
@@ -404,16 +412,16 @@ class SafetyStepTests(SafetyStepBase):
         await self.again(inv_id, knowledge_version=1)
         self.assertIn('"asked_rule_outs"', self.a.requests[-1].user)
         self.assertIn("ruleout.panel.speech_trouble", self.a.requests[-1].user)
-        rows = {r["key"]: r for r in self.db.query("SELECT * FROM clarifying_questions WHERE investigation_id = ?",
+        rows = {r["key"]: r for r in self.db.query("SELECT * FROM clarifying_questions WHERE why != 'asked in every case' AND investigation_id = ?",
                                                    (inv_id,))}
         self.assertEqual(sorted(rows), ["ruleout.panel.facial_droop", "ruleout.panel.fever",
                                         "ruleout.panel.new_confusion", "ruleout.panel.speech_trouble"])
         self.assertEqual(self.reviews(inv_id)[1]["panel"]["questions"],
-                         ["ruleout.panel.facial_droop", "ruleout.panel.new_confusion"])
+                         ["ruleout.panel.facial_droop", "ruleout.panel.new_confusion", "ruleout.panel.fever"])
         self.assertEqual(rows["ruleout.panel.facial_droop"]["status"], "open")
         self.assertEqual(rows["ruleout.panel.speech_trouble"]["status"], "answered")
-        self.assertEqual(rows["ruleout.panel.fever"]["status"], "skipped")
-        self.assertIn("superseded by safety review", rows["ruleout.panel.fever"]["why"])
+        # Nobody asked the person about fever yet, so the question stays (12-11; before, the review closed it unasked).
+        self.assertEqual(rows["ruleout.panel.fever"]["status"], "open")
 
     async def test_explanation_follows_the_fixed_text_for_emergency_and_urgent_only(self):
         r = next(x for x in loader.floor().rules if x.level == "emergency" and not x.crisis and x.population == "all")

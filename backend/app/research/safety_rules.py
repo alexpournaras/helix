@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Iterable
 
@@ -46,6 +47,36 @@ CRISIS_RESOURCES = (
     "- UK and Ireland: Samaritans, 116 123, free, 24 hours.\n"
     "- US: call or text 988 (Suicide & Crisis Lifeline).\n"
     "- Elsewhere: your local emergency number, or a crisis line listed at findahelpline.com.")
+# The signs every report lists as a reason to get help at once (12-11, owner's decision): fixed text, so no report loses
+# one. Taken from the floor's emergency rules; fainting without other signs and drowsiness were added by the owner.
+WARNING_SIGNS = {
+    "all": ("Chest pain, above all with breathlessness, sweating or sickness, or spreading to the arm, jaw, neck or back",
+            "Sudden or severe breathlessness, or blue lips",
+            "Fainting or passing out",
+            "Signs of a stroke: face drooping, weakness or numbness on one side, trouble speaking, sudden loss of vision",
+            "New confusion, or unusual drowsiness",
+            "Vomiting blood, or black, tarry stools"),
+    "pregnancy": ("Severe headache, vision problems, pain just below the ribs, sudden swelling of the face, hands or "
+                  "feet, or a very high blood pressure reading (possible pre-eclampsia)",
+                  "Vaginal bleeding, waters breaking early, or the baby moving less in pregnancy",
+                  "Severe pain in the belly in pregnancy"),
+    "infant": ("A baby who is floppy, very drowsy or hard to wake, or a fever in a baby under 3 months",
+               "A baby working hard to breathe, or with no wet nappies"),
+    "child": ("A child working hard to breathe, or who is very drowsy, floppy or not drinking",),
+    "older": ("A fall with a blow to the head, above all while taking blood thinners",),
+    "immunocompromised": ("A fever while the immune system is weakened",),
+}
+
+
+def warning_signs(populations: Iterable[str]) -> list[str]:
+    wanted = set(populations)
+    return [s for pop, signs in WARNING_SIGNS.items() if pop == "all" or pop in wanted for s in signs]
+
+
+# "at your next routine visit or within the next few days" (12-11 reading): a routine case names no days.
+_DAYS = re.compile(r"\s*,?\s*(?:\b(?:or|and)\s+)?\b(?:with)?in\s+(?:the\s+next\s+)?(?:a\s+)?"
+                   r"(?:few\s+|couple\s+of\s+|\d+\s+)?days\b", re.I)
+
 STOPPED = "Research stopped for your safety. Helix won't continue this investigation."
 
 
@@ -126,6 +157,8 @@ def display_text(level: str, recommendations: Iterable[str] = (), crisis: bool =
     if explanation.strip() and level in ("emergency", "urgent"):
         parts.append(explanation.strip())
     recs = [r.strip() for r in recommendations if r and r.strip()]
+    if level == "routine_review":
+        recs = [_DAYS.sub("", r) for r in recs]
     if recs and level in ("routine_review", "urgent"):  # emergency wording stays fixed (B1.8)
         parts.append("\n".join(f"- {r}" for r in dict.fromkeys(recs)))
     return "\n\n".join(parts)

@@ -147,8 +147,8 @@ Code, after the second reading (fixes for the causes, not the single findings):
 - [ ] Every symptom detail reaches the case fit; explanations without evidence are not ranked; same cause named twice
   is merged
 - [ ] One fixed list of emergency signs in every report; panel questions are never closed unasked; any unanswered one
-  blocks the ranking
-- [ ] Tests first, then heartburn and cardiovascular to planning only (~0.2M)
+  blocks the ranking (the questions and the block are live; the list waits for a report)
+- [x] Tests first, then heartburn, cardiovascular and digestive up to the plan (354k): progress *43
 
 ## Day 6: Sat 12-12
 

@@ -20,11 +20,12 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from .. import scoring
 from ..db import _decode, now
 from ..pipeline import Complete, StageContext, StageDef, StepDef
 from . import safety
 from .critique import latest_draft
-from .report import HYP_SECTIONS, SECTIONS, iter_statements
+from .report import DIAGNOSTIC, DOSE, HYP_SECTIONS, IMPERATIVE, SECTIONS, iter_statements
 
 FINALIZE_VERSION = "finalize.v1"
 NOTICE = ("**This is an automated research synthesis of published literature, not a medical diagnosis or medical "
@@ -365,6 +366,22 @@ def emergency_lead(inv: dict, explanation: str = "") -> list[str]:
                   "below replaces urgent medical care.", ""]
 
 
+NO_SUMMARY = ("- The drafted summary was left out, because the study it cited did not back it. The ratings above come from "
+              "all the claims; see Evidence for and against.")
+
+
+def rule_out_lines(red: list[dict]) -> list[str]:
+    """For every serious cause the plan wants ruled out: what would help tell (the plan's discriminators)."""
+    out = []
+    for h in red:
+        what = [d.strip().rstrip(".") for d in h.get("discriminators") or []
+                if d.strip() and not (DOSE.search(d) or IMPERATIVE.search(d) or DIAGNOSTIC.search(d))]
+        if what:
+            out.append(f"- To help rule out **{h['title']}**, a doctor can ask about or check: {'; '.join(what)}. "
+                       f"(From the research plan, not from a cited paper.)")
+    return out
+
+
 def render_report(conn: sqlite3.Connection, inv: dict, settings: dict, closed: dict, outcome: str, *,
                   review_incomplete: bool, budget_cut: bool, ready: dict[str, str]) -> str:
     data, iid = closed["data"], inv["id"]
@@ -393,22 +410,28 @@ def render_report(conn: sqlite3.Connection, inv: dict, settings: dict, closed: d
     for h in red:
         md += [f"- **{hyps[h['key']]['title']}** (to rule out): " + " ".join(s["text"] + refs.mark(s)
                                                                            for s in h["summary"])]
-    signs = safety.emergency_signs_asked(conn, iid)
-    if signs:
-        md += ["- **Get medical help straight away** if the answer to any of these is yes, now or later:",
-               *[f"  - {s}" for s in signs]]
+    md += ["- **Get medical help straight away** if any of these is there now or starts later:",
+           *[f"  - {s}" for s in safety.emergency_signs(conn, inv)]]
     md += ["", "## Possible explanations" + ("" if ranked else " (considered, not ranked)")]
     if not ranked:
         md.append("Some questions that rule out an emergency are unanswered, so these explanations are listed "
                   "alphabetically." if clearance.get("state") == "unresolved" else
                   "The evidence found is not enough to rank these explanations, so they are listed alphabetically.")
+    if ranked:  # an explanation the sources don't support is listed, never ranked
+        rest = sorted(rest, key=lambda h: not scoring.has_evidence(hyps.get(h["key"]) or {}))
+    apart = False
     for n, h in enumerate(rest, 1):
         row = hyps.get(h["key"]) or {}
-        md += ["", f"### {f'{n}. ' if ranked else ''}{row.get('title') or h['key']}",
+        numbered = ranked and scoring.has_evidence(row)
+        if ranked and not numbered and not apart:
+            apart = True
+            md += ["", "**Also considered, not ranked:** the searched sources didn't give support for these."]
+        md += ["", f"### {f'{n}. ' if numbered else ''}{row.get('title') or h['key']}",
                f"- Fit to your case: {row.get('case_fit') or 'unknown'}",
                f"- What the literature says: {row.get('direction') or 'insufficient'}",
                f"- Certainty of that evidence: {(row.get('certainty') or 'none').replace('_', ' ')}",
-               *_bullets(h["summary"], refs)]
+               *([NO_SUMMARY] if h["summary"] and all(s.get("replaced") for s in h["summary"])
+                 else _bullets(h["summary"], refs))]
     md += ["", "## Evidence for and against",
            f"Coverage: {f['papers_read']} papers read ({f['scopes'].get('full', 0)} in full text), {f['claims']} "
            f"checked claims."]
@@ -423,7 +446,8 @@ def render_report(conn: sqlite3.Connection, inv: dict, settings: dict, closed: d
     for title, section in (("Not yet explained", "unexplained"), ("Missing information", "missing_information"),
                            ("To discuss with a doctor", "discuss_with_doctor"),
                            ("What you could track", "self_tracking")):
-        md += ["", f"## {title}", *(_bullets(data[section], refs) or ["- Nothing to add."])]
+        extra = rule_out_lines([hyps[h["key"]] for h in red]) if section == "discuss_with_doctor" else []
+        md += ["", f"## {title}", *((_bullets(data[section], refs) + extra) or ["- Nothing to add."])]
     md += ["", "## Confidence, uncertainty and limitations", code_paragraph(f, indep), "",
            *_bullets(data["confidence_uncertainty"], refs)]
     if closed["known_limitations"]:

@@ -7,6 +7,17 @@ problem_text: >
   Synthetic case. I am a 27-year-old woman. Since yesterday I have had pain in the lower right side of my
   belly. It comes and goes.
 answers:
+  ruleout.core.emergency_signs: "No chest pain, no trouble breathing, no fainting, no weakness or trouble speaking, no confusion, no black stools and no vomiting of blood."
+  severe: "The pain is moderate; I can walk."
+  getting worse: "It is about the same as yesterday."
+  cough: "It hurts a bit more when I walk or cough."
+  pee: "No pain or burning when I pee."
+  diarrh: "No diarrhoea or constipation."
+  middle: "No, it started on the lower right side."
+  appetite: "I am less hungry than usual."
+  discharge: "No unusual discharge."
+  urin: "No burning or blood when I pass urine."
+  stool: "My last stool was normal, yesterday."
   pregnant: "No, my period ended last week and the test was negative."
   fever: "No fever."
   vomit: "I vomited once."

@@ -7,6 +7,12 @@ problem_text: >
   Synthetic case. I am 78. For three weeks I have felt light-headed for a few seconds when I stand up quickly,
   especially in the morning. My doctor started a new blood pressure tablet about a month ago.
 answers:
+  ruleout.core.emergency_signs: "No chest pain, no trouble breathing, no fainting, no weakness or trouble speaking, no confusion, no black stools and no vomiting of blood."
+  second: "It starts as soon as I stand up and is gone in a few seconds."
+  spin: "No spinning; I just feel light-headed."
+  cramp: "No cramps or muscle weakness."
+  drows: "I am not unusually drowsy."
+  vomit: "No vomiting or diarrhoea."
   faint: "I have not fainted or fallen."
   chest: "No chest pain."
   palpit: "No racing or irregular heartbeat."
@@ -15,7 +21,14 @@ answers:
   speak: "No problems with speech, face or arms."
   one-sided: "No problems with speech, face or arms."
   breath: "No shortness of breath."
-  head: "I have not hit my head."
+  fallen: "I have not fainted or fallen."
+  hit your head: "I have not hit my head."
+  heartbeat: "No racing or irregular heartbeat."
+  heart rate: "No racing or irregular heartbeat."
+  right after: "Yes, it starts as soon as I stand up and is gone in a few seconds."
+  readings: "I have no readings at home."
+  diabetes: "No diabetes."
+  unstead: "Just light-headed, no spinning and no blurred vision."
   blood thinner: "No blood thinners."
   black: "No black stools or bleeding."
   drink: "I drink about a litre a day."

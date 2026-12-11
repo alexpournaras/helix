@@ -7,6 +7,7 @@ problem_text: >
   Synthetic case. For about three weeks I have had a high-pitched ringing in my left ear. It is worse at night
   when the room is quiet. I also feel some pressure in my head. I am 52 and take no regular medicines.
 answers:
+  ruleout.core.emergency_signs: "No, none of these."
   hearing: "My hearing seems normal."
   pulsatile: "No, it is a steady high-pitched tone."
   heartbeat: "No, it doesn't beat with my heartbeat."

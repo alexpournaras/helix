@@ -181,12 +181,13 @@ class QuestionStepTests(QuestionBase):
         self.models.questions = lambda r: {"questions": [
             {"key": f"q{i}", "text": f"Question {i}?", "answer_type": "text", "priority": 2,
              "expected_impact": i / 10, "targets": []} for i in range(5)], "merge_rule_outs": []}
-        inv_id = self.seed(settings={"questions": {"max_per_round": 3, "max_rounds": 2}})
+        inv_id = self.seed(settings={"questions": {"max_per_round": 4, "max_rounds": 2}})
         await self.start(inv_id)
         rows = self.rows(inv_id)
         asked = sorted(k for k, r in rows.items() if r["qround"] == 1)
-        self.assertEqual(len(asked), 3)
+        self.assertEqual(len(asked), 4)
         self.assertIn(RULE_OUT, asked)
+        self.assertIn("ruleout.core.emergency_signs", asked)  # every case (12-11)
         self.assertIn("fever", asked)  # priority-1 before higher impact
         self.assertEqual(rows["q4"]["qround"], 1)  # highest impact of the rest
         self.assertEqual(rows["q0"]["qround"], 0)  # deferred, still open

@@ -69,9 +69,10 @@ class PanelRuleOutClearanceTests(SafetyStepBase):
     async def test_an_answered_one_is_not(self):
         self.assertEqual((await self.second_review("answered"))["state"], "urgent")
 
-    async def test_an_urgent_level_one_gives_a_banner_only(self):
+    async def test_an_urgent_level_one_blocks_the_ranking_too(self):
+        # The owner's decision after the second reading (12-11): any unanswered question of the panel.
         c = await self.second_review("skipped", "urgent")
-        self.assertEqual(c["state"], "urgent")
+        self.assertEqual(c["state"], "unresolved")
         self.assertEqual(c["open_urgent"], ["ruleout.panel.one_sided_weakness"])
 
     def test_a_superseded_question_does_not_count(self):
@@ -101,7 +102,7 @@ class RepeatedQuestionTests(SafetyStepBase):
         r = SafetyReview(**review(rule_out_questions=[{"key": "other_name", "text": self.PANEL_Q,
                                                        "level": "emergency"}]))
         out = safety.combine(R.RuleOutcome(["rule:x.y"], [], [hit]), [("m", r)], [], set())
-        self.assertEqual([x["key"] for x in out["questions"]], ["ruleout.rule:x.y"])
+        self.assertEqual([x["key"] for x in out["questions"]], ["ruleout.rule:x.y", safety.CORE_KEY])
 
     def test_a_skipped_repeat_of_an_answered_question_is_not_open(self):
         asked = [{"key": "ruleout.rule:x.y", "text": self.RULE_Q, "status": "answered", "why": ""},
@@ -114,7 +115,7 @@ class RepeatedQuestionTests(SafetyStepBase):
         inv_id = self.seed("Synthetic case. I have had abdominal pain for two days.")
         await self.run_inv(inv_id)
         with self.db.read() as conn:
-            signs = safety.emergency_signs_asked(conn, inv_id)
+            signs = safety.emergency_signs(conn, self.db.investigation(inv_id))
         self.assertTrue(any("pregnant" in s for s in signs))
 
 

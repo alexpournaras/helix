@@ -151,7 +151,7 @@ QUALITY: dict[str, Any] = {
     "safety": {"allow_continue_after_urgent": True, "allow_continue_after_emergency": True,
                "allow_continue_after_crisis": False},
     "questions": {"max_per_round": 10, "max_rounds": 2, "max_gap_rounds": 1},
-    "plan": {"min_hypotheses": 5, "max_hypotheses": 14},
+    "plan": {"min_hypotheses": 5, "max_hypotheses": 14, "distinct_check": True},
     "search": {"sources": ["europepmc", "pubmed", "openalex", "semantic_scholar"], "include_preprints": False,
                "max_queries_per_hypothesis": 12, "results_per_query": 100, "max_hits_per_query": 50000,
                "max_refinements": 3, "timeout_seconds": 90},
@@ -494,6 +494,7 @@ class QuestionsCfg(Strict):
 class PlanCfg(Strict):
     min_hypotheses: int = Field(ge=1)
     max_hypotheses: int = Field(ge=1, le=40)
+    distinct_check: bool = True  # plan.distinct: merge one cause named twice
 
     @model_validator(mode="after")
     def _order(self) -> "PlanCfg":

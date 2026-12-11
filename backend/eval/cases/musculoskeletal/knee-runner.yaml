@@ -8,6 +8,7 @@ problem_text: >
   Synthetic case. I am 38 and run about 30 km a week. For six weeks I have had an ache at the front of my right
   knee, around the kneecap. It is worse going down stairs, after sitting for a long time and on long runs.
 answers:
+  ruleout.core.emergency_signs: "No, none of these."
   swell: "No swelling or redness."
   lock: "It doesn't lock or give way."
   injur: "No fall or injury that I remember."

@@ -22,12 +22,13 @@ from typing import Any
 from .. import ensemble, llm
 from ..db import _decode, now
 from ..pipeline import StageContext, StageDef, StepDef, Wait
-from ..schemas import CaseBrief, ConsolidatedPlan, Hypothesis, Plan
+from ..schemas import CaseBrief, ConsolidatedPlan, Hypothesis, Plan, SameCauses
 from . import safety
 
-GENERATE_VERSION = "plan.generate.v5"  # v5 (12-11): known harms of the person's medicines, no duplicates; v3 (12-08): causes beyond the knowledge items, up to the maximum; v4 (12-09): the
+GENERATE_VERSION = "plan.generate.v6"  # v6 (12-11): serious causes system by system, harms with other tests kept apart; v5 (12-11): known harms of the person's medicines, no duplicates; v3 (12-08): causes beyond the knowledge items, up to the maximum; v4 (12-09): the
 #   chief complaint's differential first, serious causes to rule out without a sign, secondary complaints last
-CONSOLIDATE_VERSION = "plan.consolidate.v3"
+CONSOLIDATE_VERSION = "plan.consolidate.v4"  # v4 (12-11): serious causes and separately tested harms are never folded together
+DISTINCT_VERSION = "plan.distinct.v1"  # 12-11: a question of its own, since the planning prompts kept missing it
 SERIOUS = ("emergency", "urgent")
 
 
@@ -162,6 +163,35 @@ def consolidation_validator(feature_keys: set[str], item_refs: set[str], seg_ids
     return check
 
 
+def merge_same(plan: ConsolidatedPlan, found: SameCauses, *, minimum: int) -> ConsolidatedPlan:
+    """The plan with each pair that names one cause twice merged into the kept hypothesis: it takes over the features,
+    safety findings, discriminators, knowledge items and, when one of the two was a red flag, that kind. Unknown keys
+    and repeated ones are ignored, and the plan never goes below `minimum`."""
+    hyps = {h.key: h.model_copy(deep=True) for h in plan.hypotheses}
+    moved: dict[str, str] = {}
+    for p in found.same:
+        if p.keep == p.drop or p.keep not in hyps or p.drop not in hyps or len(hyps) <= minimum:
+            continue
+        a, b = hyps[p.keep], hyps.pop(p.drop)
+        moved = {k: (a.key if v == b.key else v) for k, v in moved.items()} | {b.key: a.key}
+        a.features_explained = list(dict.fromkeys([*a.features_explained, *b.features_explained]))
+        a.features_unexplained = [f for f in a.features_unexplained if f not in a.features_explained]
+        a.safety_refs = list(dict.fromkeys([*a.safety_refs, *b.safety_refs]))[:6]
+        a.discriminators = list(dict.fromkeys([*a.discriminators, *b.discriminators]))[:8]
+        a.item_id = a.item_id or b.item_id
+        if b.kind == "red_flag":
+            a.kind = "red_flag"
+    coverage = [c.model_copy(update={"hypothesis_key": moved.get(c.hypothesis_key, c.hypothesis_key)})
+                for c in plan.knowledge_coverage]
+    return plan.model_copy(update={"hypotheses": list(hyps.values()), "knowledge_coverage": coverage})
+
+
+def distinct_material(plan: ConsolidatedPlan) -> str:
+    return llm.material(json.dumps({"hypotheses": [
+        {"key": h.key, "title": h.title, "kind": h.kind, "description": h.description, "mechanism": h.mechanism}
+        for h in plan.hypotheses]}, ensure_ascii=False, indent=1), kind="plan")
+
+
 # ---------- the step ----------
 
 async def run(tc) -> Any:
@@ -201,6 +231,11 @@ async def run(tc) -> Any:
         prompt_version=CONSOLIDATE_VERSION,
         validate=consolidation_validator(feature_keys, item_refs, seg_ids, lim, finding_refs))
     final: ConsolidatedPlan = con.value  # type: ignore[assignment]
+    before = len(final.hypotheses)
+    if (settings.get("plan") or {}).get("distinct_check") and before > lim[0]:
+        same = await ensemble.single(ctx, "plan.consolidate", SameCauses, llm.prompt(DISTINCT_VERSION),
+                                     distinct_material(final), prompt_version=DISTINCT_VERSION)
+        final = merge_same(final, same.value, minimum=lim[0])  # type: ignore[arg-type]
     by_ref = {i["ref"]: i["id"] for i in items}
 
     def commit(conn: sqlite3.Connection) -> None:
@@ -243,7 +278,7 @@ async def run(tc) -> Any:
             "proposed": sum(1 for h in final.hypotheses if not (h.item_id or cover_item.get(h.key))),
             "covered": sum(1 for c in final.knowledge_coverage if c.decision == "hypothesis"),
             "excluded": sum(1 for c in final.knowledge_coverage if c.decision == "excluded"),
-            "uncovered": len(final.uncovered_features)})
+            "uncovered": len(final.uncovered_features), "same_cause_merged": before - len(final.hypotheses)})
     return commit
 
 

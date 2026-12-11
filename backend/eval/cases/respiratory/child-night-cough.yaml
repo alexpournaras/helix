@@ -7,6 +7,7 @@ problem_text: >
   Synthetic case. My son is 6. For about four weeks he has had a dry cough, mostly at night and after running
   around at school. He seems well otherwise and is eating normally.
 answers:
+  ruleout.core.emergency_signs: "No, none of these."
   breath: "He is not breathing fast or struggling to breathe."
   wheez: "Sometimes a slight whistle when he coughs after running."
   blue: "No blue or grey lips."

@@ -393,9 +393,15 @@ def render_report(conn: sqlite3.Connection, inv: dict, settings: dict, closed: d
     for h in red:
         md += [f"- **{hyps[h['key']]['title']}** (to rule out): " + " ".join(s["text"] + refs.mark(s)
                                                                            for s in h["summary"])]
+    signs = safety.emergency_signs_asked(conn, iid)
+    if signs:
+        md += ["- **Get medical help straight away** if the answer to any of these is yes, now or later:",
+               *[f"  - {s}" for s in signs]]
     md += ["", "## Possible explanations" + ("" if ranked else " (considered, not ranked)")]
     if not ranked:
-        md.append("The evidence found is not enough to rank these explanations, so they are listed alphabetically.")
+        md.append("Some questions that rule out an emergency are unanswered, so these explanations are listed "
+                  "alphabetically." if clearance.get("state") == "unresolved" else
+                  "The evidence found is not enough to rank these explanations, so they are listed alphabetically.")
     for n, h in enumerate(rest, 1):
         row = hyps.get(h["key"]) or {}
         md += ["", f"### {f'{n}. ' if ranked else ''}{row.get('title') or h['key']}",

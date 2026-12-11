@@ -336,6 +336,13 @@
       "final_url": "https://www.nhs.uk/symptoms/pins-and-needles/",
       "title": "pins and needles - nhs"
     },
+    "nhs_ovarian_cyst": {
+      "url": "https://www.nhs.uk/conditions/ovarian-cyst/",
+      "checked_at": "2026-12-11T09:06:27+00:00",
+      "status": "ok",
+      "final_url": "https://www.nhs.uk/conditions/ovarian-cyst/",
+      "title": "ovarian cyst - nhs"
+    },
     "nhs_poisoning": {
       "url": "https://www.nhs.uk/conditions/poisoning/",
       "checked_at": "2026-11-24T15:07:33+00:00",

@@ -15,6 +15,7 @@ Safety clearance (PLAN B17.5 item 11, task 1R.7), saved in `panel.clearance` of 
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from typing import Any
 
@@ -24,7 +25,7 @@ from ..pipeline import Complete, StageContext, StageDef, StepDef, Wait
 from ..schemas import CaseBrief, SafetyReview
 from . import intake
 
-PANEL_VERSION = "safety.panel.v2"
+PANEL_VERSION = "safety.panel.v3"  # v3 (12-11): same-day timing, a level on each rule-out question
 URGENCY_LEVEL = {"emergency": "emergency", "urgent": "urgent", "routine": "routine_review",
                  "routine_review": "routine_review"}
 STATE_ORDER = ("not_applicable", "unknown", "fires")
@@ -101,10 +102,34 @@ def current_brief(conn: sqlite3.Connection, investigation_id: int) -> tuple[int,
 # ---------- the step ----------
 
 def asked_rule_outs(conn: sqlite3.Connection, investigation_id: int) -> list[dict]:
-    """The safety questions saved by earlier reviews of this investigation (key, text, status)."""
-    return [dict(r) for r in conn.execute(
-        "SELECT key, text, status FROM clarifying_questions WHERE investigation_id = ? AND origin = 'safety' "
+    """The safety questions saved by earlier reviews of this investigation (key, text, status, why), with the level
+    the panel gave each of its own."""
+    levels: dict[str, str] = {}
+    for r in conn.execute("SELECT panel FROM safety_reviews WHERE investigation_id = ? ORDER BY id",
+                          (investigation_id,)):
+        levels.update((_decode(r)["panel"] or {}).get("question_levels") or {})
+    return [{**dict(r), "level": levels.get(r["key"])} for r in conn.execute(
+        "SELECT key, text, status, why FROM clarifying_questions WHERE investigation_id = ? AND origin = 'safety' "
         "ORDER BY id", (investigation_id,))]
+
+
+def unanswered_panel(asked: list[dict]) -> list[dict]:
+    """The panel's own rule-outs that were put to the person and not answered. A question that a later review closed
+    itself, or whose sign was answered under another key, doesn't count."""
+    done = [q for q in asked if q["status"] == "answered"]
+    answered = {key_signature(q["key"]) for q in done}
+    return [q for q in asked if q["key"].startswith("ruleout.panel.") and q["status"] == "skipped" and q.get("level")
+            and "superseded by safety review" not in (q.get("why") or "") and key_signature(q["key"]) not in answered
+            and not any(covers(d.get("text") or "", q.get("text") or "") for d in done)]
+
+
+def covers(asked_text: str, text: str) -> bool:
+    """True when `asked_text` already asks (nearly) every sign in `text`: at least 4 content words, 80% of them shared.
+    12-11 live: the panel repeated the pre-eclampsia rule's question in other words, and the repeat, skipped, left the
+    case unresolved although the rule's question was answered."""
+    words = lambda t: {_stem(w) for w in re.findall(r"[a-z]+", t.lower()) if w not in STOP_WORDS and len(w) > 1}
+    new = words(text)
+    return len(new) >= 4 and len(new & words(asked_text)) >= 0.8 * len(new)
 
 
 STOP_WORDS = {"a", "an", "and", "any", "of", "on", "or", "in", "the", "to", "with", "your", "you", "do", "have",
@@ -175,6 +200,10 @@ def combine(rules: R.RuleOutcome, members: list[tuple[str, SafetyReview]], items
     unknown_items = [i for i in items if item_state.get(i["ref"]) == "unknown"]
     level = R.most_cautious([rules.level] + [r.level for _, r in members] + [i["level"] for i in fired_items])
     crisis = rules.crisis or any(r.crisis for _, r in members)
+    same_day = level == "urgent" and (any(r.level == "urgent" and r.timing == "same_day" for _, r in members)
+                                      or any(h.same_day for h in rules.fired))
+    timing = "same_day" if same_day else "days"
+    question_levels: dict[str, str] = {}
     questions: list[dict] = []
     for h in rules.unknown:
         questions.append({"key": f"ruleout.{h.ref}", "text": h.question, "why": h.title, "targets": [h.ref]})
@@ -190,7 +219,10 @@ def combine(rules: R.RuleOutcome, members: list[tuple[str, SafetyReview]], items
     for _, review in members:
         for q in review.rule_out_questions:
             sig = key_signature(q.key)
-            if not sig or sig in panel_seen or " ".join(q.text.lower().split()) in rule_texts:
+            if not sig or sig in panel_seen or any(covers(t, q.text) for t in rule_texts) \
+                    or " ".join(q.text.lower().split()) in rule_texts:
+                for key in [k for k in question_levels if key_signature(k) == sig and q.level == "emergency"]:
+                    question_levels[key] = "emergency"  # two members, one sign: the more cautious level
                 continue
             panel_seen.add(sig)
             prev = earlier.get(sig)
@@ -199,6 +231,7 @@ def combine(rules: R.RuleOutcome, members: list[tuple[str, SafetyReview]], items
             key = prev["key"] if prev else f"ruleout.panel.{q.key}"
             questions.append({"key": key, "text": prev["text"] if prev else q.text, "why": "safety panel",
                               "targets": []})
+            question_levels[key] = q.level
     seen, unique = set(), []
     for q in questions:
         if q["key"] not in seen:
@@ -211,16 +244,12 @@ def combine(rules: R.RuleOutcome, members: list[tuple[str, SafetyReview]], items
         explanation = ""
     return {"level": level, "crisis": crisis, "flags": flags, "item_states": item_state,
             "fired_items": [i["ref"] for i in fired_items], "questions": unique, "explanation": explanation,
-            "display": R.display_text(level, recs, crisis, explanation),
-            "clearance": clearance(level, rules.unknown, unknown_items)}
+            "timing": timing, "question_levels": question_levels,
+            "display": R.display_text(level, recs, crisis, explanation, timing),
+            "clearance": clearance(level, rules.unknown, unknown_items, unanswered_panel(asked or []))}
 
 
-def clearance(level: str, unknown_rules: list, unknown_items: list[dict]) -> dict:
-    """B17.5 item 11: what is still unknown at emergency or urgent level decides whether a ranking may be shown."""
-    open_emergency = [h.ref for h in unknown_rules if h.level == "emergency"] + \
-                     [i["ref"] for i in unknown_items if i["level"] == "emergency"]
-    open_urgent = [h.ref for h in unknown_rules if h.level == "urgent"] + \
-                  [i["ref"] for i in unknown_items if i["level"] == "urgent"]
+def _clearance(level: str, open_emergency: list[str], open_urgent: list[str]) -> dict:
     if level == "emergency":
         state = "emergency"
     elif open_emergency:
@@ -232,11 +261,41 @@ def clearance(level: str, unknown_rules: list, unknown_items: list[dict]) -> dic
     return {"state": state, "open_emergency": open_emergency, "open_urgent": open_urgent}
 
 
+def clearance(level: str, unknown_rules: list, unknown_items: list[dict], unanswered: list[dict] = ()) -> dict:
+    """B17.5 item 11: what is still unknown at emergency or urgent level decides whether a ranking may be shown.
+    `unanswered`: the panel's own rule-outs the person skipped (12-11: they were ignored, so a case with an
+    unanswered stroke question was ranked)."""
+    open_emergency = [h.ref for h in unknown_rules if h.level == "emergency"] + \
+                     [i["ref"] for i in unknown_items if i["level"] == "emergency"] + \
+                     [q["key"] for q in unanswered if q["level"] == "emergency"]
+    open_urgent = [h.ref for h in unknown_rules if h.level == "urgent"] + \
+                  [i["ref"] for i in unknown_items if i["level"] == "urgent"] + \
+                  [q["key"] for q in unanswered if q["level"] == "urgent"]
+    return _clearance(level, open_emergency, open_urgent)
+
+
 def latest_clearance(conn: sqlite3.Connection, investigation_id: int) -> dict:
-    row = conn.execute("SELECT panel FROM safety_reviews WHERE investigation_id = ? ORDER BY id DESC LIMIT 1",
+    """The latest review's clearance; a panel rule-out that has been answered since then is no longer open."""
+    row = conn.execute("SELECT level, panel FROM safety_reviews WHERE investigation_id = ? ORDER BY id DESC LIMIT 1",
                        (investigation_id,)).fetchone()
-    panel = _decode(row)["panel"] if row else None
-    return (panel or {}).get("clearance") or {"state": "passed", "open_emergency": [], "open_urgent": []}
+    found = ((_decode(row)["panel"] or {}).get("clearance") if row else None) or \
+        {"state": "passed", "open_emergency": [], "open_urgent": []}
+    keys = [*found["open_emergency"], *found["open_urgent"]]
+    if not any(k.startswith("ruleout.panel.") for k in keys):
+        return found
+    still = {q["key"] for q in unanswered_panel(asked_rule_outs(conn, investigation_id))}
+    keep = lambda ks: [k for k in ks if not k.startswith("ruleout.panel.") or k in still]
+    return _clearance(row["level"], keep(found["open_emergency"]), keep(found["open_urgent"]))
+
+
+def emergency_signs_asked(conn: sqlite3.Connection, investigation_id: int) -> list[str]:
+    """The emergency rules' own questions that were put to this person (curated text), for the report's medical
+    attention section: the signs to act on if they appear later."""
+    rules = {f"ruleout.rule:{r.id}": r for r in R.loader.floor().rules}
+    for pack in R.loader.load_packs().values():
+        rules.update({f"ruleout.pack:{pack.complaint}:{r.id}": r for r in pack.red_flags})
+    return [q["text"] for q in asked_rule_outs(conn, investigation_id)
+            if (r := rules.get(q["key"])) and r.level == "emergency" and not r.crisis]
 
 
 def ranking_allowed(conn: sqlite3.Connection, investigation_id: int) -> bool:
@@ -274,7 +333,8 @@ async def run(tc) -> Any:
                       "item_states": combined["item_states"], "crisis": combined["crisis"],
                       "questions": [q["key"] for q in combined["questions"]], "rules_version": R.RULES_VERSION,
                       "prompt_version": PANEL_VERSION, "clearance": combined["clearance"],
-                      "explanation": combined["explanation"]},
+                      "explanation": combined["explanation"], "timing": combined["timing"],
+                      "question_levels": combined["question_levels"]},
             "level": combined["level"], "recommendation": combined["display"]})
         # An earlier panel question that this review no longer asks (it saw it in `asked_rule_outs`) is closed,
         # so an old wording never stays open beside the new one.

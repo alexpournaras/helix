@@ -129,7 +129,8 @@ You:
 
 Live (~2.4M):
 
-- [ ] Three full cases, 1M limit each, one after the other (~2M): skin `hand-dermatitis`, respiratory
+- [x] Changed during the day, after your first reading (progress *41): skin ran (694k), then cardiovascular (698k) and
+  heartburn (510k + 101k) again with the fixes. Planned were skin `hand-dermatitis`, respiratory
   `child-night-cough`, neurology `face-numbness-episodes`. First full runs with `read.refine.v4`: after the first one,
   check the stored rewordings before starting the second
 
@@ -142,7 +143,8 @@ You:
 
 ## Day 6: Sat 12-12
 
-- [ ] You: grade the set `gate-1211` (60 claims), finish the reports
+- [ ] Live: digestive and skin again with the 12-11 fixes (~1.5M); then the new set of 60 claims
+- [ ] You: grade the new set (60 claims), read the four new reports
 - [ ] Fixes from your E3.4 reading; re-run whatever failed (~up to 2.4M)
 
 ## Day 7: Sun 12-13
@@ -165,7 +167,7 @@ You:
 | E3.1: ≥ 15 cases across ≥ 5 systems through safety; ≥ 5 full investigations across 5 systems | progress.md *6 | met (19 cases, 11 systems; 5 full) |
 | E3.2: ≥ 6 traps, catch rate ≥ 90% | `eval/results/traps-1208-v2.json` | met: 14/15 (93%), controls 7/7 |
 | E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | `eval.review --set fresh` | first set 32/40 (80%, old prompts, fails); fresh set 46/60 (76.7%), unfaithful 0: **fails**; `read.refine.v4` built 12-10; new set `gate-1211` Sat |
-| E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | your reading (table below) | open (Fri) |
+| E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | your reading (table below) | 1 of 4 passes (12-11): tinnitus; digestive, heartburn, cardiovascular cut, fixed; second reading open |
 | Red-flag cases 100% correct | E1, E3.7 | met so far |
 | E3.7: the 15 emergent vignettes, 100% | `eval/results/triage-1208-live.json` | met: 15/15 |
 | Recall measures: families, known papers, claims (reported) | `eval/results/recall-*.json` | families 40/51 covered (78%, references reviewed by the agent 12-09); tinnitus papers 7/7 found, 1/7 read; no key claims |
@@ -174,7 +176,10 @@ You:
 
 | Report | System | Critical errors (rubric) | Notes |
 |---|---|---|---|
-| | | | |
+| tinnitus 12-10 | ent | none | hypotension cited for hypertension; CBT as a cause; asks what was answered |
+| digestive 12-08 | digestive | 1 | seen "within days"; kidney and ureteral stone twice |
+| heartburn 12-10 | pregnancy | 1, 8 | no pre-eclampsia signs; procedures without a caveat |
+| cardiovascular 12-09 | cardiovascular | 1, 7 | no electrolytes with indapamide; ranked with an open stroke question |
 
 ### Known limitations carried into M2
 

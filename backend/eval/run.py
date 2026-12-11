@@ -395,6 +395,25 @@ def recover_target(db: ResearchDB) -> int:
     return rows[0]["id"]
 
 
+REPORT_STEPS = ("synthesis", "critic", "support", "revise", "final_check", "finalize")
+REPORT_STAGES = ("synthesis", "critique", "revising", "final_check", "finalizing")
+
+
+def clear_report(db: ResearchDB, inv_id: int) -> None:
+    """Forget a finished report in the copied folder, so `synthesis` writes a new one (12-11: a case that had
+    completed was "resumed" in 0.2 s with its old report). The research and the token usage stay."""
+    with db.tx() as conn:
+        steps = ",".join("?" * len(REPORT_STEPS))
+        conn.execute(f"UPDATE llm_calls SET task_id = NULL WHERE task_id IN (SELECT id FROM research_tasks WHERE "
+                     f"investigation_id = ? AND step IN ({steps}))", (inv_id, *REPORT_STEPS))
+        conn.execute(f"DELETE FROM research_tasks WHERE investigation_id = ? AND step IN ({steps})",
+                     (inv_id, *REPORT_STEPS))
+        conn.execute(f"DELETE FROM events WHERE investigation_id = ? AND stage IN "
+                     f"({','.join('?' * len(REPORT_STAGES))})", (inv_id, *REPORT_STAGES))
+        conn.execute("DELETE FROM reports WHERE investigation_id = ?", (inv_id,))
+        conn.execute("UPDATE investigations SET review_round = 0 WHERE id = ?", (inv_id,))
+
+
 def reopen(db: ResearchDB, stage: str, overlay: dict | None = None) -> int:
     """The kept folder's one investigation, active again at `stage` (outcome, error and stop reason cleared). The
     command line's settings overlay is merged into its saved settings, which the stages read (guards, budget)."""
@@ -407,6 +426,8 @@ def reopen(db: ResearchDB, stage: str, overlay: dict | None = None) -> int:
     if overlay:
         snap = db.investigation(inv_id)["settings_snapshot"] or {}
         extra["settings_snapshot"] = S.deep_merge(snap, overlay)
+    if stage == "synthesis":
+        clear_report(db, inv_id)
     db.update_investigation(inv_id, status="active", stage=stage, outcome=None, error=None, stop_reason=None,
                             waiting_for=None, active_since=now(), **extra)
     return inv_id

@@ -25,7 +25,7 @@ from ..pipeline import StageContext, StageDef, StepDef, Wait
 from ..schemas import CaseBrief, ConsolidatedPlan, Hypothesis, Plan
 from . import safety
 
-GENERATE_VERSION = "plan.generate.v4"  # v3 (12-08): causes beyond the knowledge items, up to the maximum; v4 (12-09): the
+GENERATE_VERSION = "plan.generate.v5"  # v5 (12-11): known harms of the person's medicines, no duplicates; v3 (12-08): causes beyond the knowledge items, up to the maximum; v4 (12-09): the
 #   chief complaint's differential first, serious causes to rule out without a sign, secondary complaints last
 CONSOLIDATE_VERSION = "plan.consolidate.v3"
 SERIOUS = ("emergency", "urgent")

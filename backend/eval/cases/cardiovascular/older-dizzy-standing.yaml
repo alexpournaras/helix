@@ -12,12 +12,15 @@ answers:
   palpit: "No racing or irregular heartbeat."
   confus: "No confusion; my family says I am my usual self."
   speech: "No problems with speech, face or arms."
+  speak: "No problems with speech, face or arms."
+  one-sided: "No problems with speech, face or arms."
   breath: "No shortness of breath."
   head: "I have not hit my head."
-  blood: "No blood thinners."
+  blood thinner: "No blood thinners."
   black: "No black stools or bleeding."
   drink: "I drink about a litre a day."
   medic: "Amlodipine for years, and the new tablet is a water tablet, indapamide."
+  blood pressure tablet: "Amlodipine for years, and the new tablet is a water tablet, indapamide."
   sex: "Male."
 expected:
   # E5 recall references: agent draft 2026-12-08, agent review 2026-12-09 at your request (no human review yet):

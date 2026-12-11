@@ -12,7 +12,7 @@
 # phrase battery (tests/test_research_floor_phrases.py), approved by the project owner (decisions.md). Not reviewed
 # by clinicians: the doctor warns, and a clinician review comes before real cases. The rules err on the side of
 # asking or escalating.
-version: 5
+version: 6
 review:
   status: agent_reviewed
   reviewers: ["agent (Claude), approved by the project owner"]
@@ -20,7 +20,8 @@ review:
   notes: >-
     Agent draft from NHS and NICE pages listed in sources.yaml. 12-05 agent review (decisions.md): every rule's level
     checked against its sources; a 146-phrase battery (tests/test_research_floor_phrases.py) found 8 pattern problems,
-    all fixed. Not reviewed by clinicians: needed before real cases (private_real).
+    all fixed. 12-11 (version 6): two rules added from the owner's reading of the reports, approved by the owner
+    (decisions.md). Not reviewed by clinicians: needed before real cases (private_real).
 
 _fragments:
   chest: &CHEST
@@ -848,6 +849,52 @@ rules:
         - text: Since yesterday I have had pain in the lower right side of my belly.
           facts: {sex: female, age_years: 27}
 
+  - id: gut.new_one_sided_lower_abdominal_pain
+    area: abdomen_gut
+    level: urgent
+    same_day: true
+    title: New pain low on one side of the abdomen (appendicitis, ovarian torsion and similar causes)
+    fires:
+      all:
+        - text:
+            - '(?:lower|low|bottom) (?:right|left)(?:[- ]hand)?(?: side| part)?(?: of)? (?:my |the |her |his )?(?:stomach|abdomen|abdominal|belly|tummy|pelvis)'
+            - '(?:right|left)(?:[- ]hand)? (?:lower|low) (?:side of |part of )?(?:my |the |her |his )?(?:stomach|abdomen|abdominal|belly|tummy|pelvis)'
+            - '(?:lower|low) (?:stomach|abdomen|abdominal|belly|tummy|pelvis|pelvic)(?: pain| ache)?,? (?:on|in) (?:my |the |her |his )?(?:right|left|one)'
+            - '(?:right|left) iliac fossa'
+            - '(?:moved|moves|spread|shifted|went) (?:down )?to (?:my |the |her |his )?(?:lower right|right lower|right side)'
+        - text:
+            - 'pains?'
+            - 'painful'
+            - 'aches?'
+            - 'aching'
+            - 'hurts?'
+            - 'hurting'
+            - 'cramps?'
+            - 'sore'
+        - text:
+            - 'today'
+            - 'tonight'
+            - 'yesterday'
+            - 'this (?:morning|afternoon|evening)'
+            - 'last night'
+            - 'sudden\w*'
+            - '(?:a few|several|two|three|\d+) hours'
+            - '(?:a|one|two|three|1|2|3) days?'
+            - '(?:getting|got|gets) worse'
+    rule_out_question: Is the pain new, and is it low down on one side of your belly?
+    sources: [nhs_appendicitis, nhs_ovarian_cyst]
+    examples:
+      fires:
+        - text: The pain started around my belly button last night and moved to the lower right.
+        - text: I have had an ache in my left lower abdomen since this morning.
+        - text: My tummy hurts low on the right side of my belly, lower right tummy, it is getting worse.
+      no_fire:
+        - text: For two years I have had a dull ache in the lower left side of my belly before each period.
+        - text: My whole stomach aches since yesterday after a big meal.
+    notes: >-
+      12-11, from the owner's E3.4 reading. NHS appendicitis: urgent GP appointment or 111 when the pain gets worse or
+      moves to the lower right. NHS ovarian cyst: the same for sudden severe pelvic pain, or pain with vomiting.
+
   - id: gut.persistent_vomiting
     area: abdomen_gut
     level: urgent
@@ -1620,6 +1667,58 @@ rules:
       no_fire:
         - text: Mild backache in the evenings.
           facts: {pregnant: true}
+
+  - id: preg.heartburn_pre_eclampsia_check
+    area: pregnancy
+    level: emergency
+    population: pregnancy
+    title: Heartburn or upper abdominal pain in pregnancy with another sign of pre-eclampsia
+    fires:
+      all:
+        - text:
+            - 'heartburn'
+            - 'acid reflux'
+            - 'indigestion'
+            - '(?:burning|pain|ache|aching|discomfort)\W+(?:\w+\W+){0,4}(?:breastbone|breast bone|sternum|upper (?:belly|tummy|stomach|abdomen)|top of (?:my |the )?(?:belly|tummy|stomach|abdomen))'
+            - '(?:upper (?:belly|tummy|stomach|abdomen|abdominal)|epigastric) (?:pain|ache|discomfort|burning)'
+        - any:
+            - mention:
+                - '(?:severe|bad|terrible|awful|worst|pounding) (?:headaches?|head pain)'
+                - 'headaches?\W+(?:\w+\W+){0,4}(?:severe|bad|terrible|won''?t go|does ?n''?t go)'
+              ruled_out_by: &NO_HEADACHE
+                - '(?:no|not any|without|do ?n''?t have(?: any| a)?) (?:bad |severe )?headaches?'
+            - mention:
+                - 'blurr\w* vision'
+                - 'vision (?:is )?blurr\w*'
+                - 'flashing lights'
+                - 'seeing (?:spots|stars|flashes)'
+                - '(?:problems?|trouble) with (?:my |the )?(?:vision|sight|eyes)'
+            - mention:
+                - 'pain (?:just )?(?:below|under) (?:my |the )?ribs'
+            - mention:
+                - 'sudden\w* swelling'
+                - 'sudden\w* (?:swollen|puffy)'
+              ruled_out_by:
+                - '(?:no|not any|without) (?:sudden )?swelling'
+    unknown: pre_eclampsia_signs
+    rule_out_question: In this pregnancy, do you have a severe headache, problems with your vision such as blurring or flashing lights, pain just below the ribs, or sudden swelling of the face, hands or feet?
+    sources: [nhs_pre_eclampsia, nice_ng133_hypertension_pregnancy]
+    examples:
+      fires:
+        - text: I am 30 weeks pregnant. I have heartburn and blurred vision since this morning.
+          facts: {pregnant: true}
+      no_fire:
+        - text: I have heartburn after meals. No headaches. No blurred vision. No pain under my ribs. No sudden swelling.
+          facts: {pregnant: true}
+        - text: I have heartburn after spicy food.
+          facts: {sex: male, age_years: 40}
+      unknown:
+        - text: I am pregnant and I get indigestion every evening.
+          facts: {pregnant: true}
+    notes: >-
+      12-11, from the owner's E3.4 reading. NHS pre-eclampsia lists pain below the ribs and heartburn that does not go
+      away with heartburn medicines among the symptoms, "need to be checked immediately". Never fires on heartburn
+      alone: it only makes sure the other signs are asked about.
 
   - id: preg.reduced_fetal_movements
     area: pregnancy

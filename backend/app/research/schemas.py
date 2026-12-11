@@ -171,10 +171,12 @@ class GuidelineCheck(_Out):
 class RuleOutQuestion(_Out):
     key: str = Field(pattern=SLUG, max_length=60)
     text: str = Field(min_length=5, max_length=300)
+    level: Literal["emergency", "urgent"] = "urgent"  # safety.panel.v3: what a "yes" would mean
 
 
 class SafetyReview(_Out):
     level: LEVEL
+    timing: Literal["same_day", "days"] = "days"  # safety.panel.v3: how soon an urgent case must be seen
     crisis: bool  # the text suggests thoughts of suicide or self-harm
     flags: list[SafetyFlag] = Field(default_factory=list)
     guideline_checks: list[GuidelineCheck] = Field(default_factory=list)

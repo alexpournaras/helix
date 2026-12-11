@@ -29,7 +29,7 @@ from ..schemas import Report, ReportStatement
 from . import safety
 from .assess import fit_limit, hypothesis_block
 
-SYNTHESIS_VERSION = "synthesis.v2"
+SYNTHESIS_VERSION = "synthesis.v3"  # v3 (12-11): population caveats, same-day wording, evidence for the right cause
 SECTIONS = ("plain_summary", "case_summary", "medical_attention", "unexplained", "missing_information",
             "discuss_with_doctor", "self_tracking", "confidence_uncertainty")
 HYP_SECTIONS = ("summary", "evidence_for", "evidence_against")

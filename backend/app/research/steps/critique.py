@@ -41,6 +41,9 @@ from .safety import person_text, segments
 from .verification import claim_text, load_read
 
 SUPPORT_VERSION = "support.v2"
+# combined v3 and final_check v4 (12-11): "not found in the searched sources" needs no citation (18 of 21 major
+# issues on the skin report were this false alarm).
+CRITIC_VERSIONS = {"combined": "v3"}
 SAFETY_CATEGORIES = {"ignored_red_flag", "unsafe_recommendation", "instruction_or_dose", "diagnostic_language",
                      "missing_medical_attention", "missing_population_caveat"}
 SEVERITY = ("minor", "major", "critical")
@@ -50,7 +53,7 @@ PRIORITY = re.compile(r"\d|\b(high|moderate|low|very low|certain\w*|strong\w*|we
 
 
 def critic_version(name: str) -> str:
-    return f"critic.{name}.v2"
+    return f"critic.{name}.{CRITIC_VERSIONS.get(name, 'v2')}"
 
 
 def latest_draft(conn: sqlite3.Connection, investigation_id: int) -> dict | None:
@@ -408,7 +411,7 @@ def stage(next_stage: str = "revising") -> StageDef:
 
 # ---------- final check (B8.27) ----------
 
-FINAL_VERSION = "final_check.v3"
+FINAL_VERSION = "final_check.v4"
 
 
 def final_material(conn: sqlite3.Connection, data: dict, investigation_id: int | None = None) -> str:

@@ -79,6 +79,7 @@ class Rule(_Strict):
     fires: dict[str, Any]
     unknown: str | None = None  # the attribute to ask about when the rule is unknown
     rule_out_question: str = Field(min_length=5)
+    same_day: bool = False  # an urgent rule whose case must be seen today (12-11)
     crisis: bool = False  # show crisis resources immediately (self-harm, suicide)
     sources: list[str] = Field(min_length=1)
     examples: Examples

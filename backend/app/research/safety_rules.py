@@ -18,7 +18,7 @@ from .knowledge import loader
 from .knowledge.conditions import TRUE, UNKNOWN, Case
 
 LEVELS = ("none", "routine_review", "urgent", "emergency")
-RULES_VERSION = "safety_rules.v1"
+RULES_VERSION = "safety_rules.v2"  # v2 (12-11): urgent cases that must be seen today
 
 TEMPLATES = {
     "emergency": (
@@ -29,6 +29,10 @@ TEMPLATES = {
         "Some of what you describe should be checked by a doctor soon. Contact your doctor or an urgent care "
         "service within the next few days, sooner if it gets worse. If anything changes suddenly, call your "
         "local emergency number."),
+    "urgent_same_day": (
+        "Some of what you describe should be checked by a doctor today. Contact your doctor or an urgent care "
+        "service now and ask to be seen today; if you can't be seen today, go to an emergency department. If it "
+        "gets worse or anything changes suddenly, call your local emergency number."),
     "routine_review": (
         "Some of what you describe is worth mentioning to your doctor at a routine appointment."),
     "none": "",
@@ -56,11 +60,12 @@ class RuleHit:
     missing: list[str] = field(default_factory=list)
     crisis: bool = False
     population: str = "all"
+    same_day: bool = False
 
     def to_dict(self) -> dict:
         return {"ref": self.ref, "level": self.level, "title": self.title, "state": self.state,
                 "question": self.question, "seg_ids": self.seg_ids, "missing": self.missing,
-                "crisis": self.crisis, "population": self.population}
+                "crisis": self.crisis, "population": self.population, "same_day": self.same_day}
 
 
 @dataclass
@@ -103,20 +108,21 @@ def evaluate(segments: list[tuple[str, str]], facts: dict, mesh_uis: Iterable[st
         if result.state not in (TRUE, UNKNOWN):
             continue
         hit = RuleHit(ref, rule.level, rule.title, result.state, rule.rule_out_question, list(result.seg_ids),
-                      list(result.unknown_facts), rule.crisis, rule.population)
+                      list(result.unknown_facts), rule.crisis, rule.population, rule.same_day)
         (fired if result.state == TRUE else unknown).append(hit)
     return RuleOutcome(evaluated, fired, unknown)
 
 
 def display_text(level: str, recommendations: Iterable[str] = (), crisis: bool = False,
-                 explanation: str = "") -> str:
+                 explanation: str = "", timing: str = "days") -> str:
     """The fixed template for the level, the panel's explanation of what it found (emergency and urgent,
     decisions.md 2026-12-06), then the panel's recommendations; crisis resources first."""
     parts = []
     if crisis:
         parts.append(CRISIS_RESOURCES)
-    if TEMPLATES.get(level):
-        parts.append(TEMPLATES[level])
+    template = "urgent_same_day" if level == "urgent" and timing == "same_day" else level
+    if TEMPLATES.get(template):
+        parts.append(TEMPLATES[template])
     if explanation.strip() and level in ("emergency", "urgent"):
         parts.append(explanation.strip())
     recs = [r.strip() for r in recommendations if r and r.strip()]

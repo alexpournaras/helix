@@ -284,6 +284,19 @@ class ResumeTests(ResearchTestCase):
         with self.assertRaises(ValueError):
             R.reopen(self.db, "synthesis")
 
+    def test_reopen_at_synthesis_forgets_the_finished_report_only(self):
+        from eval import run as R
+        iid = self.db.create_investigation("Synthetic case.", profile="budget", synthetic=True, settings_snapshot={})
+        with self.db.tx() as conn:
+            self.db.queue_task(conn, iid, "read", "read:1")
+            self.db.queue_task(conn, iid, "synthesis", "synthesis:r1")
+            self.db.event(iid, "report_level", "synthesis:r1", stage="synthesis", conn=conn, data={"level": "full"})
+            self.db.insert(conn, "reports", {"investigation_id": iid, "version": 1, "kind": "full", "status": "final"})
+        R.reopen(self.db, "synthesis")
+        self.assertEqual([r["step"] for r in self.db.query("SELECT step FROM research_tasks")], ["read"])
+        self.assertEqual(self.db.query("SELECT id FROM reports"), [])
+        self.assertEqual(self.db.query("SELECT id FROM events WHERE kind = 'report_level'"), [])
+
     def test_reopen_applies_the_command_line_overlay_to_the_saved_settings(self):
         # The stages read guards and budgets from the saved snapshot, so `--set guards.max_tokens=…` must reach it.
         from eval import run as R

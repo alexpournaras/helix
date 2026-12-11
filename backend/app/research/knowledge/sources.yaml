@@ -75,6 +75,7 @@ sources:
   - {id: nhs_mental_health_emergency, title: "Where to get urgent help for mental health", publisher: NHS, url: "https://www.nhs.uk/nhs-services/mental-health-services/where-to-get-urgent-help-for-mental-health/", kind: triage}
   - {id: nhs_necrotising_fasciitis, title: "Necrotising fasciitis", publisher: NHS, url: "https://www.nhs.uk/conditions/necrotising-fasciitis/", kind: triage}
   - {id: nhs_numbness, title: "Numbness and tingling", publisher: NHS, url: "https://www.nhs.uk/symptoms/pins-and-needles/", kind: triage}
+  - {id: nhs_ovarian_cyst, title: "Ovarian cyst", publisher: NHS, url: "https://www.nhs.uk/conditions/ovarian-cyst/", kind: triage}
   - {id: nhs_poisoning, title: "Poisoning", publisher: NHS, url: "https://www.nhs.uk/conditions/poisoning/", kind: triage}
   - {id: nhs_postmenopausal_bleeding, title: "Post-menopausal bleeding", publisher: NHS, url: "https://www.nhs.uk/symptoms/post-menopausal-bleeding/", kind: triage}
   - {id: nhs_pre_eclampsia, title: "Pre-eclampsia", publisher: NHS, url: "https://www.nhs.uk/conditions/pre-eclampsia/", kind: triage}

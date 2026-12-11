@@ -277,16 +277,29 @@ def answer(answers: dict[Any, str | None]):
     return apply
 
 
+def scripted_reply(key: str, text: str, case_answers: dict[str, str]) -> str | None:
+    """The scripted answer to one question: the exact key, else every pattern found at the start of a word in the
+    question, in the question's order, as a person answers each part (12-11: "trouble swallowing or pain" got only
+    the answer about pain)."""
+    if key in case_answers:
+        return case_answers[key]
+    found = []
+    for pattern, reply in case_answers.items():
+        m = re.search(r"\b" + re.escape(pattern), text, re.I)
+        if m:
+            found.append((m.start(), reply))
+    return " ".join(dict.fromkeys(reply for _, reply in sorted(found, key=lambda x: x[0]))) or None
+
+
 def scripted(case_answers: dict[str, str]):
     """Eval resolver: a case's `answers` map a question key, or a word or phrase in the question, to the answer."""
     def resolve(case, inv) -> Any:
         def apply(sc: StageContext) -> str:
             got: dict[Any, str] = {}
             for r in asked_now(sc.conn, sc.inv):
-                for pattern, reply in case_answers.items():
-                    if pattern == r["key"] or re.search(re.escape(pattern), r["text"], re.I):
-                        got[r["id"]] = reply
-                        break
+                reply = scripted_reply(r["key"], r["text"], case_answers)
+                if reply is not None:
+                    got[r["id"]] = reply
             return answer(got)(sc)
         return apply
     return resolve

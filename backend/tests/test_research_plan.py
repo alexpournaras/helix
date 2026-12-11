@@ -326,7 +326,7 @@ class CheckTests(PlanBase):
         # (no pre-eclampsia, no migraine aura or multiple sclerosis); v3 asks for the clinician's differential too.
         from app.research import llm
         from app.research.steps import plan as P
-        self.assertEqual((P.GENERATE_VERSION, P.CONSOLIDATE_VERSION), ("plan.generate.v4", "plan.consolidate.v3"))
+        self.assertEqual((P.GENERATE_VERSION, P.CONSOLIDATE_VERSION), ("plan.generate.v5", "plan.consolidate.v3"))
         self.assertIn("not the whole differential", llm.prompt(P.GENERATE_VERSION))
         self.assertIn("starting or changing", llm.prompt(P.GENERATE_VERSION))
         # v4, 12-09 live: v3 still missed pre-eclampsia and migraine aura or MS; numbness spent 4 of 8 slots on the

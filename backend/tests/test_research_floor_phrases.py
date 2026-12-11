@@ -27,6 +27,8 @@ NOT_URGENT = [
     'I feel tired all the time.',
     'My stomach hurts after eating spicy food.',
     'I have heartburn after meals.',
+    'For years I have had mild cramps low on the left side of my belly before my period.',
+    'My shoulder hurts on the right side since yesterday.',
     'I have a rash on my elbows that is dry and scaly.',
     'I feel sad sometimes since my divorce.',
     'My baby has a runny nose and is feeding well.',

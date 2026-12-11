@@ -13,7 +13,9 @@ Day-by-day plan and the gate checklist: `docs/m1-week.md`. History and numbers a
 - [ ] 1H M1 gate (E5): every line of the checklist in `docs/m1-week.md` *6 *25
 - [ ] E3.3 blinded review ≥ 92% faithful: 80% (12-08), 76.7% (12-10, set `fresh`). Claim wording check
   (`read.refine.v4`) built and checked on the graded claims; left: 3 new runs, a new set of 60, your grades *39 *40
-- [ ] E3.4 and human checkpoint: you read ≥ 5 reports (≥ 5 systems), then we fix *1
+- [ ] E3.4 and human checkpoint: you read ≥ 5 reports (≥ 5 systems), then we fix. First four read 12-11: tinnitus passes,
+  digestive, heartburn and cardiovascular cut; fixes built, heartburn and cardiovascular written again; left: your
+  reading of those two, digestive and skin again *1 *41
 
 **These don't block M1** (reported or carried into M2; moved here 12-10):
 
@@ -31,7 +33,8 @@ only. The order is decided day by day (`docs/m1-week.md`).
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| Fri 12-11: skin `hand-dermatitis`, respiratory `child-night-cough`, neurology `face-numbness-episodes` | 0.6–0.7M each, ~2M | E3.3 (new set, with `read.refine.v4`), E3.4 |
+| Sat 12-12: digestive `abdominal-pain-pregnancy-unknown`, skin `hand-dermatitis` (1M each, with the 12-11 fixes) | ~0.8M + 0.7M | E3.4, E3.3 (the new set) *41 |
+| After M1 or if tokens are left: respiratory `child-night-cough`, neurology `face-numbness-episodes` | 0.6–0.7M each | grounding.select.v5 *34 |
 
 ## Later: Claude (Anthropic)
 
@@ -188,6 +191,9 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-10 | `ent.tinnitus-left`, 1.4M, hard kill in reading, then `--resume-stage recover` | 1.15M | `findings`, full report; 82 claims; families 10/10 *38 |
 | 12-10 | `pregnancy.heartburn-pregnant`, 1M | 459k | `findings`, full report; 36 claims; families 2/4 *38 |
 | 12-10 | Claim wording check on the 60 graded claims (`eval.refine_check`, v1 to v4) | 429k | v4: 11 of 14 partly claims fixed, no faithful one worse (agent's reading) *40 |
+| 12-11 | `skin.hand-dermatitis`, 1M (first full run with `read.refine.v4`) | 694k | `findings`, full report; 64 claims; before the E3.4 fixes, so it runs again *41 |
+| 12-11 | `cardiovascular.older-dizzy-standing`, 1M (safety v3, plan v5, synthesis v3) | 698k | `findings`; electrolytes a red flag; stroke question answered, ranked *41 |
+| 12-11 | `pregnancy.heartburn-pregnant`, 1M (floor v6); then the report stages again | 510k; 101k | `findings`; pre-eclampsia asked and answered; first report unranked by a repeated question, fixed *41 |
 
 ## Notes
 
@@ -438,3 +444,11 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     prevalence; a subgroup was replaced; needless additions); v4 on all 60 (93k, without verification): 11 of 14 fixed,
     37 of 46 faithful unchanged and 9 more exact. Left: R020, R021 ("did not report"), R032 (partly). The agent judged
     these against your notes; the claims guided the prompt, so only the new set counts. Estimate was ~50k, spent 429k.
+41. 12-11 E3.4, your first reading (`eval/results/reports/gate-1211/review.md`): tinnitus none; digestive 1 (seen "within
+    days"); heartburn 1 and 8 (no pre-eclampsia signs, procedures without a pregnancy caveat); cardiovascular 1 and 7 (no
+    electrolytes with indapamide, ranked with the stroke question unanswered). Fixes: decisions.md 12-11. Live: the
+    same-day text and the abdominal rule wait for the digestive run; a skipped emergency question blocking the ranking
+    was seen on the first heartburn run (there wrongly: a repeat of an answered question, fixed). Open, not fixed: high
+    certainty while the person's trigger is unknown (skin), volume depletion listed twice and anaemia "good" with
+    insufficient evidence (cardiovascular), the reflux summary removed by the support check (heartburn), two skin claims
+    on one Australian study that disagree (9 and 1 of 164). Second reading: `gate-1211-v2/review.md`.

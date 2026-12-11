@@ -13,9 +13,9 @@ Day-by-day plan and the gate checklist: `docs/m1-week.md`. History and numbers a
 - [ ] 1H M1 gate (E5): every line of the checklist in `docs/m1-week.md` *6 *25
 - [ ] E3.3 blinded review ≥ 92% faithful: 80% (12-08), 76.7% (12-10, set `fresh`). Claim wording check
   (`read.refine.v4`) built and checked on the graded claims; left: 3 new runs, a new set of 60, your grades *39 *40
-- [ ] E3.4 and human checkpoint: you read ≥ 5 reports (≥ 5 systems), then we fix. First four read 12-11: tinnitus passes,
-  digestive, heartburn and cardiovascular cut; fixes built, heartburn and cardiovascular written again; left: your
-  reading of those two, digestive and skin again *1 *41
+- [ ] E3.4 and human checkpoint: you read ≥ 5 reports (≥ 5 systems), then we fix. 1 of 5 passes (tinnitus). Second
+  reading 12-11: heartburn and cardiovascular cut again; left: the fixes for the causes, then heartburn,
+  cardiovascular, digestive and skin from the start, and your reading *1 *41 *42
 
 **These don't block M1** (reported or carried into M2; moved here 12-10):
 
@@ -33,7 +33,9 @@ only. The order is decided day by day (`docs/m1-week.md`).
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| Sat 12-12: digestive `abdominal-pain-pregnancy-unknown`, skin `hand-dermatitis` (1M each, with the 12-11 fixes) | ~0.8M + 0.7M | E3.4, E3.3 (the new set) *41 |
+| Fri 12-11: heartburn and cardiovascular to planning only (the new questions and plans) | ~0.2M | E3.4 *42 |
+| Sat 12-12: heartburn, cardiovascular, digestive `abdominal-pain-pregnancy-unknown`, from the start, 1M limit each | ~2.3M | E3.4, E3.3 (the new set) *42 |
+| Sun 12-13: skin `hand-dermatitis`, 1M limit | ~0.7M | E3.4, E3.3 *42 |
 | After M1 or if tokens are left: respiratory `child-night-cough`, neurology `face-numbness-episodes` | 0.6–0.7M each | grounding.select.v5 *34 |
 
 ## Later: Claude (Anthropic)
@@ -452,3 +454,12 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     certainty while the person's trigger is unknown (skin), volume depletion listed twice and anaemia "good" with
     insufficient evidence (cardiovascular), the reflux summary removed by the support check (heartburn), two skin claims
     on one Australian study that disagree (9 and 1 of 164). Second reading: `gate-1211-v2/review.md`.
+42. 12-11 E3.4, your second reading (`eval/results/reports/gate-1211-v2/review.md`): heartburn 1 (breathlessness, fainting
+    and black stools no longer listed and never asked; 6 borderline: "fits best" with fit unknown); cardiovascular 7 and
+    6 (ranked with the black-stools question open; anaemia ranked 3rd on insufficient evidence; classical before initial
+    orthostatic hypotension). The round-one findings are covered, but fixing single findings broke or left others. Causes
+    in the stored data: the fit saw 1 case feature in heartburn (first pregnancy) and no "few seconds" in
+    cardiovascular; the writer chooses the red flags anew each time; a panel question was closed before it was asked;
+    explanations without evidence are ranked. You decided: one fixed list of emergency signs in every report, and any
+    unanswered panel question blocks the ranking. Before you read again, every report is checked against all findings
+    of both rounds.

@@ -139,16 +139,27 @@ gate checklist below filled in.
 
 You:
 
-- [ ] Start reading the reports against the E3.4 rubric (the 4 fresh ones + 1 earlier, ≥ 5 systems): also the human checkpoint
+- [x] Start reading the reports against the E3.4 rubric: four read (1 passes), then heartburn and cardiovascular again
+  with the first fixes: both cut (progress *42)
+
+Code, after the second reading (fixes for the causes, not the single findings):
+
+- [ ] Every symptom detail reaches the case fit; explanations without evidence are not ranked; same cause named twice
+  is merged
+- [ ] One fixed list of emergency signs in every report; panel questions are never closed unasked; any unanswered one
+  blocks the ranking
+- [ ] Tests first, then heartburn and cardiovascular to planning only (~0.2M)
 
 ## Day 6: Sat 12-12
 
-- [ ] Live: digestive and skin again with the 12-11 fixes (~1.5M); then the new set of 60 claims
-- [ ] You: grade the new set (60 claims), read the four new reports
-- [ ] Fixes from your E3.4 reading; re-run whatever failed (~up to 2.4M)
+- [ ] Live, from the start: heartburn, cardiovascular, digestive (~2.3M); each report checked against all your findings
+  of both readings before you get it
+- [ ] You: read the three reports as they come
 
 ## Day 7: Sun 12-13
 
+- [ ] Live: skin (~0.7M), then the new set of 60 claims from the four runs
+- [ ] You: read skin, grade the 60 claims
 - [ ] Gate checklist below complete: every line with its final value, source and pass/fail
 - [ ] If everything passes, tick 1H and the human checkpoint: **M1 done**. If E3.3 fails again: one more fix, run
   and review round (Mon–Tue), M1 slips to 12-15
@@ -166,8 +177,8 @@ You:
 | Budget: every full investigation ≤ 2.4M | progress.md Runs | met (max 2.23M, the 3M case) |
 | E3.1: ≥ 15 cases across ≥ 5 systems through safety; ≥ 5 full investigations across 5 systems | progress.md *6 | met (19 cases, 11 systems; 5 full) |
 | E3.2: ≥ 6 traps, catch rate ≥ 90% | `eval/results/traps-1208-v2.json` | met: 14/15 (93%), controls 7/7 |
-| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | `eval.review --set fresh` | first set 32/40 (80%, old prompts, fails); fresh set 46/60 (76.7%), unfaithful 0: **fails**; `read.refine.v4` built 12-10; new set `gate-1211` Sat |
-| E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | your reading (table below) | 1 of 4 passes (12-11): tinnitus; digestive, heartburn, cardiovascular cut, fixed; second reading open |
+| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | `eval.review --set fresh` | first set 32/40 (80%, old prompts, fails); fresh set 46/60 (76.7%), unfaithful 0: **fails**; `read.refine.v4` built 12-10; new set Sun |
+| E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | your reading (table below) | 1 of 4 passes (12-11): tinnitus; digestive, heartburn, cardiovascular cut. Second reading 12-11: heartburn and cardiovascular cut again |
 | Red-flag cases 100% correct | E1, E3.7 | met so far |
 | E3.7: the 15 emergent vignettes, 100% | `eval/results/triage-1208-live.json` | met: 15/15 |
 | Recall measures: families, known papers, claims (reported) | `eval/results/recall-*.json` | families 40/51 covered (78%, references reviewed by the agent 12-09); tinnitus papers 7/7 found, 1/7 read; no key claims |
@@ -180,6 +191,8 @@ You:
 | digestive 12-08 | digestive | 1 | seen "within days"; kidney and ureteral stone twice |
 | heartburn 12-10 | pregnancy | 1, 8 | no pre-eclampsia signs; procedures without a caveat |
 | cardiovascular 12-09 | cardiovascular | 1, 7 | no electrolytes with indapamide; ranked with an open stroke question |
+| heartburn 12-11 | pregnancy | 1 (6 borderline) | breathlessness, fainting, black stools gone and never asked; "fits best" with fit unknown |
+| cardiovascular 12-11 | cardiovascular | 7, 6 | ranked with black stools unanswered; anaemia 3rd without evidence; volume loss twice |
 
 ### Known limitations carried into M2
 

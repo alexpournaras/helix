@@ -1068,7 +1068,9 @@ Downgrade by one level each for:
 - **bias:** more than half of the driving weight comes from high or unclear risk;
 - **inconsistency:** mixed direction, or the opposing weight exceeds half of the dominant weight;
 - **indirectness:** mean applicability × case match is below 0.6;
-- **imprecision:** fewer than 200 participants, or fewer than 2 driving units.
+- **imprecision:** fewer than 200 participants, or fewer than 2 driving units;
+- **abstract only:** the driving paper was read from its abstract only, so its methods and grading weren't seen
+  (`certainty.abstract_only_downgrade`, decisions.md 2026-12-12).
 
 There are no upgrades. Certainty is n/a when the direction is insufficient.
 
@@ -1215,7 +1217,10 @@ Statement { text, kind, claim_ids[], seg_ids[], item_ids[], safety_flag | null }
 
 **Recheck.** Support check on changed statements; critics on changed sections. A rechecking critic sees the whole report with the changed sections' statements marked `under review` (statement issues only on those; anything missing is judged against the whole report), plus the person's words that statements cite (`critic.*.v2`, decisions.md 2026-12-04).
 - Repeat until no critical or major issue remains, or 3 iterations have run.
-- After that, a statement still `not_supported` is removed and replaced by a caveat; the rest go to Known limitations.
+- After that, a statement still `not_supported` is removed; one line under Known limitations says how many were left out
+  (decisions.md 2026-12-12; no caveat in its place). The rest go to Known limitations.
+- For a pregnancy, child or infant case, code adds the population caveat to any treatment topic in "To discuss with a
+  doctor" that lacks it (decisions.md 2026-12-12).
 - If a review step fails, code removes problem statements and marks the report `review_incomplete`.
 - **Publication gates (every profile, B17.5 item 6):** an unresolved safety issue → `safety_stop`; another unresolved critical issue that removing the statement doesn't fix → `incomplete`. Known limitations hold only minor and major issues.
 
@@ -1460,7 +1465,8 @@ weights: {strength: {weak: .5, moderate: 1, strong: 1.5}, bias: {low: 0, some: .
           scope: {full: 1, partial: .85, abstract_only: .6}, partial_verification: .6, single_extractor: .9, concern: .8}
 independence: {extra_claim_factor: .25, paper_cap_factor: 1.5, included_in_review_factor: .5}
 direction: {dominance_ratio: 2, min_units: 2, strong_unit_min: .5}
-certainty: {bias_share: .5, inconsistency_ratio: .5, indirectness_below: .6, imprecision_min_participants: 200}
+certainty: {bias_share: .5, inconsistency_ratio: .5, indirectness_below: .6, imprecision_min_participants: 200,
+            abstract_only_downgrade: true}
 outcome: {min_units: 3}
 review: {max_iterations: 3}
 figures: {enabled: false}

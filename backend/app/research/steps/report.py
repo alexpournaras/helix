@@ -29,7 +29,8 @@ from ..schemas import Report, ReportStatement
 from . import safety
 from .assess import fit_limit, hypothesis_block
 
-SYNTHESIS_VERSION = "synthesis.v4"  # v4 (12-11, second reading): fit words follow the ratings, combination products,
+SYNTHESIS_VERSION = "synthesis.v5"  # v5 (12-12): "not found in the searched sources" as a normal sentence;
+#   v4 (12-11, second reading): fit words follow the ratings, combination products,
 #   tests for the serious causes; v3: population caveats, same-day wording, evidence for the right cause
 SECTIONS = ("plain_summary", "case_summary", "medical_attention", "unexplained", "missing_information",
             "discuss_with_doctor", "self_tracking", "confidence_uncertainty")

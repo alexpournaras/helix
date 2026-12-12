@@ -10,7 +10,8 @@ contributing ≥ strong_unit_min); contradicted mirrors it; insufficient = fewer
 guideline / SR unit; otherwise mixed.
 Certainty (n/a when insufficient): start from the driving unit (the heaviest in the dominant direction): guideline,
 SR of RCTs or RCT → high; SR of other designs, cohort, case-control, diagnostic → low; else very low. Downgrade one
-level each for bias, inconsistency, indirectness and imprecision (B8.19). No upgrades. When the driving paper states
+level each for bias, inconsistency, indirectness and imprecision (B8.19), and one when the driving paper was read
+from the abstract only (`abstract_only`, decisions.md 2026-12-12: its methods and grading weren't seen). No upgrades. When the driving paper states
 its own certainty for the claims behind it ("low certainty of evidence", GRADE wording in the quote or the claim's
 limitations), the rating is never above the highest level it states for them (`stated`, decisions.md
 2026-12-06): the source's own best evidence on the hypothesis is the ceiling.
@@ -44,7 +45,8 @@ def _cfg(settings: dict | None) -> dict:
     s = settings or {}
     return {"dominance_ratio": 2, "min_units": 2, "strong_unit_min": 0.5, **(s.get("direction") or {}),
             **{f"cert_{k}": v for k, v in {"bias_share": 0.5, "inconsistency_ratio": 0.5, "indirectness_below": 0.6,
-                                           "imprecision_min_participants": 200, **(s.get("certainty") or {})}.items()},
+                                           "imprecision_min_participants": 200, "abstract_only_downgrade": True,
+                                           **(s.get("certainty") or {})}.items()},
             "review_factor": float(((s.get("independence") or {}).get("included_in_review_factor")) or 0.5)}
 
 
@@ -69,6 +71,7 @@ class Data:
     risk: dict[int, str]  # read id → overall risk of bias
     sr_of_rcts: dict[int, bool]  # read id → a systematic review of RCTs
     included_in: dict[int, set[int]] = field(default_factory=dict)  # primary study → reviews including it
+    scope: dict[int, str] = field(default_factory=dict)  # read id → full / partial / abstract_only
 
 
 def load(conn: sqlite3.Connection, investigation_id: int, settings: dict | None = None) -> Data:
@@ -108,7 +111,8 @@ def load(conn: sqlite3.Connection, investigation_id: int, settings: dict | None 
     for rid, rd in reads.items():
         inc = (((rd.get("profile") or {}).get("review_included_designs") or {}).get("value") or "").lower()
         sr_rct[rid] = "random" in inc or "rct" in inc
-    return Data(items, study_of, kind, designs, risk, sr_rct, included)
+    scope = {rid: rd.get("scope") or "" for rid, rd in reads.items()}
+    return Data(items, study_of, kind, designs, risk, sr_rct, included, scope)
 
 
 def stated_certainty(text: str) -> str | None:
@@ -222,6 +226,8 @@ def rate(items: list[Item], data: Data, settings: dict | None = None) -> dict:
     participants = sum(u.n or 0 for u in dominant)
     if participants < cfg["cert_imprecision_min_participants"] or len(dominant) < cfg["min_units"]:
         downgrades.append("imprecision")
+    if cfg["cert_abstract_only_downgrade"] and data.scope.get(driving.read) == "abstract_only":
+        downgrades.append("abstract_only")
     out["downgrades"] = downgrades
     level = max(0, level - len(downgrades))
     side = "supports" if dominant is sup else "contradicts"

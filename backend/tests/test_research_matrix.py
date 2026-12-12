@@ -120,6 +120,22 @@ class CertaintyTests(ResearchTestCase):
         self.assertIsNone(f("A high quality randomised trial."))
         self.assertIsNone(f(""))
 
+    def test_a_driving_source_read_from_the_abstract_only_loses_a_level(self):
+        # Heartburn 12-12: two expert reviews read from the abstract only (a list of topics) gave moderate certainty.
+        # The abstract doesn't show the methods or the grading, so the driving unit loses one level.
+        d = data({1: ("guideline", "low"), 2: ("guideline", "low")})
+        items = [item(1, "supports", 0.6, n=None), item(2, "supports", 0.5, n=None)]
+        self.assertEqual(M.rate(items, d)["certainty"], "moderate")
+        d.scope = {1: "abstract_only", 2: "full"}
+        r = M.rate(items, d)
+        self.assertEqual((r["certainty"], r["downgrades"]), ("low", ["imprecision", "abstract_only"]))
+        # Only the driving paper counts; partial text keeps its level; the setting can switch it off.
+        d.scope = {1: "partial", 2: "abstract_only"}
+        self.assertEqual(M.rate(items, d)["certainty"], "moderate")
+        d.scope = {1: "abstract_only"}
+        off = {"certainty": {"abstract_only_downgrade": False}}
+        self.assertEqual(M.rate(items, d, off)["certainty"], "moderate")
+
     def test_the_driving_source_caps_certainty_at_its_own_stated_level(self):
         # Investigation 4 (12-04): a guideline starts high, one downgrade gave moderate, but the guideline states
         # "low certainty of evidence" for the recommendation.

@@ -14,8 +14,8 @@ Day-by-day plan and the gate checklist: `docs/m1-week.md`. History and numbers a
 - [ ] E3.3 blinded review ≥ 92% faithful: 80% (12-08), 76.7% (12-10, set `fresh`). Claim wording check
   (`read.refine.v4`) built and checked on the graded claims; left: 3 new runs, a new set of 60, your grades *39 *40
 - [ ] E3.4 and human checkpoint: you read ≥ 5 reports (≥ 5 systems), then we fix. 1 of 5 passes (tinnitus). Second
-  reading 12-11: heartburn and cardiovascular cut again; left: the fixes for the causes, then heartburn,
-  cardiovascular, digestive and skin from the start, and your reading *1 *41 *42
+  reading 12-11: heartburn and cardiovascular cut again. 12-12 runs: cardiovascular ready for your reading
+  (`gate-1212/review.md`); heartburn, digestive and skin on 12-13 *1 *41 *42 *44
 
 **These don't block M1** (reported or carried into M2; moved here 12-10):
 
@@ -33,7 +33,8 @@ only. The order is decided day by day (`docs/m1-week.md`).
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| Sat 12-12: heartburn, cardiovascular, digestive `abdominal-pain-pregnancy-unknown`, from the start, 1M limit each | ~2.3M | E3.4, E3.3 (the new set) *42 |
+| Sun 12-13, after 02:00: digestive, resume (`--resume-stage recover`, kept folder `helix-eval-digestive.abdominal-pain-pregnancy-unknown-whendx57`) | ~0.2–0.3M | E3.4, E3.3 *44 |
+| Sun 12-13: heartburn from `matrix` (abstract-only certainty, `synthesis.v5`) | ~0.26M | E3.4 *44 |
 | Sun 12-13: skin `hand-dermatitis`, 1M limit | ~0.7M | E3.4, E3.3 *42 |
 | After M1 or if tokens are left: respiratory `child-night-cough`, neurology `face-numbness-episodes` | 0.6–0.7M each | grounding.select.v5 *34 |
 
@@ -470,3 +471,15 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     separate serious causes and volume depletion once (`plan.generate.v6`, `plan.consolidate.v4`). Not live yet:
     `fit.v2`, the ranking without unsupported explanations, `synthesis.v4`, the fixed list in a report, and a merge by
     `plan.distinct.v1` (it ran and found nothing to merge). These wait for the runs of 12-12.
+44. 12-12 live, from the start, 1M limit each (`eval/results/gate-1212-*`): heartburn complete 510k, cardiovascular
+    complete 994k (read 564k, over its target), digestive stopped at the daily ceiling after reading (841k, no report;
+    the day ended at 2.35M). Live now: `fit.v2`, the ranking without unsupported explanations, `synthesis.v4` and the
+    fixed list of emergency signs in a report. Checked against every finding of both readings: cardiovascular meets
+    all (electrolytes in "To discuss" and confusion in "straight away", ranked only with every question answered,
+    anaemia unranked, volume depletion once, initial before classical, no GMRx2). Heartburn meets the round-one and
+    round-two red flags; left: GERD "moderate" from two abstract-only expert reviews, a treatment topic without the
+    pregnancy caveat, "Not found in the searched sources are …" wording, and "A statement was removed here…" in In
+    plain words (also 4× in cardiovascular). Fixed (decisions.md 12-12): unsupported statements dropped and counted
+    under Known limitations, the abstract-only certainty downgrade, the population caveat by code, `synthesis.v5`.
+    Both reports re-rendered by finalize only (0 tokens); the downgrade and v5 need the heartburn re-run from
+    `matrix` on 12-13.

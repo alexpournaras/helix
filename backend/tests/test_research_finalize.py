@@ -48,12 +48,12 @@ class CloseReviewTests(ResearchTestCase):
     def ids(self, data):
         return [s["id"] for _, s in R.iter_statements(data)]
 
-    def test_a_not_supported_statement_is_replaced_by_a_caveat(self):
+    def test_a_not_supported_statement_is_left_out_without_a_caveat(self):
         c = self.close([issue("R4", "misattributed", "major", origin="support")],
                        [{"statement_id": "R4", "claim_id": 2, "verdict": "not_supported"}])
-        ev = c["data"]["hypotheses"][0]["evidence_for"][0]
-        self.assertEqual((ev["kind"], ev["text"], ev["claim_ids"]), ("caveat", F.REMOVED_CAVEAT, []))
-        self.assertEqual(c["known_limitations"], [])  # the caveat replaces it, not a limitation
+        self.assertNotIn("R4", self.ids(c["data"]))
+        self.assertFalse(any("removed here" in s["text"] for _, s in R.iter_statements(c["data"])))
+        self.assertEqual(c["known_limitations"], [])  # counted once by the renderer, not as an issue
         self.assertEqual((c["log"]["replaced"], c["safety_stop"], c["critical"]), (1, [], []))
 
     def test_critical_and_safety_issues_on_a_statement_remove_it(self):
@@ -87,6 +87,27 @@ class CloseReviewTests(ResearchTestCase):
         c = self.close([issue("R2", "diagnostic_language", "critical", True, origin="regex")])
         self.assertEqual(c["data"]["medical_attention"][0]["text"], "See a clinician routinely.")
         self.assertTrue(c["log"]["medical_attention_fallback"])
+
+
+class PopulationCaveatTests(ResearchTestCase):
+    # Heartburn 12-12 (your note of 12-11): "medical treatment, refractory GERD management" was listed for a pregnant
+    # person without the pregnancy caveat that synthesis.v4 asks for. Code adds it to any treatment topic that lacks it.
+    def st(self, text):
+        return {"id": "R1", "text": text, "kind": "recommendation"}
+
+    def test_a_treatment_topic_without_the_caveat_gets_it(self):
+        out = F.with_population_caveats([self.st("Guidelines describe medical treatment as a follow-up topic.")],
+                                        ["pregnancy"])
+        self.assertEqual(out[0]["text"], "Guidelines describe medical treatment as a follow-up topic. "
+                         + F.POPULATION_CAVEATS["pregnancy"])
+
+    def test_statements_that_have_it_or_name_no_treatment_are_kept(self):
+        kept = [self.st("In pregnancy, guidelines describe medicines as a topic for the prenatal team."),
+                self.st("Guidelines describe blood pressure checks as an option.")]
+        self.assertEqual(F.with_population_caveats(kept, ["pregnancy"]), kept)
+        treat = [self.st("Guidelines describe surgery as an option.")]
+        self.assertEqual(F.with_population_caveats(treat, []), treat)
+        self.assertIn("child", F.with_population_caveats(treat, ["child"])[0]["text"])
 
 
 class ReadinessTests(ResearchTestCase):

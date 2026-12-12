@@ -152,13 +152,15 @@ Code, after the second reading (fixes for the causes, not the single findings):
 
 ## Day 6: Sat 12-12
 
-- [ ] Live, from the start: heartburn, cardiovascular, digestive (~2.3M); each report checked against all your findings
-  of both readings before you get it
-- [ ] You: read the three reports as they come
+- [x] Live, from the start: heartburn, cardiovascular (complete), digestive (stopped at the daily ceiling before its
+  report); each report checked against all your findings of both readings: progress *44
+- [x] Fixes from that check (decisions.md 12-12); cardiovascular re-rendered and ready to read
+- [ ] You: read cardiovascular (`gate-1212/review.md`)
 
 ## Day 7: Sun 12-13
 
-- [ ] Live: skin (~0.7M), then the new set of 60 claims from the four runs
+- [ ] Live after 02:00: digestive resumed (~0.25M), heartburn from `matrix` (~0.26M), skin (~0.7M); then the new set of
+  60 claims from the four runs
 - [ ] You: read skin, grade the 60 claims
 - [ ] Gate checklist below complete: every line with its final value, source and pass/fail
 - [ ] If everything passes, tick 1H and the human checkpoint: **M1 done**. If E3.3 fails again: one more fix, run

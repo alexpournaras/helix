@@ -184,7 +184,7 @@ QUALITY: dict[str, Any] = {
     "independence": {"extra_claim_factor": 0.25, "paper_cap_factor": 1.5, "included_in_review_factor": 0.5},
     "direction": {"dominance_ratio": 2, "min_units": 2, "strong_unit_min": 0.5},
     "certainty": {"bias_share": 0.5, "inconsistency_ratio": 0.5, "indirectness_below": 0.6,
-                  "imprecision_min_participants": 200},
+                  "imprecision_min_participants": 200, "abstract_only_downgrade": True},
     "outcome": {"min_units": 3},
     "review": {"max_iterations": 3},
     "figures": {"enabled": False},

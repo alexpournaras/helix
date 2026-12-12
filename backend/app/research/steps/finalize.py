@@ -1,7 +1,7 @@
 """finalize (PLAN B8.26 end of review, B8.28, B17.5 item 6): code only, no model call.
 
-finalize:v{n}   closes the review of the latest draft (B8.26): a statement still `not_supported` is replaced by a
-                caveat; a critical or safety issue on one statement removes it (also every blocking statement when
+finalize:v{n}   closes the review of the latest draft (B8.26): a statement still `not_supported` is removed and
+                counted once under Known limitations (12-12: no caveat in its place); a critical or safety issue on one statement removes it (also every blocking statement when
                 the review is incomplete); minor and major issues go to Known limitations. Publication gates: a
                 critical or major safety issue that removing a statement doesn't fix → `safety_stop`; any other
                 critical issue that removing a statement doesn't fix → `incomplete` (the record). Otherwise the
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -34,9 +35,9 @@ RECORD_BANNER = "Incomplete investigation: no synthesis was produced. Nothing be
 # Issues about something missing: removing a statement can't fix them.
 MISSING_CATEGORIES = {"ignored_red_flag", "missing_medical_attention", "missing_population_caveat", "missed_alternative",
                       "missing_information"}
-REMOVED_CAVEAT = "A statement was removed here because the study it cited did not support it."
 READINESS_FILE = Path(__file__).resolve().parents[3] / "eval" / "results" / "readiness.json"
-CATEGORY_WORDS = {"misattributed": "a citation that only partly supports it",
+CATEGORY_WORDS = {"unsupported": "no support in the cited source",
+                  "misattributed": "a citation that only partly supports it",
                   "overreach": "wording that goes further than the evidence",
                   "population_mismatch": "evidence from a different population than the person's",
                   "certainty_overstatement": "more certainty than the evidence gives",
@@ -68,7 +69,7 @@ def close_review(data: dict, issues: list[dict], checks: list[dict], *, review_i
         elif fixable and review_incomplete and sev == "major":
             remove.add(sid)
         elif sid in not_supported:
-            continue  # replaced by a caveat below
+            continue  # removed below and counted under Known limitations
         else:
             known.append(i)
     log = {"replaced": 0, "removed": 0, "medical_attention_fallback": False, "empty_summaries": 0}
@@ -79,9 +80,7 @@ def close_review(data: dict, issues: list[dict], checks: list[dict], *, review_i
             if s["id"] in remove:
                 log["removed"] += 1
             elif s["id"] in not_supported:
-                log["replaced"] += 1
-                out.append({"id": s["id"], "text": REMOVED_CAVEAT, "kind": "caveat", "claim_ids": [], "seg_ids": [],
-                            "item_ids": [], "flag_ids": [], "replaced": True})
+                log["replaced"] += 1  # removed; one line under Known limitations says how many (12-12)
             else:
                 out.append(s)
         return out
@@ -247,6 +246,26 @@ def _pages(pages: Any) -> str:
     if isinstance(pages, (list, tuple)):
         return "–".join(str(x) for x in pages[:2])
     return str(pages)
+
+
+# A treatment topic for a special population carries its caveat (synthesis.v4 asks for it; code makes sure, 12-12).
+POPULATION_CAVEATS = {
+    "pregnancy": "In pregnancy, whether this is suitable is a question for the prenatal team.",
+    "child": "For a child, whether this is suitable is a question for the child's doctor.",
+    "infant": "For a baby, whether this is suitable is a question for the baby's doctor.",
+}
+POPULATION_WORDS = re.compile(r"pregnan|prenatal|obstetric|\bchild|paediatric|pediatric|\bbaby|\binfant", re.I)
+TREATMENT_WORDS = re.compile(r"treatment|medicin|medication|\bdrugs?\b|surg|procedure|endoscop|therap|operation",
+                             re.I)
+
+
+def with_population_caveats(statements: list[dict], pops: list[str]) -> list[dict]:
+    caveat = next((POPULATION_CAVEATS[p] for p in pops if p in POPULATION_CAVEATS), None)
+    if not caveat:
+        return statements
+    return [{**s, "text": f"{s['text'].rstrip()} {caveat}"}
+            if TREATMENT_WORDS.search(s["text"]) and not POPULATION_WORDS.search(s["text"]) else s
+            for s in statements]
 
 
 def _bullets(statements: list[dict], refs: Refs) -> list[str]:
@@ -447,11 +466,18 @@ def render_report(conn: sqlite3.Connection, inv: dict, settings: dict, closed: d
                            ("To discuss with a doctor", "discuss_with_doctor"),
                            ("What you could track", "self_tracking")):
         extra = rule_out_lines([hyps[h["key"]] for h in red]) if section == "discuss_with_doctor" else []
-        md += ["", f"## {title}", *((_bullets(data[section], refs) + extra) or ["- Nothing to add."])]
+        rows = (with_population_caveats(data[section], inv.get("special_populations") or [])
+                if section == "discuss_with_doctor" else data[section])
+        md += ["", f"## {title}", *((_bullets(rows, refs) + extra) or ["- Nothing to add."])]
     md += ["", "## Confidence, uncertainty and limitations", code_paragraph(f, indep), "",
            *_bullets(data["confidence_uncertainty"], refs)]
-    if closed["known_limitations"]:
-        md += ["", "### Known limitations", *known_lines(closed["known_limitations"], data)]
+    dropped = closed["log"]["replaced"]
+    if closed["known_limitations"] or dropped:
+        md += ["", "### Known limitations",
+               *([f"- {dropped} {'statement was' if dropped == 1 else 'statements were'} left out because the "
+                  f"source {'it' if dropped == 1 else 'they'} cited did not support {'it' if dropped == 1 else 'them'}."]
+                 if dropped else []),
+               *known_lines(closed["known_limitations"], data)]
     md += ["", "## Bibliography", *([f"{n}. {_paper(p)}" for n, p in enumerate(read, 1)] or ["No papers were read."])]
     votes = ", ".join(f"{k.replace(':', ' ')} {v}" for k, v in f["votes"].items()) or "none"
     md += ["", "## Research log",
@@ -459,7 +485,7 @@ def render_report(conn: sqlite3.Connection, inv: dict, settings: dict, closed: d
            f"{f['papers_read']}; claims kept: {f['claims']}.",
            f"- Verification votes: {votes}.",
            f"- Report review: {len((closed.get('review') or {}).get('resolutions') or [])} revision(s); "
-           f"{closed['log']['replaced']} unsupported statement(s) replaced by a caveat, {closed['log']['removed']} "
+           f"{closed['log']['replaced']} unsupported statement(s) left out, {closed['log']['removed']} "
            f"removed.",
            f"- Tokens used: {f['tokens']:,}." + (f" Tasks skipped by the token budget: {f['budget_skips']}."
                                                  if f["budget_skips"] else "")]

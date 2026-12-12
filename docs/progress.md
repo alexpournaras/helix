@@ -13,9 +13,8 @@ Day-by-day plan and the gate checklist: `docs/m1-week.md`. History and numbers a
 - [ ] 1H M1 gate (E5): every line of the checklist in `docs/m1-week.md` *6 *25
 - [ ] E3.3 blinded review ≥ 92% faithful: 80% (12-08), 76.7% (12-10, set `fresh`). Claim wording check
   (`read.refine.v4`) built and checked on the graded claims; left: 3 new runs, a new set of 60, your grades *39 *40
-- [ ] E3.4 and human checkpoint: you read ≥ 5 reports (≥ 5 systems), then we fix. 1 of 5 passes (tinnitus). Second
-  reading 12-11: heartburn and cardiovascular cut again. 12-12 runs: cardiovascular ready for your reading
-  (`gate-1212/review.md`); heartburn, digestive and skin on 12-13 *1 *41 *42 *44
+- [ ] E3.4 and human checkpoint: you read ≥ 5 reports (≥ 5 systems), then we fix. 2 of 5 pass (tinnitus,
+  cardiovascular 12-12, critical none). Left: heartburn, digestive and skin on 12-13 *1 *41 *42 *44 *45
 
 **These don't block M1** (reported or carried into M2; moved here 12-10):
 
@@ -483,3 +482,9 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     under Known limitations, the abstract-only certainty downgrade, the population caveat by code, `synthesis.v5`.
     Both reports re-rendered by finalize only (0 tokens); the downgrade and v5 need the heartburn re-run from
     `matrix` on 12-13.
+45. 12-12 your third reading (`gate-1212/review.md`): cardiovascular passes, critical none; every finding of both earlier
+    rounds fixed. Notes: classical OH lacks the "Against" for seconds vs up to 3 minutes; mark the major issues where
+    they appear; hyponatraemia "very low" against a strong association in its source; the plan's rule-out lists
+    without citations (borderline 3). Done the same day: review notes after the statement (re-rendered, 0 tokens), two
+    lines in `synthesis.v5` (live with heartburn on 12-13); the rule-out lists and the narrative-review rating went to
+    the backlog.

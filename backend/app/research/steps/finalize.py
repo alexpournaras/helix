@@ -216,6 +216,7 @@ class Refs:
     def __init__(self, claims: dict[int, dict], items: dict[int, dict], bib: dict[int, int]):
         self.claims, self.items, self.bib = claims, items, bib
         self.order: list[tuple[str, int]] = []
+        self.notes: dict[str, str] = {}  # statement id → review note shown after it (`review_notes`)
 
     def mark(self, s: dict) -> str:
         out = []
@@ -268,8 +269,22 @@ def with_population_caveats(statements: list[dict], pops: list[str]) -> list[dic
             for s in statements]
 
 
+def review_notes(known: list[dict]) -> dict[str, str]:
+    """{statement id: note} for the major issues left on a statement, so the reader sees which one it is (your note of
+    12-12); minor issues stay only in Known limitations."""
+    words: dict[str, list[str]] = {}
+    for i in known:
+        sid = i.get("statement_id")
+        if sid and i["severity"] == "major":
+            what = CATEGORY_WORDS.get(i["category"], i["category"].replace("_", " "))
+            if what not in words.setdefault(sid, []):
+                words[sid].append(what)
+    return {sid: f"*(Review note: {'; '.join(w)}.)*" for sid, w in words.items()}
+
+
 def _bullets(statements: list[dict], refs: Refs) -> list[str]:
-    return [f"- {s['text']}{refs.mark(s)}" for s in statements]
+    return [f"- {s['text']}{refs.mark(s)}" + (f" {refs.notes[s['id']]}" if s.get("id") in refs.notes else "")
+            for s in statements]
 
 
 def _paper(p: dict) -> str:
@@ -414,6 +429,7 @@ def render_report(conn: sqlite3.Connection, inv: dict, settings: dict, closed: d
     read = papers(conn, iid)
     bib = {p["read_id"]: n for n, p in enumerate(read, 1)}
     refs = Refs(claims, items, bib)
+    refs.notes = review_notes(closed["known_limitations"])
     f = facts(conn, inv, settings)
     indep = independence(conn, iid)
     clearance = safety.latest_clearance(conn, iid)

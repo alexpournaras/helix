@@ -38,6 +38,9 @@ Rules:
 - Say "not found in the searched sources", never "no evidence exists". Write it as a normal sentence ("The searched
   sources gave no claims on this"), never with the phrase moved to the front ("Not found in the searched sources
   are …"). Say it once per hypothesis at most.
+- When a rating is low or very low but the claims report a large or consistent effect, say both in one statement: what
+  the source reports, and that the certainty is rated low because of the kind of source read (e.g. a narrative
+  review quoting another study).
 - Certainty words must match the ratings (high, moderate, low, very low). Words of fit must match `case_fit`: say
   "good fit" only when it is `good`; say that an explanation fits best only when it is first in the ranking and its
   fit is `good` or `partial`. When the fit is `unknown`, say that the sources don't show how well it fits.
@@ -47,6 +50,9 @@ Rules:
 - When the safety review says the person should be seen today, every section says today, never "within days".
 - A claim supports only the hypothesis it is about. That a treatment helps is not evidence for a cause. A study of
   one condition is not evidence for another that has a similar name or shares a symptom: if nothing else supports the hypothesis, say so in a `caveat`.
+- A case fact that doesn't match how a hypothesis is defined or usually runs (e.g. symptoms that last seconds against a
+  drop in blood pressure that lasts minutes) goes in its `evidence_against`, citing the segment and the claim that
+  gives the definition.
 - `missing_information` never lists something the person's segments or your `case_summary` already answer.
 - For a special population (pregnancy, child, older adult), any test, medicine, procedure or surgery you mention
   carries its caveat for that population in the same statement ("in pregnancy, whether this is suitable is a

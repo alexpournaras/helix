@@ -1218,7 +1218,8 @@ Statement { text, kind, claim_ids[], seg_ids[], item_ids[], safety_flag | null }
 **Recheck.** Support check on changed statements; critics on changed sections. A rechecking critic sees the whole report with the changed sections' statements marked `under review` (statement issues only on those; anything missing is judged against the whole report), plus the person's words that statements cite (`critic.*.v2`, decisions.md 2026-12-04).
 - Repeat until no critical or major issue remains, or 3 iterations have run.
 - After that, a statement still `not_supported` is removed; one line under Known limitations says how many were left out
-  (decisions.md 2026-12-12; no caveat in its place). The rest go to Known limitations.
+  (decisions.md 2026-12-12; no caveat in its place). The rest go to Known limitations; a major one is also marked after
+  its statement (`*(Review note: …)*`).
 - For a pregnancy, child or infant case, code adds the population caveat to any treatment topic in "To discuss with a
   doctor" that lacks it (decisions.md 2026-12-12).
 - If a review step fails, code removes problem statements and marks the report `review_incomplete`.

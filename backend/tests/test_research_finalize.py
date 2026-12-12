@@ -110,6 +110,20 @@ class PopulationCaveatTests(ResearchTestCase):
         self.assertIn("child", F.with_population_caveats(treat, ["child"])[0]["text"])
 
 
+class ReviewNoteTests(ResearchTestCase):
+    # Your note of 12-12 (cardiovascular): "3 statements with no support (major)" can't be found in the text; mark them
+    # where they appear. Minor issues stay only in Known limitations.
+    def test_major_issues_are_marked_on_their_statement(self):
+        notes = F.review_notes([issue("R1", "unsupported", "major"), issue("R1", "overreach", "major"),
+                                issue("R2", "overreach", "minor"), issue(None, "missed_alternative", "major")])
+        self.assertEqual(notes, {"R1": "*(Review note: no support in the cited source; wording that goes further "
+                                       "than the evidence.)*"})
+        refs = F.Refs({}, {}, {})
+        refs.notes = notes
+        self.assertEqual(F._bullets([{"id": "R1", "text": "A statement."}, {"id": "R2", "text": "B."}], refs),
+                         ["- A statement. " + notes["R1"], "- B."])
+
+
 class ReadinessTests(ResearchTestCase):
     def test_labels(self):
         with tempfile.TemporaryDirectory() as tmp:

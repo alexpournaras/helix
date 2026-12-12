@@ -79,3 +79,10 @@ Deferred from PLAN v9; none is needed for the M1 gate.
   - "Missing information" asks for what the person already answered (tinnitus: pulsatile, vertigo).
   - A hypothesis whose only explanation is removed keeps just the "statement was removed" caveat (tinnitus, earwax).
   - A source about intracranial hypotension is listed for a hypothesis about intracranial hypertension (tinnitus).
+
+- (12-12, your note on cardiovascular) The "To help rule out …, a doctor can ask about or check" lists come from the
+  plan, without citations (borderline 3). Most of their points are in the cited claims (cardiovascular [^5], [^8]).
+  Options: have the synthesis write them with citations and drop the plan list, or cite the claims the plan's
+  discriminators match. Needs a schema link from a discuss statement to its hypothesis.
+- (12-12) Certainty from a primary study seen only through a narrative review: rate it on the quoted study's design
+  (e.g. a nationwide case-control) instead of the review's? A method change (B8.19); kept as is for M1.

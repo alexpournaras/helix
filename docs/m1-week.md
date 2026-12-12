@@ -155,7 +155,7 @@ Code, after the second reading (fixes for the causes, not the single findings):
 - [x] Live, from the start: heartburn, cardiovascular (complete), digestive (stopped at the daily ceiling before its
   report); each report checked against all your findings of both readings: progress *44
 - [x] Fixes from that check (decisions.md 12-12); cardiovascular re-rendered and ready to read
-- [ ] You: read cardiovascular (`gate-1212/review.md`)
+- [x] You: read cardiovascular (`gate-1212/review.md`): passes, critical none (progress *45)
 
 ## Day 7: Sun 12-13
 

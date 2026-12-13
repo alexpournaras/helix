@@ -144,10 +144,10 @@ You:
 
 Code, after the second reading (fixes for the causes, not the single findings):
 
-- [ ] Every symptom detail reaches the case fit; explanations without evidence are not ranked; same cause named twice
-  is merged
-- [ ] One fixed list of emergency signs in every report; panel questions are never closed unasked; any unanswered one
-  blocks the ranking (the questions and the block are live; the list waits for a report)
+- [x] Every symptom detail reaches the case fit; explanations without evidence are not ranked; same cause named twice
+  is merged (`fit.v2`, the ranking rule, `plan.distinct.v1`; live 12-12, cardiovascular passed 12-12: progress *44 *45)
+- [x] One fixed list of emergency signs in every report; panel questions are never closed unasked; any unanswered one
+  blocks the ranking (the list live in a report 12-12; by body system from 12-13: progress *44 *48)
 - [x] Tests first, then heartburn, cardiovascular and digestive up to the plan (354k): progress *43
 
 ## Day 6: Sat 12-12
@@ -173,9 +173,10 @@ Code, after the second reading (fixes for the causes, not the single findings):
   all five reports re-rendered (`gate-1213/final/`, 0 tokens): no duplicate lines (progress *48)
 - [x] A fresh set of 60 claims with `read.refine.v5`, from claims not in the graded set (`review/gate-1213-v5`,
   `eval/refine_set.py`, 271k): your grades 46/60 (76.7%), 0 unfaithful: **fails** (progress *48)
-- [ ] Gate checklist below complete: every line with its final value, source and pass/fail
+- [x] Gate checklist below complete: every line with its final value, source and pass/fail (12-13: all met but E3.3)
 - [ ] If everything passes, tick 1H and the human checkpoint: **M1 done**. If E3.3 fails again: one more fix, run
-  and review round (Mon–Tue), M1 slips to 12-15
+  and review round (Mon–Tue), M1 slips to 12-15. 12-13: E3.4 and the human checkpoint done; E3.3 failed again
+  (76.7%); your decision is open: carry E3.3 into M2, or keep M1 open for a new approach
 
 ## Gate checklist (E5, M1)
 

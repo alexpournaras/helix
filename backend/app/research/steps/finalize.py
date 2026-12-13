@@ -115,14 +115,15 @@ def checked(conn: sqlite3.Connection, investigation_id: int, report_id: int) -> 
 
 def attention_lines(signs: list[str], unanswered: list[str], level: str | None) -> list[str]:
     """The end of Needs medical attention, all fixed text (12-11 and 12-13 readings): the emergency signs, the safety
-    questions still unanswered, and when to go sooner (below emergency level)."""
+    questions still unanswered, and when to go sooner (routine: before the appointment; urgent: if it worsens)."""
     out = ["- **Get medical help straight away** if any of these is there now or starts later:",
            *[f"  - {s}" for s in signs]]
     if unanswered:
         out += ["- **Not answered yet:** if the answer to any of these is yes, get medical help straight away:",
                 *[f"  - {q}" for q in unanswered]]
-    if level != "emergency":
-        out.append(f"- {R.SOONER_LINE}")
+    sooner = {"urgent": R.URGENT_SOONER_LINE, "routine_review": R.SOONER_LINE, "routine": R.SOONER_LINE}.get(level or "")
+    if sooner:
+        out.append(f"- {sooner}")
     return out
 
 

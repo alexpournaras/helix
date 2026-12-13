@@ -342,11 +342,13 @@ def emergency_signs(conn: sqlite3.Connection, inv: dict) -> list[str]:
 
 def unanswered_signs(conn: sqlite3.Connection, investigation_id: int) -> list[str]:
     """The safety questions this person left unanswered, as the report asks them again (12-13: the digestive report
-    named neither the hard belly nor the groin bulge it had asked about)."""
-    asked = asked_rule_outs(conn, investigation_id)
-    own = {q["key"] for q in unanswered_panel(asked)}
-    rules = [q for q in asked if not q["key"].startswith(OWN_PREFIXES) and q["status"] != "answered"]
-    return [q["text"] for q in asked if q["key"] in own] + [q["text"] for q in rules]
+    named neither the hard belly nor the groin bulge it had asked about).
+    Only what the clearance still counts as open: a skipped guideline item the review didn't need (headache items in a
+    tinnitus case) is not listed."""
+    found = latest_clearance(conn, investigation_id)
+    keys = set(found["open_emergency"]) | set(found["open_urgent"])
+    return [q["text"] for q in asked_rule_outs(conn, investigation_id) if q["status"] != "answered"
+            and (q["key"] in keys or q["key"].removeprefix("ruleout.") in keys)]
 
 
 def ranking_allowed(conn: sqlite3.Connection, investigation_id: int) -> bool:

@@ -179,7 +179,10 @@ class WarningSignsBySystemTests(ResearchTestCase):
         belly = R.warning_signs([], ["digestive"])
         self.assertEqual(belly[:len(base)], base)
         self.assertTrue(any("hard" in s and "belly" in s for s in belly[len(base):]))
-        self.assertTrue(any("spreads" in s for s in R.warning_signs([], ["skin"])))
+        skin = R.warning_signs([], ["skin"])
+        self.assertTrue(any("spreads" in s for s in skin))
+        self.assertTrue(any("red streak" in s for s in skin) and any("blisters" in s for s in skin))
+        self.assertTrue(any(s.startswith("Sudden, severe") for s in belly))
         self.assertEqual(R.warning_signs([], ["no_such_system"]), base)
 
     def test_unanswered_safety_questions_and_the_sooner_line(self):
@@ -189,7 +192,10 @@ class WarningSignsBySystemTests(ResearchTestCase):
         self.assertIn("  - Fainting", text)
         self.assertIn("Not answered yet", text)
         self.assertIn("  - Is your belly becoming hard?", text)
-        self.assertIn(R.SOONER_LINE, text)
+        # 12-13 second reading: "without waiting for a routine appointment" makes no sense in an urgent report
+        self.assertIn(R.URGENT_SOONER_LINE, text)
+        self.assertNotIn(R.SOONER_LINE, text)
+        self.assertIn(R.SOONER_LINE, "\n".join(finalize.attention_lines([], [], "routine_review")))
         lines = finalize.attention_lines(["Fainting"], [], "emergency")
         self.assertNotIn("Not answered yet", "\n".join(lines))
         self.assertNotIn(R.SOONER_LINE, "\n".join(lines))
@@ -204,6 +210,11 @@ class UnansweredSignsTests(SafetyStepBase):
                          "(?, 'safety', 'ruleout.panel.hard_belly', 'Is your belly becoming hard?', 'open')", (inv_id,))
             conn.execute("UPDATE safety_reviews SET panel = json_set(panel, '$.question_levels', "
                          "json('{\"ruleout.panel.hard_belly\": \"emergency\"}'))")
+            conn.execute("INSERT INTO clarifying_questions (investigation_id, origin, key, text, status) VALUES "
+                         "(?, 'safety', 'ruleout.K77', 'Did the headache start like a thunderclap?', 'skipped')",
+                         (inv_id,))
         with self.db.read() as conn:
             open_q = safety.unanswered_signs(conn, inv_id)
         self.assertIn("Is your belly becoming hard?", open_q)
+        # 12-13 re-render: tinnitus listed eight skipped guideline items the clearance didn't count
+        self.assertNotIn("Did the headache start like a thunderclap?", open_q)

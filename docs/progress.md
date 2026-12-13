@@ -11,12 +11,10 @@ Day-by-day plan and the gate checklist: `docs/m1-week.md`. History and numbers a
 **These close M1:**
 
 - [ ] 1H M1 gate (E5): every line of the checklist in `docs/m1-week.md` *6 *25
-- [ ] E3.3 blinded review ≥ 92% faithful: 80% (12-08), 76.7% (12-10, `fresh`), 75% (12-13, `gate-1213`, 4 systems,
-  0 unfaithful; 13 of 15 partly are the population). `read.refine.v5` built and checked on the graded claims (12 of 15 fixed);
-  fresh set `gate-1213-v5` (60 claims, 3 systems) waiting for your grades *39 *40 *46 *47
-- [ ] E3.4 and human checkpoint: you read ≥ 5 reports (≥ 5 systems), then we fix. 3 of 5 pass (tinnitus,
-  cardiovascular 12-12, heartburn 12-13, critical none). Digestive and skin cut 12-13 (1): fixed by code, re-rendered,
-  waiting for your second reading *1 *41 *42 *44 *45 *46 *47
+- [ ] E3.3 blinded review ≥ 92% faithful: **fails** in every set: 80% (12-08), 76.7% (`fresh`), 75% (`gate-1213`),
+  76.7% (`gate-1213-v5`, `read.refine.v5`, 3 systems); unfaithful 0 in all *39 *40 *46 *47 *48
+- [x] E3.4 and human checkpoint: 5 reports from 5 systems, critical none (tinnitus 12-11, cardiovascular 12-12,
+  heartburn, digestive and skin 12-13) *1 *41 *42 *44 *45 *46 *47 *48
 
 **These don't block M1** (reported or carried into M2; moved here 12-10):
 
@@ -520,4 +518,15 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     (`eval/refine_set.py`): other active claims of the same three runs (heartburn had none left), drawn blind before
     any rewording, then refine v5 and the verifier as in `verify:r{id}`; 60 of 72 kept (supported or partial). The
     extraction is the runs' own `read.claims.v4`; only the wording check and verifier are new. Day total 1.90M.
+48. 12-13 evening. E3.4: your second reading of digestive and skin, both none; the signs by system approved with three
+    changes (done, test): skin red streak and blisters on the eczema, digestive "Sudden, severe or worsening", and the
+    routine "sooner" line only in routine reports (urgent: "If it gets worse before you are seen, get help straight
+    away"). All five reports re-rendered by finalize (0 tokens, `gate-1213/final/`): no duplicate lines; pregnancy
+    keeps its own signs. The unanswered list now holds only what the clearance counts as open (test). Tinnitus (12-10
+    run) lists 8 open questions, most about headache, from a headache guideline grounded under neurology; it was
+    already "unresolved" and unranked when you passed it. E3.3 set `gate-1213-v5`: 46/60 (76.7%), 14 partly, 0
+    unfaithful. 11 of the 14 were left unchanged by refine v5, among them the kinds it was written for (a whole
+    review's "57 patients", an age rule not shown in the excerpt, a subgroup); others: a null result as "no
+    association", adjusted estimates, cross-sectional vs longitudinal, a weight-specific dose, a decision "together
+    with the patient", table column headings not shown in the sheet.
 

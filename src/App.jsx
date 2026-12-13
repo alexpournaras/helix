@@ -20,7 +20,9 @@ const NewInvestigation = lazy(() => import("./views/research/NewInvestigation.js
 const Investigation = lazy(() => import("./views/research/Investigation.jsx").then((m) => ({ default: m.Investigation })));
 const ResearchSettings = lazy(() => import("./views/research/ResearchSettings.jsx").then((m) => ({ default: m.ResearchSettings })));
 const Readiness = lazy(() => import("./views/research/ResearchSettings.jsx").then((m) => ({ default: m.Readiness })));
+const Simple = lazy(() => import("./views/simple/Simple.jsx").then((m) => ({ default: m.Simple })));
 import { NotFound } from "./views/NotFound.jsx";
+import { isSimplePath, useView } from "./mode.js";
 
 function usePath() {
   const [path, setPath] = useState(() => window.location.pathname);
@@ -46,6 +48,7 @@ export default function App() {
   const [settings, setSettings] = useState(null);
   const [apiOnline, setApiOnline] = useState(null);
   const [navOpen, setNavOpen] = useState(false);
+  const [viewMode, setViewMode] = useView();
 
   const loadSettings = useCallback(() => {
     setApiOnline(null);
@@ -91,6 +94,15 @@ export default function App() {
   else if (route.id === "readiness") view = <Readiness />;
   else if (route.id === "settings") view = <Settings settings={settings} onSaved={setSettings} apiOnline={apiOnline} onRetry={loadSettings} link={link} />;
   else view = <Placeholder route={route} link={link} />;
+
+  // The simple view (default) covers home and research; the other pages stay in the workbench.
+  if (viewMode === "simple" && isSimplePath(path)) {
+    return (
+      <Suspense fallback={<p className="muted pad">Loading…</p>}>
+        <Simple path={path} link={link} navigate={navigate} setView={setViewMode} />
+      </Suspense>
+    );
+  }
 
   const status = apiOnline ? ["on", "Backend running"] : apiOnline === false ? ["off", "Backend offline"] : ["wait", "Connecting"];
 
@@ -157,6 +169,8 @@ export default function App() {
             <i aria-hidden="true" />
             {status[1]}
           </span>
+          <button type="button" className="btn btn-sm view-switch" onClick={() => setViewMode("simple")}
+                  title="The plain view: your research, questions and reports">Simple view</button>
         </header>
         <main id="main" className="content">
           <div className="content-inner" key={route?.path ?? "404"}>

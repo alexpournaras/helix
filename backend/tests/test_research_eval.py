@@ -297,6 +297,34 @@ class ResumeTests(ResearchTestCase):
         self.assertEqual(self.db.query("SELECT id FROM reports"), [])
         self.assertEqual(self.db.query("SELECT id FROM events WHERE kind = 'report_level'"), [])
 
+    def test_reopen_at_matrix_reruns_the_rating_and_everything_after_it(self):
+        # 12-13: tasks dedupe by key, so a folder reopened at `matrix` kept its old `matrix:r1`, fits and report and
+        # the new rating code (abstract-only downgrade) never ran. Earlier rounds and earlier stages stay.
+        from eval import run as R
+        iid = self.db.create_investigation("Synthetic case.", profile="budget", synthetic=True, settings_snapshot={})
+        self.db.update_investigation(iid, round=1)
+        with self.db.tx() as conn:
+            for step, key in [("read", "read:1"), ("confirm", "confirm:r1"), ("matrix", "matrix:r1"),
+                              ("fit", "fit:r1:gerd"), ("analysis", "analysis:r1:gerd"), ("gaps", "gaps:r1"),
+                              ("synthesis", "synthesis:r1")]:
+                self.db.queue_task(conn, iid, step, key)
+            hid = self.db.insert(conn, "hypotheses", {"investigation_id": iid, "key": "gerd", "title": "GERD",
+                                                      "status": "active"})
+            for rnd in (0, 1):
+                conn.execute("INSERT INTO feature_fit (investigation_id, round, feature_key, hypothesis_id, fit, "
+                             "claim_ids, reason, copied) VALUES (?, ?, 'f1', ?, 'unknown', '[]', '', 0)",
+                             (iid, rnd, hid))
+                conn.execute("INSERT INTO hypothesis_analyses (investigation_id, hypothesis_id, round, data, copied) "
+                             "VALUES (?, ?, ?, '{}', 0)", (iid, hid, rnd))
+            self.db.insert(conn, "reports", {"investigation_id": iid, "version": 1, "kind": "full", "status": "final"})
+        R.reopen(self.db, "matrix")
+        self.assertEqual(sorted(r["step"] for r in self.db.query("SELECT step FROM research_tasks")),
+                         ["confirm", "read"])
+        self.assertEqual([r["round"] for r in self.db.query("SELECT round FROM feature_fit")], [0])
+        self.assertEqual([r["round"] for r in self.db.query("SELECT round FROM hypothesis_analyses")], [0])
+        self.assertEqual(self.db.query("SELECT id FROM reports"), [])
+        self.assertEqual(self.db.investigation(iid)["stage"], "matrix")
+
     def test_reopen_applies_the_command_line_overlay_to_the_saved_settings(self):
         # The stages read guards and budgets from the saved snapshot, so `--set guards.max_tokens=…` must reach it.
         from eval import run as R

@@ -414,6 +414,29 @@ def clear_report(db: ResearchDB, inv_id: int) -> None:
         conn.execute("UPDATE investigations SET review_round = 0 WHERE id = ?", (inv_id,))
 
 
+ASSESS_STAGES = ("matrix", "fitting", "analyzing", "gaps")  # in order; their steps below
+ASSESS_STEPS = {"matrix": ("matrix", "fit", "analysis", "gaps"), "fitting": ("fit", "analysis", "gaps"),
+                "analyzing": ("analysis", "gaps"), "gaps": ("gaps",)}
+
+
+def clear_assessment(db: ResearchDB, inv_id: int, stage: str) -> None:
+    """Forget the current round's work from `stage` on, so it runs again (12-13: tasks dedupe by key, so a case
+    reopened at `matrix` kept its old rating and the new rating code never ran). Earlier rounds stay."""
+    rnd = int(db.investigation(inv_id).get("round") or 0)
+    steps = ASSESS_STEPS[stage]
+    keys = [f"{s}:r{rnd}" for s in steps if s in ("matrix", "gaps")]
+    prefixes = [f"{s}:r{rnd}:%" for s in steps if s in ("fit", "analysis")]
+    where = " OR ".join(["key = ?"] * len(keys) + ["key LIKE ?"] * len(prefixes))
+    with db.tx() as conn:
+        ids = f"SELECT id FROM research_tasks WHERE investigation_id = ? AND ({where})"
+        conn.execute(f"UPDATE llm_calls SET task_id = NULL WHERE task_id IN ({ids})", (inv_id, *keys, *prefixes))
+        conn.execute(f"DELETE FROM research_tasks WHERE id IN ({ids})", (inv_id, *keys, *prefixes))
+        if "fit" in steps:
+            conn.execute("DELETE FROM feature_fit WHERE investigation_id = ? AND round = ?", (inv_id, rnd))
+        if "analysis" in steps:
+            conn.execute("DELETE FROM hypothesis_analyses WHERE investigation_id = ? AND round = ?", (inv_id, rnd))
+
+
 def reopen(db: ResearchDB, stage: str, overlay: dict | None = None) -> int:
     """The kept folder's one investigation, active again at `stage` (outcome, error and stop reason cleared). The
     command line's settings overlay is merged into its saved settings, which the stages read (guards, budget)."""
@@ -426,7 +449,9 @@ def reopen(db: ResearchDB, stage: str, overlay: dict | None = None) -> int:
     if overlay:
         snap = db.investigation(inv_id)["settings_snapshot"] or {}
         extra["settings_snapshot"] = S.deep_merge(snap, overlay)
-    if stage == "synthesis":
+    if stage in ASSESS_STAGES:
+        clear_assessment(db, inv_id, stage)
+    if stage == "synthesis" or stage in ASSESS_STAGES:
         clear_report(db, inv_id)
     db.update_investigation(inv_id, status="active", stage=stage, outcome=None, error=None, stop_reason=None,
                             waiting_for=None, active_since=now(), **extra)

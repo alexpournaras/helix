@@ -32,7 +32,7 @@ only. The order is decided day by day (`docs/m1-week.md`).
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| Sun 12-13, after 02:00: digestive, resume (`--resume-stage recover`, kept folder `helix-eval-digestive.abdominal-pain-pregnancy-unknown-whendx57`) | ~0.2–0.3M | E3.4, E3.3 *44 |
+| Sun 12-13, after 02:00: digestive, resume (`--resume-stage recover`, kept folder `helix-eval-digestive.abdominal-pain-pregnancy-unknown-cq3r6zmi`) | ~0.2–0.3M | E3.4, E3.3 *44 |
 | Sun 12-13: heartburn from `matrix` (abstract-only certainty, `synthesis.v5`) | ~0.26M | E3.4 *44 |
 | Sun 12-13: skin `hand-dermatitis`, 1M limit | ~0.7M | E3.4, E3.3 *42 |
 | After M1 or if tokens are left: respiratory `child-night-cough`, neurology `face-numbness-episodes` | 0.6–0.7M each | grounding.select.v5 *34 |

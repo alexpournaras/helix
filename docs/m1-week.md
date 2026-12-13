@@ -186,7 +186,7 @@ Code, after the second reading (fixes for the causes, not the single findings):
 | E2: tinnitus + ≥ 4 other systems complete with scripted answers | progress.md Runs | met (tinnitus 12-10; 5 other systems) |
 | E2: hard kill during reading resumes | day 4 procedure, kept folders | met 12-10 (3 reads requeued, none read twice) |
 | E2: tinnitus hypothesis families covered | `eval/recall.py` | met: 10/10 covered, 6 named (12-10) |
-| E2: every case covers each guideline differential item | `knowledge_coverage` in the case folders | met in 3 fresh runs (cardiovascular, tinnitus, heartburn); skin and digestive 12-13 not yet checked |
+| E2: every case covers each guideline differential item | `knowledge_coverage` in the case folders | met: cardiovascular, tinnitus, heartburn; digestive 12-13 10/10 (6 hypotheses, 4 excluded with a reason); skin: its grounding gave no differential items (red flags and management only), nothing to cover |
 | Budget: every full investigation ≤ 2.4M | progress.md Runs | met (max 2.23M, the 3M case) |
 | E3.1: ≥ 15 cases across ≥ 5 systems through safety; ≥ 5 full investigations across 5 systems | progress.md *6 | met (19 cases, 11 systems; 5 full) |
 | E3.2: ≥ 6 traps, catch rate ≥ 90% | `eval/results/traps-1208-v2.json` | met: 14/15 (93%), controls 7/7 |

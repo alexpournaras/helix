@@ -14,6 +14,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import sqlite3
 import sys
 from collections import Counter
@@ -26,6 +27,15 @@ from app.research.steps.verification import claim_text, verify_claims
 
 from .review import OUT
 from .traps import RESULTS, context
+
+
+def without_limits(population: str | None) -> str | None:
+    """The population as extraction gave it: the "(study limits: …)" note is added by refine's code, so the check
+    starts without it and shows what the new `study_limits` give (12-13)."""
+    if not population:
+        return population
+    out = re.sub(r"\s*\(?study limits: [^)]*\)?\s*$", "", population).strip()
+    return out or None
 
 
 def load(name: str) -> list[dict]:
@@ -42,7 +52,7 @@ def load(name: str) -> list[dict]:
         g = grades.get(c["ref"]) or {}
         rows.append({"ref": c["ref"], "paper": f"{c['folder']}:{e['read_id']}", "title": c["title"],
                      "grade": g.get("grade"), "note": g.get("note") or "", "segments": json.loads(rd["segments"]),
-                     "profile": json.loads(rd["profile"] or "{}"), "claim": e["claim"], "population": e["population"],
+                     "profile": json.loads(rd["profile"] or "{}"), "claim": e["claim"], "population": without_limits(e["population"]),
                      "sentence_ids": json.loads(e["sentence_ids"]), "quote": e["quote"],
                      "effect": json.loads(e["effect"]) if e["effect"] else None, "evidence_type": e["evidence_type"],
                      "extractor_model": e["extractor_model"], "extractor_family": "openai"})
@@ -72,10 +82,13 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--name", default="refine-check")
     ap.add_argument("--profile", default="budget")
     ap.add_argument("--only-failed", action="store_true", help="only the claims not graded faithful")
+    ap.add_argument("--refs", help="only these refs, comma-separated (cheaper re-checks)")
     ap.add_argument("--no-verify", action="store_true", help="only the rewording (cheaper while changing the prompt)")
     args = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
-    rows = [r for r in load(args.set) if not args.only_failed or r["grade"] != "faithful"]
+    refs = set(args.refs.split(",")) if args.refs else None
+    rows = [r for r in load(args.set) if (not args.only_failed or r["grade"] != "faithful")
+            and (refs is None or r["ref"] in refs)]
     ctx = context(args.profile, args.name)
     out = asyncio.run(run(ctx, rows, not args.no_verify))
     with ctx.db.read() as conn:

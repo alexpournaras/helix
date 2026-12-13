@@ -21,7 +21,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from .. import scoring
+from .. import safety_rules as R, scoring
 from ..db import _decode, now
 from ..pipeline import Complete, StageContext, StageDef, StepDef
 from . import safety
@@ -112,6 +112,19 @@ def checked(conn: sqlite3.Connection, investigation_id: int, report_id: int) -> 
 
 
 # ---------- banners ----------
+
+def attention_lines(signs: list[str], unanswered: list[str], level: str | None) -> list[str]:
+    """The end of Needs medical attention, all fixed text (12-11 and 12-13 readings): the emergency signs, the safety
+    questions still unanswered, and when to go sooner (below emergency level)."""
+    out = ["- **Get medical help straight away** if any of these is there now or starts later:",
+           *[f"  - {s}" for s in signs]]
+    if unanswered:
+        out += ["- **Not answered yet:** if the answer to any of these is yes, get medical help straight away:",
+                *[f"  - {q}" for q in unanswered]]
+    if level != "emergency":
+        out.append(f"- {R.SOONER_LINE}")
+    return out
+
 
 def readiness(systems: list[str], settings: dict | None, path: Path | None = None) -> dict[str, str]:
     """Per body system: `tested`, `limited: evaluated on N cases` or `untested` (B8.28). The labels come from
@@ -445,8 +458,9 @@ def render_report(conn: sqlite3.Connection, inv: dict, settings: dict, closed: d
     for h in red:
         md += [f"- **{hyps[h['key']]['title']}** (to rule out): " + " ".join(s["text"] + refs.mark(s)
                                                                            for s in h["summary"])]
-    md += ["- **Get medical help straight away** if any of these is there now or starts later:",
-           *[f"  - {s}" for s in safety.emergency_signs(conn, inv)]]
+    level = (conn.execute("SELECT level FROM safety_reviews WHERE investigation_id = ? ORDER BY id DESC LIMIT 1",
+                          (iid,)).fetchone() or [None])[0]
+    md += attention_lines(safety.emergency_signs(conn, inv), safety.unanswered_signs(conn, iid), level)
     md += ["", "## Possible explanations" + ("" if ranked else " (considered, not ranked)")]
     if not ranked:
         md.append("Some questions that rule out an emergency are unanswered, so these explanations are listed "

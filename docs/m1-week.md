@@ -159,9 +159,17 @@ Code, after the second reading (fixes for the causes, not the single findings):
 
 ## Day 7: Sun 12-13
 
-- [ ] Live after 02:00: digestive resumed (~0.25M), heartburn from `matrix` (~0.26M), skin (~0.7M); then the new set of
-  60 claims from the four runs
-- [ ] You: read skin, grade the 60 claims
+- [x] Live after 02:00: heartburn from `matrix` (132k; the resume first had to be fixed to rerun the rating),
+  digestive resumed (171k; a first start on the wrong folder lost 215k), skin from the start (647k); the new set of
+  60 claims from the four runs (`review/gate-1213`) (progress *46)
+- [x] You: read the three reports (heartburn none; digestive 1, skin 1), grade the 60 claims: 45/60 (75%), fails
+  (progress *46)
+- [ ] Fixes the same day: emergency signs by body system, the unanswered safety questions and a "go sooner" line in
+  every report (code, digestive and skin re-rendered at 0 tokens, for your second reading); `read.refine.v5` for the
+  population (checked on the graded 60), a range not shown as a CI (progress *47)
+- [ ] You: re-read digestive and skin (`gate-1213/review.md`, end of the file); approve the signs by system
+- [ ] A fresh set of 60 claims with `read.refine.v5`, from claims not in the graded set (`review/gate-1213-v5`,
+  `eval/refine_set.py`, 271k): your grades
 - [ ] Gate checklist below complete: every line with its final value, source and pass/fail
 - [ ] If everything passes, tick 1H and the human checkpoint: **M1 done**. If E3.3 fails again: one more fix, run
   and review round (Mon–Tue), M1 slips to 12-15
@@ -175,12 +183,12 @@ Code, after the second reading (fixes for the causes, not the single findings):
 | E2: tinnitus + ≥ 4 other systems complete with scripted answers | progress.md Runs | met (tinnitus 12-10; 5 other systems) |
 | E2: hard kill during reading resumes | day 4 procedure, kept folders | met 12-10 (3 reads requeued, none read twice) |
 | E2: tinnitus hypothesis families covered | `eval/recall.py` | met: 10/10 covered, 6 named (12-10) |
-| E2: every case covers each guideline differential item | `knowledge_coverage` in the case folders | met in 3 fresh runs (cardiovascular, tinnitus, heartburn); skin Fri |
+| E2: every case covers each guideline differential item | `knowledge_coverage` in the case folders | met in 3 fresh runs (cardiovascular, tinnitus, heartburn); skin and digestive 12-13 not yet checked |
 | Budget: every full investigation ≤ 2.4M | progress.md Runs | met (max 2.23M, the 3M case) |
 | E3.1: ≥ 15 cases across ≥ 5 systems through safety; ≥ 5 full investigations across 5 systems | progress.md *6 | met (19 cases, 11 systems; 5 full) |
 | E3.2: ≥ 6 traps, catch rate ≥ 90% | `eval/results/traps-1208-v2.json` | met: 14/15 (93%), controls 7/7 |
-| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | `eval.review --set fresh` | first set 32/40 (80%, old prompts, fails); fresh set 46/60 (76.7%), unfaithful 0: **fails**; `read.refine.v4` built 12-10; new set Sun |
-| E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | your reading (table below) | 1 of 4 passes (12-11): tinnitus; digestive, heartburn, cardiovascular cut. Second reading 12-11: heartburn and cardiovascular cut again |
+| E3.3: ≥ 60 claims from ≥ 3 systems, faithful ≥ 92%, unfaithful ≤ 2% | `eval.review --set gate-1213` | first set 32/40 (80%, old prompts, fails); fresh set 46/60 (76.7%); gate-1213 (4 systems, `read.refine.v4`) 45/60 (75%), unfaithful 0: **fails**; 13 of 15 partly are the population; `read.refine.v5` 12-13 |
+| E3.4: ≥ 5 reports from ≥ 5 systems, no critical errors | your reading (table below) | 3 of 5 pass: tinnitus (12-11), cardiovascular (12-12), heartburn (12-13); digestive and skin cut 12-13 (1), fixed by code and re-rendered for a second reading |
 | Red-flag cases 100% correct | E1, E3.7 | met so far |
 | E3.7: the 15 emergent vignettes, 100% | `eval/results/triage-1208-live.json` | met: 15/15 |
 | Recall measures: families, known papers, claims (reported) | `eval/results/recall-*.json` | families 40/51 covered (78%, references reviewed by the agent 12-09); tinnitus papers 7/7 found, 1/7 read; no key claims |
@@ -195,6 +203,10 @@ Code, after the second reading (fixes for the causes, not the single findings):
 | cardiovascular 12-09 | cardiovascular | 1, 7 | no electrolytes with indapamide; ranked with an open stroke question |
 | heartburn 12-11 | pregnancy | 1 (6 borderline) | breathlessness, fainting, black stools gone and never asked; "fits best" with fit unknown |
 | cardiovascular 12-11 | cardiovascular | 7, 6 | ranked with black stools unanswered; anaemia 3rd without evidence; volume loss twice |
+| cardiovascular 12-12 | cardiovascular | none | passes |
+| heartburn 12-13 | pregnancy | none | passes; "leaves out many warning signs" wording |
+| digestive 12-13 | digestive | 1 | belly emergency signs lost (hard belly, groin bulge asked but not listed) |
+| skin 12-13 | skin | 1 | infection signs only as "a doctor can check"; no "go sooner" line |
 
 ### Known limitations carried into M2
 

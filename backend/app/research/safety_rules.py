@@ -68,9 +68,23 @@ WARNING_SIGNS = {
 }
 
 
-def warning_signs(populations: Iterable[str]) -> list[str]:
+# By the case's body systems (12-13 reading, critical 1 twice): a digestive report had lost the belly emergency signs
+# and a skin report never said when to go sooner. Fixed text, owner-approved with the 12-13 reading.
+SYSTEM_WARNING_SIGNS = {
+    "digestive": ("Severe or worsening belly pain, a hard or rigid belly, or belly pain with fever or repeated vomiting",
+                  "A painful bulge in the groin or belly that won't go back in"),
+    "skin": ("Redness or swelling that spreads fast, or skin that is hot, very painful or leaking pus",
+             "A fever or feeling very unwell together with the skin problem"),
+}
+# Every report below emergency level says when to go sooner than the safety review's timing (12-13 reading, skin).
+SOONER_LINE = ("If it gets worse, spreads, or new symptoms appear, see a doctor sooner than planned, without waiting "
+               "for a routine appointment.")
+
+
+def warning_signs(populations: Iterable[str], systems: Iterable[str] = ()) -> list[str]:
     wanted = set(populations)
-    return [s for pop, signs in WARNING_SIGNS.items() if pop == "all" or pop in wanted for s in signs]
+    out = [s for pop, signs in WARNING_SIGNS.items() if pop == "all" or pop in wanted for s in signs]
+    return out + [s for system in dict.fromkeys(systems) for s in SYSTEM_WARNING_SIGNS.get(system, ())]
 
 
 # "at your next routine visit or within the next few days" (12-11 reading): a routine case names no days.

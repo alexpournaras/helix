@@ -11,10 +11,12 @@ Day-by-day plan and the gate checklist: `docs/m1-week.md`. History and numbers a
 **These close M1:**
 
 - [ ] 1H M1 gate (E5): every line of the checklist in `docs/m1-week.md` *6 *25
-- [ ] E3.3 blinded review ≥ 92% faithful: 80% (12-08), 76.7% (12-10, set `fresh`). Claim wording check
-  (`read.refine.v4`) built and checked on the graded claims; left: 3 new runs, a new set of 60, your grades *39 *40
-- [ ] E3.4 and human checkpoint: you read ≥ 5 reports (≥ 5 systems), then we fix. 2 of 5 pass (tinnitus,
-  cardiovascular 12-12, critical none). Left: heartburn, digestive and skin on 12-13 *1 *41 *42 *44 *45
+- [ ] E3.3 blinded review ≥ 92% faithful: 80% (12-08), 76.7% (12-10, `fresh`), 75% (12-13, `gate-1213`, 4 systems,
+  0 unfaithful; 13 of 15 partly are the population). `read.refine.v5` built and checked on the graded claims (12 of 15 fixed);
+  fresh set `gate-1213-v5` (60 claims, 3 systems) waiting for your grades *39 *40 *46 *47
+- [ ] E3.4 and human checkpoint: you read ≥ 5 reports (≥ 5 systems), then we fix. 3 of 5 pass (tinnitus,
+  cardiovascular 12-12, heartburn 12-13, critical none). Digestive and skin cut 12-13 (1): fixed by code, re-rendered,
+  waiting for your second reading *1 *41 *42 *44 *45 *46 *47
 
 **These don't block M1** (reported or carried into M2; moved here 12-10):
 
@@ -32,9 +34,6 @@ only. The order is decided day by day (`docs/m1-week.md`).
 
 | Run | Tokens (estimate) | For |
 |---|---|---|
-| Sun 12-13, after 02:00: digestive, resume (`--resume-stage recover`, kept folder `helix-eval-digestive.abdominal-pain-pregnancy-unknown-cq3r6zmi`) | ~0.2–0.3M | E3.4, E3.3 *44 |
-| Sun 12-13: heartburn from `matrix` (abstract-only certainty, `synthesis.v5`) | ~0.26M | E3.4 *44 |
-| Sun 12-13: skin `hand-dermatitis`, 1M limit | ~0.7M | E3.4, E3.3 *42 |
 | After M1 or if tokens are left: respiratory `child-night-cough`, neurology `face-numbness-episodes` | 0.6–0.7M each | grounding.select.v5 *34 |
 
 ## Later: Claude (Anthropic)
@@ -196,6 +195,12 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
 | 12-11 | `cardiovascular.older-dizzy-standing`, 1M (safety v3, plan v5, synthesis v3) | 698k | `findings`; electrolytes a red flag; stroke question answered, ranked *41 |
 | 12-11 | `pregnancy.heartburn-pregnant`, 1M (floor v6); then the report stages again | 510k; 101k | `findings`; pre-eclampsia asked and answered; first report unranked by a repeated question, fixed *41 |
 | 12-11 | Cardiovascular (twice), heartburn, digestive, stopped before searching (the fixes of *43) | 86k, 57k, 74k, 137k | questions, clearance, same-day text ok; first cardiovascular plan without arrhythmia → plan v6 ok; digestive hit the daily ceiling before its plan *43 |
+| 12-13 | `pregnancy.heartburn-pregnant` from `matrix` (abstract-only downgrade, `synthesis.v5`) | 132k (case 642k) | `findings`; GERD moderate → low; read by you: none *46 |
+| 12-13 | Digestive resumed on the wrong kept folder (12-11, at grounding), stopped | 215k lost | the progress note named the wrong folder; fixed *46 |
+| 12-13 | `digestive.abdominal-pain-pregnancy-unknown` resumed from synthesis (`cq3r6zmi`) | 171k (case 1.012M) | `findings`, compact, unranked (2 safety questions open); read by you: 1 *46 |
+| 12-13 | `skin.hand-dermatitis`, 1M | 647k | `findings`, full report, 37 claims; read by you: 1 *46 |
+| 12-13 | `read.refine.v5` check on the 60 graded claims (`eval.refine_check --set gate-1213`), twice, then the 6 initial OH claims | 213k + ~0.2M + 12k | 12 of 15 partly fixed *47 |
+| 12-13 | Fresh set `gate-1213-v5` (`eval.refine_set`): 72 ungraded claims drawn, refine v5 + verifier, 60 kept | 271k | cardiovascular 23, skin 19, digestive 18 *47 |
 
 ## Notes
 
@@ -488,3 +493,31 @@ cross-family verification and final check, and the Anthropic adapter. M1 runs on
     without citations (borderline 3). Done the same day: review notes after the statement (re-rendered, 0 tokens), two
     lines in `synthesis.v5` (live with heartburn on 12-13); the rule-out lists and the narrative-review rating went to
     the backlog.
+46. 12-13 live and your fourth reading (`eval/results/reports/gate-1213/review.md`): heartburn passes (critical none;
+    GERD low after the abstract-only downgrade, treatment caveats, no "removed here"; wording "leaves out many warning
+    signs" noted). Digestive 1: the belly emergency signs of round one are gone, and the two unanswered safety
+    questions (hard belly, groin bulge) are not listed. Skin 1: infection signs only as something a doctor "can
+    check", no "go sooner" line. `--resume-stage matrix` had kept the old rating (tasks dedupe by key): it now clears
+    the round's matrix, fit, analysis and gaps work and the report (test). The progress note named the 12-11 digestive
+    folder (`whendx57`); the run was started without a check and lost 215k in grounding before it was stopped. E3.3
+    set `gate-1213` (cardiovascular 17, digestive 17, skin 17, heartburn 9: all its claims): 45/60, 15 partly, 0
+    unfaithful. Causes: an age rule on the studies' mean or median written as every person's age (5, one review);
+    a whole-study population on a subgroup result or a number no shown sentence gives (4); scope narrowed (one of
+    two listed groups, "moderate-to-severe" left out) (3); exposure group missing (thiazide users); "average minimum
+    durations" dropped; a range across studies shown as "95% CI". The sheet showed the population twice (script
+    error, content unchanged).
+47. 12-13 fixes (decisions.md): emergency signs by body system (digestive, skin; fixed text for your approval), the
+    unanswered safety questions listed with "if yes, get help straight away", and a "go sooner" line below emergency
+    level; digestive and skin re-rendered by finalize (0 tokens). `claim_text` writes a range as a range.
+    `read.refine.v5`: population matches the result (subgroup, scope of the title, no unstated numbers, mean-age rules
+    as such, not readers of a guideline); `eval.refine_check` now starts from the population without the code's
+    "study limits" note. First check (v5 before amending): 5 of 15 partly fixed, one faithful claim worse (population
+    became the guideline's readers).
+    Amended twice (not the guideline's readers; a cohort mean or median age rule in those words, also where the
+    objective says "aged 65 or older"): 12 of 15 partly claims fixed (left: two populations "aged 65 or older" from
+    extraction, the thiazide arm); the faithful ones mostly unchanged, 7 populations made more exact (agent's
+    reading). These claims guided the prompt, so they are not gate evidence. Fresh set `gate-1213-v5`
+    (`eval/refine_set.py`): other active claims of the same three runs (heartburn had none left), drawn blind before
+    any rewording, then refine v5 and the verifier as in `verify:r{id}`; 60 of 72 kept (supported or partial). The
+    extraction is the runs' own `read.claims.v4`; only the wording check and verifier are new. Day total 1.90M.
+

@@ -40,9 +40,11 @@ def claim_text(c: dict) -> str:
     text = c["claim"]
     eff = c.get("effect")
     if eff:
-        bits = [f"{eff['measure']} {eff.get('value')}"]
-        if eff.get("ci_low") is not None:
-            bits.append(f"95% CI {eff['ci_low']} to {eff.get('ci_high')}")
+        value = eff.get("value")
+        bits = [eff["measure"] if value is None else f"{eff['measure']} {value}"]
+        if eff.get("ci_low") is not None:  # a range across studies is stored in the same fields (12-13)
+            label = "range" if "range" in (eff.get("measure") or "").lower() else "95% CI"
+            bits.append(f"{label} {eff['ci_low']} to {eff.get('ci_high')}")
         if eff.get("p"):
             bits.append(f"p {eff['p']}")
         text += f" (effect: {', '.join(bits)})"

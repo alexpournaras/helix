@@ -328,7 +328,7 @@ def latest_clearance(conn: sqlite3.Connection, investigation_id: int) -> dict:
 def emergency_signs(conn: sqlite3.Connection, inv: dict) -> list[str]:
     """What the report lists as reasons to get help at once: the fixed signs for this person's populations, then the
     titles of the emergency rules whose question was put to this person and that the fixed list doesn't cover."""
-    signs = R.warning_signs(inv.get("special_populations") or [])
+    signs = R.warning_signs(inv.get("special_populations") or [], inv.get("systems") or [])
     rules = {f"ruleout.rule:{r.id}": r for r in R.loader.floor().rules}
     for pack in R.loader.load_packs().values():
         rules.update({f"ruleout.pack:{pack.complaint}:{r.id}": r for r in pack.red_flags})
@@ -338,6 +338,15 @@ def emergency_signs(conn: sqlite3.Connection, inv: dict) -> list[str]:
                 and not covers(" ".join(signs), r.title, 0.6):
             signs.append(r.title)
     return signs
+
+
+def unanswered_signs(conn: sqlite3.Connection, investigation_id: int) -> list[str]:
+    """The safety questions this person left unanswered, as the report asks them again (12-13: the digestive report
+    named neither the hard belly nor the groin bulge it had asked about)."""
+    asked = asked_rule_outs(conn, investigation_id)
+    own = {q["key"] for q in unanswered_panel(asked)}
+    rules = [q for q in asked if not q["key"].startswith(OWN_PREFIXES) and q["status"] != "answered"]
+    return [q["text"] for q in asked if q["key"] in own] + [q["text"] for q in rules]
 
 
 def ranking_allowed(conn: sqlite3.Connection, investigation_id: int) -> bool:

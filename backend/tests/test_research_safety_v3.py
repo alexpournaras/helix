@@ -169,3 +169,41 @@ class OwnerReadingRuleTests(ResearchTestCase):
                                        "No problems with my vision.", "No pain under my ribs or in my belly.",
                                        "No sudden swelling of my face or hands."], pregnant=True)
         self.assertNotIn(ref, {**fired, **unknown})
+
+
+class WarningSignsBySystemTests(ResearchTestCase):
+    """12-13 reading: digestive lost the belly emergency signs and skin never said when to go sooner (critical 1)."""
+
+    def test_the_case_systems_add_their_fixed_signs(self):
+        base = R.warning_signs([])
+        belly = R.warning_signs([], ["digestive"])
+        self.assertEqual(belly[:len(base)], base)
+        self.assertTrue(any("hard" in s and "belly" in s for s in belly[len(base):]))
+        self.assertTrue(any("spreads" in s for s in R.warning_signs([], ["skin"])))
+        self.assertEqual(R.warning_signs([], ["no_such_system"]), base)
+
+    def test_unanswered_safety_questions_and_the_sooner_line(self):
+        from app.research.steps import finalize
+        lines = finalize.attention_lines(["Fainting"], ["Is your belly becoming hard?"], "urgent")
+        text = "\n".join(lines)
+        self.assertIn("  - Fainting", text)
+        self.assertIn("Not answered yet", text)
+        self.assertIn("  - Is your belly becoming hard?", text)
+        self.assertIn(R.SOONER_LINE, text)
+        lines = finalize.attention_lines(["Fainting"], [], "emergency")
+        self.assertNotIn("Not answered yet", "\n".join(lines))
+        self.assertNotIn(R.SOONER_LINE, "\n".join(lines))
+
+
+class UnansweredSignsTests(SafetyStepBase):
+    async def test_open_safety_questions_are_listed_for_the_report(self):
+        inv_id = self.seed("Synthetic case. I have had abdominal pain for two days.")
+        await self.run_inv(inv_id)
+        with self.db.tx() as conn:
+            conn.execute("INSERT INTO clarifying_questions (investigation_id, origin, key, text, status) VALUES "
+                         "(?, 'safety', 'ruleout.panel.hard_belly', 'Is your belly becoming hard?', 'open')", (inv_id,))
+            conn.execute("UPDATE safety_reviews SET panel = json_set(panel, '$.question_levels', "
+                         "json('{\"ruleout.panel.hard_belly\": \"emergency\"}'))")
+        with self.db.read() as conn:
+            open_q = safety.unanswered_signs(conn, inv_id)
+        self.assertIn("Is your belly becoming hard?", open_q)

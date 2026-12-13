@@ -23,7 +23,7 @@ from ..packing import render_segments
 from ..schemas import RefineBatch, RefinedClaim, StudyLimit
 from ..segment import Snapshot, block_of, part_of, quote
 
-REFINE_VERSION = "read.refine.v4"
+REFINE_VERSION = "read.refine.v5"  # v5 (12-13): population matches the result, scope and mean-age rules
 BATCH = 10
 MAX_CLAIM, MAX_POPULATION, MAX_LIMIT, MAX_NEW_IDS = 600, 250, 100, 4
 TEXT_LIMIT = 40000  # characters of paper text per call

@@ -86,3 +86,9 @@ Deferred from PLAN v9; none is needed for the M1 gate.
   discriminators match. Needs a schema link from a discuss statement to its hypothesis.
 - (12-12) Certainty from a primary study seen only through a narrative review: rate it on the quoted study's design
   (e.g. a nationwide case-control) instead of the review's? A method change (B8.19); kept as is for M1.
+- (12-15, your note) Check the questions asked in investigation 5 (tinnitus m1, round 1, 10 safety questions): some
+  repeat. Seen: two self-harm questions (`ruleout.K275` and `ruleout.panel.self_harm_risk`), and overlapping
+  neuro/emergency ones (`ruleout.pack:…with_neurological_or_vestibular_symptoms`, `ruleout.core.emergency_signs`,
+  `ruleout.K238`). The questions step merges duplicate panel rule-outs, but not a panel rule-out with a knowledge
+  (K…) or pack/core one. Related: the entry above on near-duplicate rule-outs. Also check why headache and
+  blood-patch rule-outs (K236, K237, K239) were asked in a tinnitus case.

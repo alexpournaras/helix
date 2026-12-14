@@ -144,21 +144,45 @@ function NewResearch({ link, navigate, setView }) {
 
 // ---------- one case ----------
 
+// What Helix is doing right now, in plain words.
+const DOING = {
+  intake: "Reading what you wrote", safety: "Checking for anything urgent", safety_finalize: "Checking for anything urgent",
+  grounding: "Looking up medical guidelines", questions: "Preparing a few questions", brief_update: "Taking in your answers",
+  planning: "Planning what to look for", querying: "Planning the searches",
+  searching: "Searching medical databases", prefiltering: "Sorting the studies found", screening: "Choosing the relevant studies",
+  selecting: "Choosing the relevant studies", fetching: "Getting the full studies", reading: "Reading the studies",
+  verifying: "Checking what the studies say", mapping: "Linking studies to the possible causes",
+  grouping: "Linking studies to the possible causes", confirming: "Checking what the studies say",
+  matrix: "Weighing the evidence", fitting: "Comparing the evidence with your symptoms", analyzing: "Weighing the evidence",
+  gaps: "Looking for what is still missing",
+  synthesis: "Writing your report", critique: "Checking the report", revising: "Improving the report",
+  final_check: "Final checks on the report", finalizing: "Finishing your report",
+};
+
 function Progress({ inv }) {
   const at = stepOf(inv.stage);
   const finished = inv.status === "complete";
+  const live = inv.status === "active" && !inv.quota_wait_until;
   return (
-    <ol className="s-steps" aria-label="Progress">
-      {STEPS.map((s, i) => {
-        const state = finished || i < at ? "done" : i === at ? "now" : "todo";
-        return (
-          <li key={s.label} className={`s-step is-${state}`} aria-current={state === "now" ? "step" : undefined}>
-            <span className="s-step-bar" aria-hidden="true" />
-            <span className="s-step-label">{s.label}</span>
-          </li>
-        );
-      })}
-    </ol>
+    <>
+      <ol className={`s-steps${live ? " is-live" : ""}`} aria-label="Progress">
+        {STEPS.map((s, i) => {
+          const state = finished || i < at ? "done" : i === at ? "now" : "todo";
+          return (
+            <li key={s.label} className={`s-step is-${state}`} aria-current={state === "now" ? "step" : undefined}>
+              <span className="s-step-bar" aria-hidden="true" />
+              <span className="s-step-label">{s.label}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {live && (
+        <p className="s-doing" aria-live="polite">
+          <span className="s-spinner" aria-hidden="true" />
+          <span>{DOING[inv.stage] ?? "Working on it"}<span className="s-dots" aria-hidden="true" /></span>
+        </p>
+      )}
+    </>
   );
 }
 

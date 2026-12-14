@@ -38,6 +38,20 @@
 .s-step.is-now .s-step-bar { background: linear-gradient(90deg, var(--cyan) 40%, var(--line-2) 40%); }
 .s-step-label { font-size: 12.5px; color: var(--text-3); }
 .s-step.is-now .s-step-label { color: var(--text); }
+/* while Helix works: the current bar sweeps, and one line says what it is doing */
+.s-steps.is-live .s-step.is-now .s-step-bar {
+  background: linear-gradient(90deg, var(--line-2) 0%, var(--cyan) 35%, var(--line-2) 70%) 0 0 / 250% 100%;
+  animation: s-sweep 1.8s linear infinite;
+}
+@keyframes s-sweep { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+.s-doing { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--text-2); }
+.s-spinner {
+  width: 14px; height: 14px; border-radius: 50%; flex: none;
+  border: 2px solid var(--line-2); border-top-color: var(--cyan); animation: s-spin 0.9s linear infinite;
+}
+@keyframes s-spin { to { transform: rotate(360deg); } }
+.s-dots::after { content: ""; animation: s-dots 1.4s steps(4, end) infinite; }
+@keyframes s-dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
 
 /* safety */
 .s-safety.is-serious { border-color: rgb(251 113 133 / 0.45); }
@@ -82,4 +96,7 @@
   .s-row { grid-template-columns: minmax(0, 1fr) auto; }
   .s-row-date { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .s-pulse { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .s-pulse, .s-spinner, .s-dots::after, .s-steps.is-live .s-step.is-now .s-step-bar { animation: none; }
+  .s-steps.is-live .s-step.is-now .s-step-bar { background: linear-gradient(90deg, var(--cyan) 40%, var(--line-2) 40%); }
+}

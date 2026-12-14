@@ -108,8 +108,12 @@ function NewResearch({ link, navigate, setView }) {
   };
 
   return (
-    <form onSubmit={start}>
-      <Card title="What is happening?" actions={<ViewSwitch />}
+    <form onSubmit={start} className="narrow">
+      <div className="page-head">
+        <PageIntro>Helix asks a few questions, checks for anything urgent, reads studies and writes you a report.</PageIntro>
+        <div className="page-actions"><ViewSwitch /></div>
+      </div>
+      <Card title="What is happening?"
             description="Write it the way you would tell a friend: what you feel, where, since when, and what makes it better or worse. Any language is fine.">
       <label htmlFor="s-text" className="sr-only">Your problem</label>
       <textarea id="s-text" className="input textarea s-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={20000}

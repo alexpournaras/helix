@@ -339,7 +339,10 @@ const TURNS = {
 function YourTurn({ inv, onDone }) {
   const entry = TURNS[inv.waiting_for];
   if (inv.status !== "waiting_user" || !entry) return null;
-  const [title, Body] = entry;
+  const [first, Body] = entry;
+  // A later round of questions says so, so the person knows Helix read the first answers.
+  const again = inv.waiting_for === "answers" && (inv.questions ?? []).some((q) => q.status === "answered" || q.status === "skipped");
+  const title = again ? "A few more questions" : first;
   return (
     <Card title={title} description="Helix is waiting for you" className="s-card s-turn">
       {inv.waiting_message && inv.waiting_for === "problem_rewrite" && <p className="s-turn-lead">{inv.waiting_message}</p>}

@@ -352,7 +352,7 @@ export function Investigation({ id, link, navigate }) {
             <span className="muted small">{inv.profile} · round {inv.round} · {fmtTokens(inv.usage?.tokens)}{inv.limits?.max_tokens ? ` of ${fmtTokens(inv.limits.max_tokens)}` : ""} tokens</span>
           </div>
         </div>
-        <div className="page-actions"><ViewSwitch /><Controls inv={inv} onDone={reload} navigate={navigate} /></div>
+        <div className="page-actions"><ViewSwitch small /><Controls inv={inv} onDone={reload} navigate={navigate} /></div>
       </header>
       <StageProgress stage={inv.stage} status={inv.status} />
       <Banners inv={inv} />

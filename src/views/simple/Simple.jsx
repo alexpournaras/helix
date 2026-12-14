@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle, Download, FileText, Microscope, Plus } from "lucide-react";
 import { api } from "../../api.js";
+import { useView } from "../../mode.js";
 import { Card, Empty, PageIntro } from "../../components/ui.jsx";
 import { ViewSwitch } from "../../components/ViewSwitch.jsx";
 import { ErrorLine, Loading, Markdown, useData } from "../research/common.jsx";
@@ -290,6 +291,7 @@ function SafetyAck({ inv, onDone }) {
 function Plan({ inv, onDone }) {
   const active = (inv.hypotheses ?? []).filter((h) => h.status === "active");
   const [state, setState] = useState({ busy: false, error: null });
+  const [, setView] = useView();
   const go = async () => {
     setState({ busy: true, error: null });
     try { await api.research.approvePlan(inv.id, { retire: {}, add: [], confirm_no_red_flag: false }); onDone(); }
@@ -303,6 +305,10 @@ function Plan({ inv, onDone }) {
           <li key={h.key}>{h.title}{h.kind === "red_flag" && <span className="s-tag">to rule out</span>}</li>
         ))}
       </ul>
+      <p className="s-note">
+        To remove or add a possible explanation, with your reason, use the{" "}
+        <button type="button" className="s-link" onClick={() => setView("advanced")}>Advanced view</button>.
+      </p>
       <div className="s-actions">
         <ErrorLine error={state.error} />
         <button className="btn btn-primary" disabled={state.busy} onClick={go}>Start the search</button>

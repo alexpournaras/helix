@@ -283,10 +283,11 @@ function Safety({ inv, place }) {
   );
 }
 
-function Choice({ name, value, onChange }) {
+// Buttons for a short list of answers: yes / no / not sure, or a choice question's options (up to 6).
+function Choice({ name, value, onChange, options = ["Yes", "No", "Not sure"] }) {
   return (
     <div className="s-choices" role="radiogroup">
-      {["Yes", "No", "Not sure"].map((v) => (
+      {options.map((v) => (
         <label key={v} className={`s-choice${value === v ? " is-on" : ""}`}>
           <input type="radio" name={name} checked={value === v} onChange={() => onChange(v)} />
           {v}
@@ -297,7 +298,8 @@ function Choice({ name, value, onChange }) {
 }
 
 function Answers({ inv, onDone }) {
-  const open = (inv.questions ?? []).filter((q) => q.status === "open");
+  // Asked now (B4): open, put to the person (qround > 0), this research round; qround 0 waits for a later round.
+  const open = (inv.questions ?? []).filter((q) => q.status === "open" && q.qround > 0 && q.research_round === inv.round);
   const [answers, setAnswers] = useState({});
   const [state, setState] = useState({ busy: false, error: null });
   const set = (id, v) => setAnswers({ ...answers, [id]: v });
@@ -317,6 +319,8 @@ function Answers({ inv, onDone }) {
             <label htmlFor={`s-q-${q.id}`} className="s-q-text">{q.text}</label>
             {q.answer_type === "yes_no" ? (
               <Choice name={`s-q-${q.id}`} value={answers[q.id]} onChange={(v) => set(q.id, v)} />
+            ) : q.options?.length && q.options.length <= 6 ? (
+              <Choice name={`s-q-${q.id}`} value={answers[q.id]} onChange={(v) => set(q.id, v)} options={q.options} />
             ) : q.options?.length ? (
               <select id={`s-q-${q.id}`} className="input" value={answers[q.id] ?? ""} onChange={(e) => set(q.id, e.target.value)}>
                 <option value="">Skip</option>

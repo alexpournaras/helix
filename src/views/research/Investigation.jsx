@@ -118,7 +118,8 @@ function RewritePanel({ inv, onDone }) {
 }
 
 function AnswersPanel({ inv, onDone }) {
-  const open = (inv.questions ?? []).filter((q) => q.status === "open");
+  // Asked now (B4): open, put to the person (qround > 0), this research round; qround 0 waits for a later round.
+  const open = (inv.questions ?? []).filter((q) => q.status === "open" && q.qround > 0 && q.research_round === inv.round);
   const [answers, setAnswers] = useState({});
   const [state, setState] = useState({ busy: false, error: null });
   const send = async () => {

@@ -82,7 +82,7 @@ export function NewInvestigation({ link, navigate }) {
   };
 
   return (
-    <form onSubmit={submit} className="narrow">
+    <form onSubmit={submit}>
       <div className="page-head">
         <PageIntro>Helix covers any human health problem. How well each area has been tested is shown.</PageIntro>
         <div className="page-actions"><ViewSwitch /></div>

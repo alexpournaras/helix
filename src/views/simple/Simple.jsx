@@ -108,7 +108,7 @@ function NewResearch({ link, navigate, setView }) {
   };
 
   return (
-    <form onSubmit={start} className="narrow">
+    <form onSubmit={start}>
       <div className="page-head">
         <PageIntro>Helix asks a few questions, checks for anything urgent, reads studies and writes you a report.</PageIntro>
         <div className="page-actions"><ViewSwitch /></div>

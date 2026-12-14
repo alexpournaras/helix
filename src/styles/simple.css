@@ -78,8 +78,11 @@
 .s-choice:hover { border-color: var(--text-3); }
 .s-choice.is-on { background: var(--text); border-color: var(--text); color: #000; font-weight: 600; }
 .s-choice:has(input:focus-visible) { outline: 2px solid var(--cyan); outline-offset: 2px; }
-.s-plan { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.s-plan-more { margin-top: 0; }
+.s-plan-add { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); }
+.s-plan-add .s-actions { margin-top: 4px; }
 .s-tag { margin-left: 8px; font-size: 12px; color: var(--bad); }
+.s-tag-yours { color: var(--cyan); }
 
 /* inputs */
 .s-text { min-height: 180px; }

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { AlertTriangle, Download, FileText, Microscope, Plus } from "lucide-react";
 import { api } from "../../api.js";
-import { useView } from "../../mode.js";
 import { Card, Empty, PageIntro } from "../../components/ui.jsx";
 import { ViewSwitch } from "../../components/ViewSwitch.jsx";
 import { ErrorLine, Loading, Markdown, useData } from "../research/common.jsx";
@@ -288,30 +287,107 @@ function SafetyAck({ inv, onDone }) {
   );
 }
 
+const slug = (text) => text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 50) || "user_explanation";
+
+// The plan: keep, remove (with an optional reason) or add an explanation, then start. Same rules as the
+// Advanced view (the API checks the plan size and asks before the last "to rule out" goes).
 function Plan({ inv, onDone }) {
   const active = (inv.hypotheses ?? []).filter((h) => h.status === "active");
-  const [state, setState] = useState({ busy: false, error: null });
-  const [, setView] = useView();
-  const go = async () => {
-    setState({ busy: true, error: null });
-    try { await api.research.approvePlan(inv.id, { retire: {}, add: [], confirm_no_red_flag: false }); onDone(); }
-    catch (e) { setState({ busy: false, error: e.message }); }
+  const [removed, setRemoved] = useState({});   // key → reason
+  const [added, setAdded] = useState([]);
+  const [draft, setDraft] = useState(null);     // the "add your own" form
+  const [confirm, setConfirm] = useState(false);
+  const [state, setState] = useState({ busy: false, error: null, needsConfirm: false });
+
+  const toggle = (key) => {
+    const next = { ...removed };
+    if (key in next) delete next[key]; else next[key] = "";
+    setRemoved(next);
   };
+  const add = () => {
+    const taken = new Set([...(inv.hypotheses ?? []).map((h) => h.key), ...added.map((h) => h.key)]);
+    let key = slug(draft.title);
+    for (let n = 2; taken.has(key); n += 1) key = `${slug(draft.title).slice(0, 46)}_${n}`;
+    setAdded([...added, { key, title: draft.title.trim(), description: draft.why.trim(),
+                          kind: draft.serious ? "red_flag" : "common", prior: "moderate", features_explained: [] }]);
+    setDraft(null);
+  };
+  const go = async () => {
+    setState({ busy: true, error: null, needsConfirm: false });
+    const retire = Object.fromEntries(Object.entries(removed).map(([k, why]) => [k, why.trim() || "Removed by the user"]));
+    try { await api.research.approvePlan(inv.id, { retire, add: added, confirm_no_red_flag: confirm }); onDone(); }
+    catch (e) { setState({ busy: false, error: e.message, needsConfirm: /red.flag/i.test(e.message) }); }
+  };
+  const nRemoved = Object.keys(removed).length;
+  const changes = [nRemoved && `${nRemoved} removed`, added.length && `${added.length} added`].filter(Boolean);
+
   return (
     <>
-      <p className="s-turn-lead">Helix will look for studies on these possible explanations:</p>
-      <ul className="s-plan">
-        {active.map((h) => (
-          <li key={h.key}>{h.title}{h.kind === "red_flag" && <span className="s-tag">to rule out</span>}</li>
+      <p className="s-turn-lead">
+        Helix will look for studies on these possible explanations. Untick any you are sure don't fit, or add one
+        you think is missing.
+      </p>
+      <ul className="hyp-pick">
+        {active.map((h) => {
+          const off = h.key in removed;
+          return (
+            <li key={h.key}>
+              <label className="check">
+                <input type="checkbox" checked={!off} onChange={() => toggle(h.key)} />
+                <span><strong>{h.title}</strong> {h.kind === "red_flag" && <span className="badge badge-bad">to rule out</span>}
+                  <span className="muted small block">{h.description}</span></span>
+              </label>
+              {off && (
+                <input className="input mt-s" value={removed[h.key]} maxLength={300} autoFocus
+                       placeholder="Why remove it? (optional)" aria-label={`Why remove ${h.title}`}
+                       onChange={(e) => setRemoved({ ...removed, [h.key]: e.target.value })} />
+              )}
+            </li>
+          );
+        })}
+        {added.map((h) => (
+          <li key={h.key} className="hyp-new">
+            <span><strong>{h.title}</strong> <span className="badge badge-cyan">yours</span>
+              {h.kind === "red_flag" && <> <span className="badge badge-bad">to rule out</span></>}
+              {h.description && <span className="muted small block">{h.description}</span>}</span>
+            <button type="button" className="btn btn-sm" onClick={() => setAdded(added.filter((x) => x.key !== h.key))}>Remove</button>
+          </li>
         ))}
       </ul>
-      <p className="s-note">
-        To remove or add a possible explanation, with your reason, use the{" "}
-        <button type="button" className="s-link" onClick={() => setView("advanced")}>Advanced view</button>.
-      </p>
+
+      {draft ? (
+        <div className="s-plan-add">
+          <input className="input" value={draft.title} maxLength={200} autoFocus aria-label="Your explanation"
+                 placeholder="What else could it be? e.g. Iron deficiency"
+                 onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+          <textarea className="input textarea" value={draft.why} maxLength={1000} aria-label="Why you think so"
+                    placeholder="Why do you think so? (optional)" onChange={(e) => setDraft({ ...draft, why: e.target.value })} />
+          <label className="s-check">
+            <input type="checkbox" checked={draft.serious} onChange={(e) => setDraft({ ...draft, serious: e.target.checked })} />
+            <span>It is something serious that should be ruled out</span>
+          </label>
+          <div className="s-actions">
+            <button type="button" className="btn btn-sm" onClick={() => setDraft(null)}>Cancel</button>
+            <button type="button" className="btn btn-sm btn-primary" disabled={!draft.title.trim()} onClick={add}>Add</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="btn btn-sm s-plan-more" onClick={() => setDraft({ title: "", why: "", serious: false })}>
+          <Plus size={14} /> Add your own
+        </button>
+      )}
+
+      {state.needsConfirm && (
+        <label className="s-check">
+          <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+          <span>Yes, search without anything to rule out</span>
+        </label>
+      )}
       <div className="s-actions">
         <ErrorLine error={state.error} />
-        <button className="btn btn-primary" disabled={state.busy} onClick={go}>Start the search</button>
+        <button className="btn btn-primary" disabled={state.busy || !!draft} onClick={go}>
+          {changes.length ? `Start the search (${changes.join(", ")})` : "Start the search"}
+        </button>
       </div>
     </>
   );

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { AlertTriangle, ArrowLeft, Download, FileText, Plus } from "lucide-react";
+import { AlertTriangle, Download, FileText, Microscope, Plus } from "lucide-react";
 import { api } from "../../api.js";
+import { Card, Empty, PageIntro } from "../../components/ui.jsx";
 import { ErrorLine, Loading, Markdown, useData } from "../research/common.jsx";
 
 // The simple view: describe a problem, answer what Helix asks, read safety first, then the report.
@@ -41,22 +42,22 @@ function Home({ link }) {
   if (!data) return error ? <ErrorLine error={error} /> : <Loading />;
   if (!data.length) {
     return (
-      <section className="s-empty">
-        <h1 className="s-title">Research a health problem</h1>
-        <p className="s-lead">
+      <Card>
+        <Empty icon={Microscope} title="Research a health problem"
+               action={<a className="btn btn-primary" {...link("/investigations/new")}><Plus size={15} /> Start new research</a>}>
           Describe what you feel in your own words. Helix asks a few questions, checks for anything urgent, reads
           published studies and writes a report you can take to your doctor.
-        </p>
-        <a className="s-btn s-btn-primary" {...link("/investigations/new")}><Plus size={17} /> Start new research</a>
-      </section>
+        </Empty>
+      </Card>
     );
   }
   return (
     <>
-      <div className="s-head">
-        <h1 className="s-title">Your research</h1>
-        <a className="s-btn s-btn-primary" {...link("/investigations/new")}><Plus size={17} /> Start new research</a>
+      <div className="page-head">
+        <PageIntro>Your research, newest first. Open one to answer what Helix asks or to read the report.</PageIntro>
+        <a className="btn btn-primary" {...link("/investigations/new")}><Plus size={15} /> Start new research</a>
       </div>
+      <Card flush>
       <ul className="s-list">
         {data.map((inv) => {
           const s = standing(inv);
@@ -64,13 +65,14 @@ function Home({ link }) {
             <li key={inv.id}>
               <a className="s-row" {...link(`/investigations/${inv.id}`)}>
                 <span className="s-row-title">{titleOf(inv)}</span>
-                <span className={`s-state s-state-${s.tone}`}>{s.text}</span>
-                <time className="s-row-date">{dateOf(inv.updated_at)}</time>
+                <span className={`badge s-tone-${s.tone}`}>{s.text}</span>
+                <time className="muted small s-row-date">{dateOf(inv.updated_at)}</time>
               </a>
             </li>
           );
         })}
       </ul>
+      </Card>
     </>
   );
 }
@@ -99,15 +101,11 @@ function NewResearch({ link, navigate, setView }) {
   };
 
   return (
-    <form onSubmit={start} className="s-form">
-      <a className="s-back" {...link("/investigations")}><ArrowLeft size={15} /> Your research</a>
-      <h1 className="s-title">What is happening?</h1>
-      <p className="s-lead">
-        Write it the way you would tell a friend: what you feel, where, since when, and what makes it better or worse.
-        Any language is fine.
-      </p>
+    <form onSubmit={start}>
+      <Card title="What is happening?"
+            description="Write it the way you would tell a friend: what you feel, where, since when, and what makes it better or worse. Any language is fine.">
       <label htmlFor="s-text" className="sr-only">Your problem</label>
-      <textarea id="s-text" className="s-textarea" value={text} onChange={(e) => setText(e.target.value)} maxLength={20000}
+      <textarea id="s-text" className="input textarea s-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={20000}
                 required placeholder="For two weeks I have had…" autoFocus />
       <label className="s-check">
         <input type="checkbox" checked={synthetic} onChange={(e) => setSynthetic(e.target.checked)} />
@@ -124,10 +122,11 @@ function NewResearch({ link, navigate, setView }) {
       )}
       <div className="s-actions">
         <ErrorLine error={state.error || blocked} />
-        <button type="submit" className="s-btn s-btn-primary" disabled={state.busy || !text.trim() || !!blocked}>
+        <button type="submit" className="btn btn-primary" disabled={state.busy || !text.trim() || !!blocked}>
           {state.busy ? "Starting…" : "Start research"}
         </button>
       </div>
+      </Card>
     </form>
   );
 }
@@ -162,10 +161,10 @@ function Safety({ inv, place }) {
   const serious = isSerious(inv);
   if ((place === "first") !== serious) return null;
   return (
-    <section className={`s-safety${serious ? " is-serious" : ""}`} role={serious ? "alert" : undefined}>
-      <h2 className="s-h2">{level === "emergency" ? "This may be an emergency" : serious ? "See a doctor soon" : "Safety check"}</h2>
-      <Markdown>{text}</Markdown>
-    </section>
+    <Card title={level === "emergency" ? "This may be an emergency" : serious ? "See a doctor soon" : "Safety check"}
+          className={`s-card s-safety${serious ? " is-serious" : ""}`}>
+      <div role={serious ? "alert" : undefined}><Markdown>{text}</Markdown></div>
+    </Card>
   );
 }
 
@@ -204,12 +203,12 @@ function Answers({ inv, onDone }) {
             {q.answer_type === "yes_no" ? (
               <Choice name={`s-q-${q.id}`} value={answers[q.id]} onChange={(v) => set(q.id, v)} />
             ) : q.options?.length ? (
-              <select id={`s-q-${q.id}`} className="s-input" value={answers[q.id] ?? ""} onChange={(e) => set(q.id, e.target.value)}>
+              <select id={`s-q-${q.id}`} className="input" value={answers[q.id] ?? ""} onChange={(e) => set(q.id, e.target.value)}>
                 <option value="">Skip</option>
                 {q.options.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             ) : (
-              <input id={`s-q-${q.id}`} className="s-input" value={answers[q.id] ?? ""} maxLength={2000}
+              <input id={`s-q-${q.id}`} className="input" value={answers[q.id] ?? ""} maxLength={2000}
                      onChange={(e) => set(q.id, e.target.value)} placeholder="Your answer" />
             )}
           </li>
@@ -218,7 +217,7 @@ function Answers({ inv, onDone }) {
       <div className="s-actions">
         <ErrorLine error={state.error} />
         <span className="s-count">{given} of {open.length} answered</span>
-        <button className="s-btn s-btn-primary" disabled={state.busy} onClick={send}>Send answers</button>
+        <button className="btn btn-primary" disabled={state.busy} onClick={send}>Send answers</button>
       </div>
     </>
   );
@@ -233,19 +232,19 @@ function SafetyAck({ inv, onDone }) {
   };
   return (
     <>
-      <div className={`s-safety${emergency || inv.safety_level === "urgent" ? " is-serious" : ""}`}>
+      <div className={`s-ack${emergency || inv.safety_level === "urgent" ? " is-serious" : ""}`}>
         <Markdown>{inv.safety?.recommendation || ""}</Markdown>
       </div>
       {emergency && <p className="s-note">Research doesn't replace urgent care. If you continue, the report opens with this notice.</p>}
       <div className="s-actions">
         <ErrorLine error={state.error} />
         {emergency && (
-          <button className="s-btn" disabled={state.busy}
+          <button className="btn" disabled={state.busy}
                   onClick={() => window.confirm("Stop this research here? It can't be resumed.") && run(() => api.research.control(inv.id, "cancel"))}>
             Stop here
           </button>
         )}
-        <button className="s-btn s-btn-primary" disabled={state.busy} onClick={() => run(() => api.research.acknowledge(inv.id))}>
+        <button className="btn btn-primary" disabled={state.busy} onClick={() => run(() => api.research.acknowledge(inv.id))}>
           {emergency ? "I understand, continue" : "I have read this"}
         </button>
       </div>
@@ -271,7 +270,7 @@ function Plan({ inv, onDone }) {
       </ul>
       <div className="s-actions">
         <ErrorLine error={state.error} />
-        <button className="s-btn s-btn-primary" disabled={state.busy} onClick={go}>Start the search</button>
+        <button className="btn btn-primary" disabled={state.busy} onClick={go}>Start the search</button>
       </div>
     </>
   );
@@ -286,10 +285,10 @@ function Rewrite({ inv, onDone }) {
   };
   return (
     <>
-      <textarea className="s-textarea" value={text} onChange={(e) => setText(e.target.value)} maxLength={20000} aria-label="Your problem" />
+      <textarea className="input textarea s-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={20000} aria-label="Your problem" />
       <div className="s-actions">
         <ErrorLine error={state.error} />
-        <button className="s-btn s-btn-primary" disabled={state.busy || !text.trim()} onClick={send}>Send</button>
+        <button className="btn btn-primary" disabled={state.busy || !text.trim()} onClick={send}>Send</button>
       </div>
     </>
   );
@@ -307,11 +306,10 @@ function YourTurn({ inv, onDone }) {
   if (inv.status !== "waiting_user" || !entry) return null;
   const [title, Body] = entry;
   return (
-    <section className="s-turn" aria-labelledby="s-turn-title">
-      <h2 id="s-turn-title" className="s-h2">{title}</h2>
+    <Card title={title} description="Helix is waiting for you" className="s-card s-turn">
       {inv.waiting_message && inv.waiting_for === "problem_rewrite" && <p className="s-turn-lead">{inv.waiting_message}</p>}
       <Body key={`${inv.waiting_for}-${inv.updated_at}`} inv={inv} onDone={onDone} />
-    </section>
+    </Card>
   );
 }
 
@@ -322,16 +320,13 @@ function Report({ inv }) {
   const md = report.data?.markdown;
   if (!md || inv.status !== "complete") return null;
   return (
-    <section className="s-report" aria-labelledby="s-report-title">
-      <div className="s-report-head">
-        <h2 id="s-report-title" className="s-h2">Your report</h2>
-        <div className="s-report-actions">
-          <a className="s-btn" href={`${api.research.pdfUrl(inv.id, version)}?inline=true`} target="_blank" rel="noreferrer"><FileText size={16} /> Open PDF</a>
-          <a className="s-btn" href={api.research.markdownUrl(inv.id, version)} download><Download size={16} /> Download</a>
-        </div>
-      </div>
+    <Card title="Your report" className="s-card s-report"
+          actions={<>
+            <a className="btn btn-sm" href={`${api.research.pdfUrl(inv.id, version)}?inline=true`} target="_blank" rel="noreferrer"><FileText size={14} /> Open PDF</a>
+            <a className="btn btn-sm" href={api.research.markdownUrl(inv.id, version)} download><Download size={14} /> Download</a>
+          </>}>
       <div className="s-report-body"><Markdown>{md}</Markdown></div>
-    </section>
+    </Card>
   );
 }
 
@@ -356,14 +351,17 @@ function Case({ id, link, navigate }) {
   };
   return (
     <article className="s-case">
-      <a className="s-back" {...link("/investigations")}><ArrowLeft size={15} /> Your research</a>
-      <h1 className="s-title">{titleOf(inv)}</h1>
-      <p className={`s-standing s-state-${s.tone}`}>
-        {s.tone === "busy" && <span className="s-pulse" aria-hidden="true" />}
-        {s.tone === "alert" && <AlertTriangle size={16} />}
-        {s.text}
-      </p>
-      {inv.status !== "cancelled" && <Progress inv={inv} />}
+      <Card className="s-card">
+        <div className="s-case-head">
+          <h2 className="s-case-title">{titleOf(inv)}</h2>
+          <span className={`badge s-tone-${s.tone}`}>
+            {s.tone === "busy" && <span className="s-pulse" aria-hidden="true" />}
+            {s.tone === "alert" && <AlertTriangle size={12} />}
+            {s.text}
+          </span>
+        </div>
+        {inv.status !== "cancelled" && <Progress inv={inv} />}
+      </Card>
       <Safety inv={inv} place="first" />
       <YourTurn inv={inv} onDone={reload} />
       <Safety inv={inv} place="after" />
@@ -378,14 +376,14 @@ function Case({ id, link, navigate }) {
       )}
       {inv.status === "failed" && <p className="s-note">Open the Advanced view to see what failed and retry.</p>}
       <Report inv={inv} />
-      <details className="s-more">
-        <summary>What you wrote</summary>
+      <Card className="s-card"
+            actions={<>
+              {["active", "paused", "waiting_user"].includes(inv.status) && <button className="btn btn-sm" onClick={stop}>Stop this research</button>}
+              {inv.status !== "active" && <button className="btn btn-sm btn-danger" onClick={remove}>Delete</button>}
+            </>}
+            title="What you wrote">
         <p className="s-quote">{inv.problem_text}</p>
-      </details>
-      <div className="s-foot">
-        {["active", "paused", "waiting_user"].includes(inv.status) && <button className="s-link" onClick={stop}>Stop this research</button>}
-        {inv.status !== "active" && <button className="s-link s-link-danger" onClick={remove}>Delete</button>}
-      </div>
+      </Card>
     </article>
   );
 }

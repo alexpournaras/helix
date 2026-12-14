@@ -95,14 +95,9 @@ export default function App() {
   else if (route.id === "settings") view = <Settings settings={settings} onSaved={setSettings} apiOnline={apiOnline} onRetry={loadSettings} link={link} />;
   else view = <Placeholder route={route} link={link} />;
 
-  // The simple view (default) covers home and research; the other pages stay in the workbench.
-  if (viewMode === "simple" && isSimplePath(path)) {
-    return (
-      <Suspense fallback={<p className="muted pad">Loading…</p>}>
-        <Simple path={path} link={link} navigate={navigate} setView={setViewMode} />
-      </Suspense>
-    );
-  }
+  // Investigations open in the simple view (default); "Advanced view" shows the workbench pages.
+  const simpleable = isSimplePath(path);
+  if (viewMode === "simple" && simpleable) view = <Simple path={path} link={link} navigate={navigate} setView={setViewMode} />;
 
   const status = apiOnline ? ["on", "Backend running"] : apiOnline === false ? ["off", "Backend offline"] : ["wait", "Connecting"];
 
@@ -169,8 +164,13 @@ export default function App() {
             <i aria-hidden="true" />
             {status[1]}
           </span>
-          <button type="button" className="btn btn-sm view-switch" onClick={() => setViewMode("simple")}
-                  title="The plain view: your research, questions and reports">Simple view</button>
+          {simpleable && (
+            <button type="button" className="btn btn-sm view-switch"
+                    onClick={() => setViewMode(viewMode === "simple" ? "advanced" : "simple")}
+                    title={viewMode === "simple" ? "The full workbench: plan, evidence, matrix, logs, tokens" : "The plain view: questions and the report"}>
+              {viewMode === "simple" ? "Advanced view" : "Simple view"}
+            </button>
+          )}
         </header>
         <main id="main" className="content">
           <div className="content-inner" key={route?.path ?? "404"}>

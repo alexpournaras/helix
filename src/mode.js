@@ -24,8 +24,8 @@ export function useView() {
   return [view, setView];
 }
 
-// The pages the simple view covers; everything else (literature, integrations, settings…) stays advanced.
+// The pages the simple view covers: investigations only. The rest of the site is unchanged.
 export function isSimplePath(path) {
   const clean = path.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
-  return clean === "/" || clean === "/investigations" || clean === "/investigations/new" || /^\/investigations\/\d+$/.test(clean);
+  return clean === "/investigations" || clean === "/investigations/new" || /^\/investigations\/\d+$/.test(clean);
 }

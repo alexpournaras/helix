@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { AlertTriangle, ArrowLeft, Download, FileText, Plus } from "lucide-react";
 import { api } from "../../api.js";
-import { Logo } from "../../components/Logo.jsx";
 import { ErrorLine, Loading, Markdown, useData } from "../research/common.jsx";
 
 // The simple view: describe a problem, answer what Helix asks, read safety first, then the report.
@@ -391,8 +390,9 @@ function Case({ id, link, navigate }) {
   );
 }
 
-// ---------- shell ----------
+// ---------- page ----------
 
+// The investigations pages in the simple view; the sidebar and top bar stay the app's own.
 export function Simple({ path, link, navigate, setView }) {
   const clean = path.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
   const caseId = clean.match(/^\/investigations\/(\d+)$/)?.[1];
@@ -400,14 +400,5 @@ export function Simple({ path, link, navigate, setView }) {
   if (clean === "/investigations/new") page = <NewResearch link={link} navigate={navigate} setView={setView} />;
   else if (caseId) page = <Case key={caseId} id={Number(caseId)} link={link} navigate={navigate} />;
   else page = <Home link={link} />;
-  return (
-    <div className="simple">
-      <a className="skip" href="#s-main">Skip to content</a>
-      <header className="s-bar">
-        <a className="s-brand" {...link("/investigations")}><Logo size={26} /><span>Helix</span></a>
-        <button type="button" className="s-switch" onClick={() => setView("advanced")}>Advanced view</button>
-      </header>
-      <main id="s-main" className="s-main">{page}</main>
-    </div>
-  );
+  return <div className="simple">{page}</div>;
 }

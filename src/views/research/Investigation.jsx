@@ -121,12 +121,17 @@ function AnswersPanel({ inv, onDone }) {
   // Asked now (B4): open, put to the person (qround > 0), this research round; qround 0 waits for a later round.
   const open = (inv.questions ?? []).filter((q) => q.status === "open" && q.qround > 0 && q.research_round === inv.round);
   const [answers, setAnswers] = useState({});
+  const [notes, setNotes] = useState({});
   const [state, setState] = useState({ busy: false, error: null });
   const send = async () => {
     setState({ busy: true, error: null });
-    try { await api.research.answer(inv.id, answers); onDone(); } catch (e) { setState({ busy: false, error: e.message }); }
+    try { await api.research.answer(inv.id, withNotes(answers, notes)); onDone(); } catch (e) { setState({ busy: false, error: e.message }); }
   };
   const set = (id, v) => setAnswers({ ...answers, [id]: v });
+  const note = (q) => (
+    <input className="input mt-s" value={notes[q.id] ?? ""} maxLength={1000} aria-label={`Note for: ${q.text}`}
+           placeholder="Anything to add? (optional)" onChange={(e) => setNotes({ ...notes, [q.id]: e.target.value })} />
+  );
   return (
     <>
       <ol className="questions">
@@ -145,7 +150,8 @@ function AnswersPanel({ inv, onDone }) {
                 <option value="">Skip</option>
                 {q.options.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
-            ) : (
+            ) : null}
+            {(q.answer_type === "yes_no" || q.options?.length) ? note(q) : (
               <input id={`q-${q.id}`} className="input" value={answers[q.id] ?? ""} maxLength={2000} onChange={(e) => set(q.id, e.target.value)} placeholder="Leave empty to skip" />
             )}
           </li>

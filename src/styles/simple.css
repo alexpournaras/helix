@@ -85,6 +85,7 @@
 .s-question:first-child { border-top: 0; padding-top: 0; }
 .s-q-text { display: block; font-weight: 500; margin-bottom: 10px; }
 .s-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.s-q-note { margin-top: 8px; }
 .s-choice {
   position: relative; display: inline-flex; align-items: center; height: 32px; padding: 0 14px;
   border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--bg); cursor: pointer;

@@ -3,7 +3,7 @@ import { AlertTriangle, Download, FileText, Microscope, Plus } from "lucide-reac
 import { api } from "../../api.js";
 import { Card, Empty, PageIntro } from "../../components/ui.jsx";
 import { ViewSwitch } from "../../components/ViewSwitch.jsx";
-import { ErrorLine, Loading, Markdown, useData } from "../research/common.jsx";
+import { ErrorLine, Loading, Markdown, useData, withNotes } from "../research/common.jsx";
 
 // The simple view: describe a problem, answer what Helix asks, read safety first, then the report.
 // Everything technical (tokens, profiles, plan editing, evidence, logs) lives in the Advanced view.
@@ -301,13 +301,19 @@ function Answers({ inv, onDone }) {
   // Asked now (B4): open, put to the person (qround > 0), this research round; qround 0 waits for a later round.
   const open = (inv.questions ?? []).filter((q) => q.status === "open" && q.qround > 0 && q.research_round === inv.round);
   const [answers, setAnswers] = useState({});
+  const [notes, setNotes] = useState({});
   const [state, setState] = useState({ busy: false, error: null });
   const set = (id, v) => setAnswers({ ...answers, [id]: v });
+  const final = withNotes(answers, notes);
   const send = async () => {
     setState({ busy: true, error: null });
-    try { await api.research.answer(inv.id, answers); onDone(); } catch (e) { setState({ busy: false, error: e.message }); }
+    try { await api.research.answer(inv.id, final); onDone(); } catch (e) { setState({ busy: false, error: e.message }); }
   };
-  const given = Object.values(answers).filter((v) => String(v).trim()).length;
+  const given = open.filter((q) => String(final[q.id] ?? "").trim()).length;
+  const note = (q) => (
+    <input className="input s-q-note" value={notes[q.id] ?? ""} maxLength={1000} aria-label={`Note for: ${q.text}`}
+           placeholder="Anything to add? (optional)" onChange={(e) => setNotes({ ...notes, [q.id]: e.target.value })} />
+  );
   return (
     <>
       <p className="s-turn-lead">
@@ -318,14 +324,17 @@ function Answers({ inv, onDone }) {
           <li key={q.id} className="s-question">
             <label htmlFor={`s-q-${q.id}`} className="s-q-text">{q.text}</label>
             {q.answer_type === "yes_no" ? (
-              <Choice name={`s-q-${q.id}`} value={answers[q.id]} onChange={(v) => set(q.id, v)} />
+              <><Choice name={`s-q-${q.id}`} value={answers[q.id]} onChange={(v) => set(q.id, v)} />{note(q)}</>
             ) : q.options?.length && q.options.length <= 6 ? (
-              <Choice name={`s-q-${q.id}`} value={answers[q.id]} onChange={(v) => set(q.id, v)} options={q.options} />
+              <><Choice name={`s-q-${q.id}`} value={answers[q.id]} onChange={(v) => set(q.id, v)} options={q.options} />{note(q)}</>
             ) : q.options?.length ? (
-              <select id={`s-q-${q.id}`} className="input" value={answers[q.id] ?? ""} onChange={(e) => set(q.id, e.target.value)}>
-                <option value="">Skip</option>
-                {q.options.map((o) => <option key={o} value={o}>{o}</option>)}
-              </select>
+              <>
+                <select id={`s-q-${q.id}`} className="input" value={answers[q.id] ?? ""} onChange={(e) => set(q.id, e.target.value)}>
+                  <option value="">Skip</option>
+                  {q.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                </select>
+                {note(q)}
+              </>
             ) : (
               <input id={`s-q-${q.id}`} className="input" value={answers[q.id] ?? ""} maxLength={2000}
                      onChange={(e) => set(q.id, e.target.value)} placeholder="Your answer" />

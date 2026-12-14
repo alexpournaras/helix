@@ -123,3 +123,16 @@ export function Cited({ segIds, segments }) {
     </span>
   );
 }
+
+// A question with set answers (yes / no / not sure, or options) can carry an optional note. The API takes one text per
+// question, so the note joins the choice ("Yes. Only in the morning"); a note without a choice is sent alone.
+export function withNotes(answers, notes) {
+  const out = { ...answers };
+  for (const [id, raw] of Object.entries(notes)) {
+    const note = (raw || "").trim();
+    if (!note) continue;
+    const choice = (out[id] || "").trim();
+    out[id] = choice ? `${choice}${/[.!?]$/.test(choice) ? "" : "."} ${note}` : note;
+  }
+  return out;
+}

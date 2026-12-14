@@ -86,6 +86,3 @@ Deferred from PLAN v9; none is needed for the M1 gate.
   discriminators match. Needs a schema link from a discuss statement to its hypothesis.
 - (12-12) Certainty from a primary study seen only through a narrative review: rate it on the quoted study's design
   (e.g. a nationwide case-control) instead of the review's? A method change (B8.19); kept as is for M1.
-- (12-15, your note) Yes / No / Not sure questions should also take an optional free-text note ("anything to add?"),
-  in the simple view and the Advanced view. Needs: the answer contract to carry the choice plus the note, the brief
-  update to read the note, and the canary test to keep the note out of logs and events.

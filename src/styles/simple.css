@@ -29,6 +29,7 @@
 /* case header: title, badge, four steps */
 .s-case { display: flex; flex-direction: column; gap: 16px; }
 .s-case-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.s-case-name { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .s-case-title { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
 .s-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .s-step { display: flex; flex-direction: column; gap: 8px; }

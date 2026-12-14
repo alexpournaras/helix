@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertTriangle, Download, FileText, Microscope, Plus } from "lucide-react";
 import { api } from "../../api.js";
 import { Card, Empty, PageIntro } from "../../components/ui.jsx";
+import { ViewSwitch } from "../../components/ViewSwitch.jsx";
 import { ErrorLine, Loading, Markdown, useData } from "../research/common.jsx";
 
 // The simple view: describe a problem, answer what Helix asks, read safety first, then the report.
@@ -42,6 +43,8 @@ function Home({ link }) {
   if (!data) return error ? <ErrorLine error={error} /> : <Loading />;
   if (!data.length) {
     return (
+      <>
+      <div className="page-head"><span /><div className="page-actions"><ViewSwitch /></div></div>
       <Card>
         <Empty icon={Microscope} title="Research a health problem"
                action={<a className="btn btn-primary" {...link("/investigations/new")}><Plus size={15} /> Start new research</a>}>
@@ -49,13 +52,17 @@ function Home({ link }) {
           published studies and writes a report you can take to your doctor.
         </Empty>
       </Card>
+      </>
     );
   }
   return (
     <>
       <div className="page-head">
         <PageIntro>Your research, newest first. Open one to answer what Helix asks or to read the report.</PageIntro>
-        <a className="btn btn-primary" {...link("/investigations/new")}><Plus size={15} /> Start new research</a>
+        <div className="page-actions">
+          <ViewSwitch />
+          <a className="btn btn-primary" {...link("/investigations/new")}><Plus size={15} /> Start new research</a>
+        </div>
       </div>
       <Card flush>
       <ul className="s-list">
@@ -102,7 +109,7 @@ function NewResearch({ link, navigate, setView }) {
 
   return (
     <form onSubmit={start}>
-      <Card title="What is happening?"
+      <Card title="What is happening?" actions={<ViewSwitch />}
             description="Write it the way you would tell a friend: what you feel, where, since when, and what makes it better or worse. Any language is fine.">
       <label htmlFor="s-text" className="sr-only">Your problem</label>
       <textarea id="s-text" className="input textarea s-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={20000}
@@ -353,12 +360,15 @@ function Case({ id, link, navigate }) {
     <article className="s-case">
       <Card className="s-card">
         <div className="s-case-head">
-          <h2 className="s-case-title">{titleOf(inv)}</h2>
-          <span className={`badge s-tone-${s.tone}`}>
-            {s.tone === "busy" && <span className="s-pulse" aria-hidden="true" />}
-            {s.tone === "alert" && <AlertTriangle size={12} />}
-            {s.text}
-          </span>
+          <div className="s-case-name">
+            <h2 className="s-case-title">{titleOf(inv)}</h2>
+            <span className={`badge s-tone-${s.tone}`}>
+              {s.tone === "busy" && <span className="s-pulse" aria-hidden="true" />}
+              {s.tone === "alert" && <AlertTriangle size={12} />}
+              {s.text}
+            </span>
+          </div>
+          <ViewSwitch />
         </div>
         {inv.status !== "cancelled" && <Progress inv={inv} />}
       </Card>

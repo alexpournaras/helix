@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertTriangle, Check, Pause, Play, RotateCcw, Square, Trash2 } from "lucide-react";
 import { api } from "../../api.js";
 import { Card } from "../../components/ui.jsx";
+import { ViewSwitch } from "../../components/ViewSwitch.jsx";
 import {
   Badge, ErrorLine, Loading, Markdown, OutcomeBadge, PHASES, SAFETY_TONE, StatusBadge, fmtTokens, human, useData,
 } from "./common.jsx";
@@ -351,7 +352,7 @@ export function Investigation({ id, link, navigate }) {
             <span className="muted small">{inv.profile} · round {inv.round} · {fmtTokens(inv.usage?.tokens)}{inv.limits?.max_tokens ? ` of ${fmtTokens(inv.limits.max_tokens)}` : ""} tokens</span>
           </div>
         </div>
-        <Controls inv={inv} onDone={reload} navigate={navigate} />
+        <div className="page-actions"><ViewSwitch /><Controls inv={inv} onDone={reload} navigate={navigate} /></div>
       </header>
       <StageProgress stage={inv.stage} status={inv.status} />
       <Banners inv={inv} />

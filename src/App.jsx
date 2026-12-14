@@ -98,21 +98,6 @@ export default function App() {
   // Investigations open in the simple view (default); "Advanced view" shows the workbench pages.
   const simpleable = isSimplePath(path);
   if (viewMode === "simple" && simpleable) view = <Simple path={path} link={link} navigate={navigate} setView={setViewMode} />;
-  // The switch sits at the top of the content, on the investigations pages only.
-  if (simpleable) {
-    const simple = viewMode === "simple";
-    view = (
-      <>
-        <div className="view-bar">
-          <button type="button" className="btn btn-sm" onClick={() => setViewMode(simple ? "advanced" : "simple")}
-                  title={simple ? "The full workbench: plan, evidence, matrix, logs, tokens" : "The plain view: questions and the report"}>
-            {simple ? "Advanced view" : "Simple view"}
-          </button>
-        </div>
-        {view}
-      </>
-    );
-  }
 
   const status = apiOnline ? ["on", "Backend running"] : apiOnline === false ? ["off", "Backend offline"] : ["wait", "Connecting"];
 

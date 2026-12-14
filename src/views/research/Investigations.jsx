@@ -1,6 +1,7 @@
 import { Microscope, Plus } from "lucide-react";
 import { api } from "../../api.js";
 import { Card, Empty, PageIntro } from "../../components/ui.jsx";
+import { ViewSwitch } from "../../components/ViewSwitch.jsx";
 import { ErrorLine, Loading, OutcomeBadge, StatusBadge, fmtTime, human, useData } from "./common.jsx";
 
 export function Investigations({ link }) {
@@ -13,7 +14,10 @@ export function Investigations({ link }) {
           Each investigation turns a health problem into a checked research report: intake and safety first, then
           a plan, a literature search, reading, an evidence matrix and the report.
         </PageIntro>
-        <a className="btn btn-primary" {...link("/investigations/new")}><Plus size={15} /> New investigation</a>
+        <div className="page-actions">
+          <ViewSwitch />
+          <a className="btn btn-primary" {...link("/investigations/new")}><Plus size={15} /> New investigation</a>
+        </div>
       </div>
       <ErrorLine error={error} />
       {loading && !data ? <Loading /> : !rows.length ? (

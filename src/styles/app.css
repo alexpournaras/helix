@@ -817,4 +817,3 @@ button.link { background: none; border: 0; padding: 0; cursor: pointer; font: in
 }
 
 /* Switch back to the simple view (src/mode.js). */
-.view-bar { display: flex; justify-content: flex-end; margin-bottom: 12px; }

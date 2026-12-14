@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api.js";
 import { Card, PageIntro } from "../../components/ui.jsx";
+import { ViewSwitch } from "../../components/ViewSwitch.jsx";
 import { ErrorLine } from "./common.jsx";
 
 const fmtK = (n) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M` : `${Math.round(n / 1000).toLocaleString()}k`;
@@ -82,7 +83,10 @@ export function NewInvestigation({ link, navigate }) {
 
   return (
     <form onSubmit={submit} className="narrow">
-      <PageIntro>Helix covers any human health problem. How well each area has been tested is shown.</PageIntro>
+      <div className="page-head">
+        <PageIntro>Helix covers any human health problem. How well each area has been tested is shown.</PageIntro>
+        <div className="page-actions"><ViewSwitch /></div>
+      </div>
 
       <div className="notice notice-info mb">
         <span>

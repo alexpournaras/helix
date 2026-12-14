@@ -182,7 +182,87 @@ function Progress({ inv }) {
           <span>{DOING[inv.stage] ?? "Working on it"}<span className="s-dots" aria-hidden="true" /></span>
         </p>
       )}
+      {live && <Activity inv={inv} />}
     </>
+  );
+}
+
+// ---------- live activity: what Helix is working on, from the same data the Advanced view reads ----------
+
+const PHASE = (stage) =>
+  ["planning", "querying", "searching"].includes(stage) ? "search"
+  : ["prefiltering", "screening", "selecting"].includes(stage) ? "screen"
+  : ["fetching", "reading", "verifying", "mapping", "grouping", "confirming"].includes(stage) ? "read"
+  : ["matrix", "fitting", "analyzing", "gaps"].includes(stage) ? "weigh"
+  : ["synthesis", "critique", "revising", "final_check", "finalizing"].includes(stage) ? "write" : null;
+
+const nice = (title) => (title || "").replace(/\s+/g, " ").replace(/\.$/, "");
+
+function Activity({ inv }) {
+  const phase = PHASE(inv.stage);
+  const reading = phase === "read";
+  const tasks = useData(() => (phase ? api.research.data(inv.id, "tasks", { limit: 500 }) : Promise.resolve(null)), [inv.id, phase], 4000);
+  const papers = useData(() => (reading || phase === "weigh" ? api.research.data(inv.id, "papers") : Promise.resolve(null)), [inv.id, phase], 6000);
+  const cands = useData(() => (reading ? api.research.data(inv.id, "candidates", { limit: 2000 }) : Promise.resolve(null)), [inv.id, reading], 60000);
+  const queries = useData(() => (phase === "search" ? api.research.data(inv.id, "queries") : Promise.resolve(null)), [inv.id, phase], 5000);
+  if (!phase) return null;
+
+  const u = inv.usage ?? {};
+  const reads = (tasks.data?.items ?? []).filter((t) => t.step === "read");
+  const title = Object.fromEntries((cands.data?.items ?? []).map((c) => [c.id, c.title]));
+  for (const p of papers.data ?? []) if (p.candidate_id) title[p.candidate_id] = p.title;
+  const cid = (t) => {
+    if (t.payload && typeof t.payload === "object") return t.payload.candidate_id;
+    try { return JSON.parse(t.payload || "{}").candidate_id; } catch { return null; }
+  };
+  const now = reads.filter((t) => t.status === "running").map(cid).filter((id) => title[id]);
+  const next = reads.filter((t) => t.status === "queued").map(cid).filter((id) => title[id]).slice(-1);
+  const done = (papers.data ?? []).filter((p) => p.status === "read").slice(-3).reverse();
+  const hyps = (inv.hypotheses ?? []).filter((h) => h.status === "active");
+  const qs = queries.data ?? [];
+  const ran = qs.filter((q) => q.hit_count != null).length;
+
+  const stats = [];
+  if (phase === "search" && qs.length) stats.push([`${ran} of ${qs.length}`, "searches run"]);
+  if (u.candidates) stats.push([u.candidates, "studies found"]);
+  if (u.screened && phase !== "search") stats.push([u.screened, "checked"]);
+  if (reads.length && phase !== "search" && phase !== "screen") stats.push([`${u.papers_read ?? 0} of ${reads.length}`, "chosen studies read"]);
+
+  return (
+    <div className="s-activity">
+      {!!stats.length && (
+        <dl className="s-stats">
+          {stats.map(([v, k]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        </dl>
+      )}
+      {phase === "search" && !!hyps.length && (
+        <div className="s-feed">
+          <h3>Looking for studies on</h3>
+          <ul>{hyps.map((h) => <li key={h.key}>{h.title}</li>)}</ul>
+        </div>
+      )}
+      {reading && (now.length || next.length) ? (
+        <div className="s-feed">
+          <h3>{now.length ? "Reading now" : "Up next"}</h3>
+          <ul>
+            {(now.length ? now : next).slice(0, 3).map((id) => <li key={id} className="is-now"><span className="s-spinner" aria-hidden="true" />{nice(title[id])}</li>)}
+            {now.length > 3 && <li className="s-more-line">and {now.length - 3} more at the same time</li>}
+          </ul>
+        </div>
+      ) : null}
+      {(reading || phase === "weigh") && !!done.length && (
+        <div className="s-feed">
+          <h3>Read so far</h3>
+          <ul>{done.map((p) => <li key={p.id} className="is-done">{nice(p.title)}{p.year ? <span className="muted"> ({p.year})</span> : null}</li>)}</ul>
+        </div>
+      )}
+      {phase === "weigh" && !!hyps.length && (
+        <div className="s-feed">
+          <h3>Weighing the evidence for</h3>
+          <ul>{hyps.map((h) => <li key={h.key}>{h.title}</li>)}</ul>
+        </div>
+      )}
+    </div>
   );
 }
 

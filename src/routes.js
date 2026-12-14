@@ -8,10 +8,10 @@ export const NAV = [
   {
     section: "Research",
     items: [
-      { id: "investigations", path: "/investigations", label: "Investigations", icon: Microscope },
       { id: "chat", path: "/chat", label: "Chat", icon: MessageSquare },
       { id: "notes", path: "/notes", label: "Notes", icon: FileText },
       { id: "literature", path: "/literature", label: "Literature", icon: BookOpen },
+      { id: "investigations", path: "/investigations", label: "Investigations", icon: Microscope },
       {
         id: "projects", path: "/projects", label: "Projects", icon: FolderKanban, soon: true,
         blurb: "A project gathers the patients, datasets, papers and AI runs behind one research question.",

@@ -227,7 +227,8 @@ function Activity({ inv }) {
   for (const c of allClaims) if (c.status === "active") for (const l of c.links ?? []) held[l.hypothesis_key] = (held[l.hypothesis_key] ?? 0) + 1;
   const now = checking ? [] : reads.filter((t) => t.status === "running").map(cid).filter((id) => title[id]);
   const next = checking ? [] : reads.filter((t) => t.status === "queued").map(cid).filter((id) => title[id]).slice(-1);
-  const done = (papers.data ?? []).filter((p) => p.status === "read").slice(-3).reverse();
+  const readAll = (papers.data ?? []).filter((p) => p.status === "read");
+  const done = readAll.slice(-3).reverse();
   const hyps = (inv.hypotheses ?? []).filter((h) => h.status === "active");
   const qs = queries.data ?? [];
   const ran = qs.filter((q) => q.hit_count != null).length;
@@ -284,7 +285,10 @@ function Activity({ inv }) {
       {(reading || phase === "weigh") && !!done.length && (
         <div className="s-feed">
           <h3>Read so far</h3>
-          <ul>{done.map((p) => <li key={p.id} className="is-done">{nice(p.title)}{p.year ? <span className="muted"> ({p.year})</span> : null}</li>)}</ul>
+          <ul>
+            {done.map((p) => <li key={p.id} className="is-done">{nice(p.title)}{p.year ? <span className="muted"> ({p.year})</span> : null}</li>)}
+            {readAll.length > done.length && <li className="s-more-line">and {readAll.length - done.length} more</li>}
+          </ul>
         </div>
       )}
       {phase === "weigh" && !!hyps.length && (

@@ -241,8 +241,7 @@ function Activity({ inv }) {
   // A study whose text could not be read is skipped; it is not counted as still to read.
   const unreadable = reads.filter((t) => t.status === "skipped").length;
   if (reads.length && phase !== "search" && phase !== "screen") {
-    stats.push([`${u.papers_read ?? 0} of ${reads.length - unreadable}`,
-                unreadable ? `chosen studies read (${unreadable} could not be opened)` : "chosen studies read"]);
+    stats.push([`${u.papers_read ?? 0} of ${reads.length - unreadable}`, "chosen studies read"]);
   }
   if (checking && verifies.length) stats.push([`${verifies.filter((t) => t.status === "done").length} of ${verifies.length}`, "studies checked"]);
   if (checking && allClaims.length) stats.push([`${checked} of ${allClaims.length}`, "findings checked"]);

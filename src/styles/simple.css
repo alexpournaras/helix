@@ -67,6 +67,8 @@
 .s-feed li.is-now .s-spinner { width: 12px; height: 12px; }
 .s-feed li.s-more-line { color: var(--text-3); padding-left: 20px; }
 .s-feed li.s-more-line::before { content: none; }
+.s-held li { display: flex; justify-content: space-between; gap: 16px; max-width: 640px; }
+.s-held-n { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* safety */
 .s-safety.is-serious { border-color: rgb(251 113 133 / 0.45); }

@@ -205,6 +205,8 @@ function Activity({ inv }) {
   const papers = useData(() => (reading || phase === "weigh" ? api.research.data(inv.id, "papers") : Promise.resolve(null)), [inv.id, phase], 6000);
   const cands = useData(() => (reading ? api.research.data(inv.id, "candidates", { limit: 2000 }) : Promise.resolve(null)), [inv.id, reading], 60000);
   const queries = useData(() => (phase === "search" ? api.research.data(inv.id, "queries") : Promise.resolve(null)), [inv.id, phase], 5000);
+  const checking = ["verifying", "mapping", "grouping", "confirming"].includes(inv.stage);
+  const claims = useData(() => (checking ? api.research.data(inv.id, "claims", { limit: 2000 }) : Promise.resolve(null)), [inv.id, checking], 10000);
   if (!phase) return null;
 
   const u = inv.usage ?? {};
@@ -215,8 +217,16 @@ function Activity({ inv }) {
     if (t.payload && typeof t.payload === "object") return t.payload.candidate_id;
     try { return JSON.parse(t.payload || "{}").candidate_id; } catch { return null; }
   };
-  const now = reads.filter((t) => t.status === "running").map(cid).filter((id) => title[id]);
-  const next = reads.filter((t) => t.status === "queued").map(cid).filter((id) => title[id]).slice(-1);
+  const verifies = (tasks.data?.items ?? []).filter((t) => t.step === "verify");
+  const rid = (t) => (t.payload && typeof t.payload === "object" ? t.payload.read_id : null);
+  const readTitle = Object.fromEntries((papers.data ?? []).map((p) => [p.id, p.title]));
+  const checkingNow = verifies.filter((t) => t.status === "running").map(rid).filter((id) => readTitle[id]);
+  const allClaims = claims.data?.items ?? [];
+  const checked = allClaims.filter((c) => c.status !== "pending").length;
+  const held = {};
+  for (const c of allClaims) if (c.status === "active") for (const l of c.links ?? []) held[l.hypothesis_key] = (held[l.hypothesis_key] ?? 0) + 1;
+  const now = checking ? [] : reads.filter((t) => t.status === "running").map(cid).filter((id) => title[id]);
+  const next = checking ? [] : reads.filter((t) => t.status === "queued").map(cid).filter((id) => title[id]).slice(-1);
   const done = (papers.data ?? []).filter((p) => p.status === "read").slice(-3).reverse();
   const hyps = (inv.hypotheses ?? []).filter((h) => h.status === "active");
   const qs = queries.data ?? [];
@@ -225,8 +235,10 @@ function Activity({ inv }) {
   const stats = [];
   if (phase === "search" && qs.length) stats.push([`${ran} of ${qs.length}`, "searches run"]);
   if (u.candidates) stats.push([u.candidates, "studies found"]);
-  if (u.screened && phase !== "search") stats.push([u.screened, "checked"]);
+  if (u.screened && phase !== "search") stats.push([u.screened, "looked at"]);
   if (reads.length && phase !== "search" && phase !== "screen") stats.push([`${u.papers_read ?? 0} of ${reads.length}`, "chosen studies read"]);
+  if (checking && verifies.length) stats.push([`${verifies.filter((t) => t.status === "done").length} of ${verifies.length}`, "studies checked"]);
+  if (checking && allClaims.length) stats.push([`${checked} of ${allClaims.length}`, "findings checked"]);
 
   return (
     <div className="s-activity">
@@ -241,7 +253,26 @@ function Activity({ inv }) {
           <ul>{hyps.map((h) => <li key={h.key}>{h.title}</li>)}</ul>
         </div>
       )}
-      {reading && (now.length || next.length) ? (
+      {checking && !!checkingNow.length && (
+        <div className="s-feed">
+          <h3>Checking now</h3>
+          <ul>
+            {checkingNow.slice(0, 3).map((id) => <li key={id} className="is-now"><span className="s-spinner" aria-hidden="true" />{nice(readTitle[id])}</li>)}
+            {checkingNow.length > 3 && <li className="s-more-line">and {checkingNow.length - 3} more at the same time</li>}
+          </ul>
+        </div>
+      )}
+      {checking && hyps.some((h) => held[h.key]) && (
+        <div className="s-feed">
+          <h3>Findings that held up so far, by possible explanation (not the result yet)</h3>
+          <ul className="s-held">
+            {hyps.map((h) => (
+              <li key={h.key}><span>{h.title}</span><span className="s-held-n">{held[h.key] ?? 0}</span></li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {reading && !checking && (now.length || next.length) ? (
         <div className="s-feed">
           <h3>{now.length ? "Reading now" : "Up next"}</h3>
           <ul>

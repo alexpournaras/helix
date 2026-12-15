@@ -227,7 +227,8 @@ function Activity({ inv }) {
   for (const c of allClaims) if (c.status === "active") for (const l of c.links ?? []) held[l.hypothesis_key] = (held[l.hypothesis_key] ?? 0) + 1;
   const now = checking ? [] : reads.filter((t) => t.status === "running").map(cid).filter((id) => title[id]);
   const next = checking ? [] : reads.filter((t) => t.status === "queued").map(cid).filter((id) => title[id]).slice(-1);
-  const readAll = (papers.data ?? []).filter((p) => p.status === "read");
+  // The chosen studies only (guidelines read while grounding are not part of the count).
+  const readAll = (papers.data ?? []).filter((p) => p.status === "read" && ["research", "both"].includes(p.purpose));
   const done = readAll.slice(-3).reverse();
   const hyps = (inv.hypotheses ?? []).filter((h) => h.status === "active");
   const qs = queries.data ?? [];
@@ -237,7 +238,12 @@ function Activity({ inv }) {
   if (phase === "search" && qs.length) stats.push([`${ran} of ${qs.length}`, "searches run"]);
   if (u.candidates) stats.push([u.candidates, "studies found"]);
   if (u.screened && phase !== "search") stats.push([u.screened, "looked at"]);
-  if (reads.length && phase !== "search" && phase !== "screen") stats.push([`${u.papers_read ?? 0} of ${reads.length}`, "chosen studies read"]);
+  // A study whose text could not be read is skipped; it is not counted as still to read.
+  const unreadable = reads.filter((t) => t.status === "skipped").length;
+  if (reads.length && phase !== "search" && phase !== "screen") {
+    stats.push([`${u.papers_read ?? 0} of ${reads.length - unreadable}`,
+                unreadable ? `chosen studies read (${unreadable} could not be opened)` : "chosen studies read"]);
+  }
   if (checking && verifies.length) stats.push([`${verifies.filter((t) => t.status === "done").length} of ${verifies.length}`, "studies checked"]);
   if (checking && allClaims.length) stats.push([`${checked} of ${allClaims.length}`, "findings checked"]);
 

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import platform
@@ -10,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import demo
 from .config import ProviderKeys, settings
 from .chat import router as chat_router
 from .notes import router as notes_router
@@ -25,22 +27,28 @@ from .providers import ollama, openai
 from .store import WorkspaceSettings, store
 
 STARTED_AT = time.time()
+demo_player = demo.from_env()  # None except under `npm run demo`
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     literature_db.interrupt_stale_runs()
-    worker_on = os.environ.get("HELIX_RESEARCH_WORKER", "1") != "0"
+    worker_on = os.environ.get("HELIX_RESEARCH_WORKER", "1") != "0" and demo_player is None
+    playing = asyncio.create_task(demo_player.run()) if demo_player else None
     if worker_on:
         # The dev launcher's restart after a code edit is not a new start: a running investigation goes on.
         await research_service().start(pause_active=os.environ.get("HELIX_API_RESTART") != "1")
     yield
+    if playing:
+        playing.cancel()
     if worker_on:
         await research_service().stop()
     await runner.shutdown()
 
 
 app = FastAPI(title=f"{settings.app_name} API", version=settings.version, lifespan=lifespan)
+if demo_player:
+    demo.install(app, demo_player)
 app.include_router(chat_router)
 app.include_router(notes_router)
 app.include_router(research_router)

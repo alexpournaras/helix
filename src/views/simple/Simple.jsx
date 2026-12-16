@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertTriangle, Download, FileText, Microscope, Play, Plus } from "lucide-react";
 import { api } from "../../api.js";
 import { Card, Empty, PageIntro } from "../../components/ui.jsx";
+import { DEMO, useDemoProblem } from "../../components/DemoBar.jsx";
 import { ViewSwitch } from "../../components/ViewSwitch.jsx";
 import { ErrorLine, Loading, Markdown, useData, withNotes } from "../research/common.jsx";
 
@@ -89,6 +90,7 @@ function Home({ link }) {
 function NewResearch({ link, navigate, setView }) {
   const status = useData(() => api.research.status(), []);
   const [text, setText] = useState("");
+  useDemoProblem(setText);
   const [synthetic, setSynthetic] = useState(true);
   const [state, setState] = useState({ busy: false, error: null });
   const shares = status.data?.privacy?.openai_project_shares_data;
@@ -117,7 +119,7 @@ function NewResearch({ link, navigate, setView }) {
             description="Write it the way you would tell a friend: what you feel, where, since when, and what makes it better or worse. Any language is fine.">
       <label htmlFor="s-text" className="sr-only">Your problem</label>
       <textarea id="s-text" className="input textarea s-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={20000}
-                required placeholder="For two weeks I have had…" autoFocus />
+                required placeholder="For two weeks I have had…" autoFocus readOnly={DEMO} />
       <label className="s-check">
         <input type="checkbox" checked={synthetic} onChange={(e) => setSynthetic(e.target.checked)} />
         <span>This is a made-up test case, not a real person's health</span>
@@ -340,7 +342,7 @@ function Choice({ name, value, onChange, options = ["Yes", "No", "Not sure"] }) 
 function Answers({ inv, onDone }) {
   // Asked now (B4): open, put to the person (qround > 0), this research round; qround 0 waits for a later round.
   const open = (inv.questions ?? []).filter((q) => q.status === "open" && q.qround > 0 && q.research_round === inv.round);
-  const [answers, setAnswers] = useState({});
+  const [answers, setAnswers] = useState(inv.demo?.answers ?? {});
   const [notes, setNotes] = useState({});
   const [state, setState] = useState({ busy: false, error: null });
   const set = (id, v) => setAnswers({ ...answers, [id]: v });
@@ -426,7 +428,7 @@ const slug = (text) => text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/
 // Advanced view (the API checks the plan size and asks before the last "to rule out" goes).
 function Plan({ inv, onDone }) {
   const active = (inv.hypotheses ?? []).filter((h) => h.status === "active");
-  const [removed, setRemoved] = useState({});   // key → reason
+  const [removed, setRemoved] = useState(inv.demo?.retire ?? {});   // key → reason
   const [added, setAdded] = useState([]);
   const [draft, setDraft] = useState(null);     // the "add your own" form
   const [confirm, setConfirm] = useState(false);
@@ -650,7 +652,7 @@ function Case({ id, link, navigate }) {
       {inv.status === "failed" && <p className="s-note">Open the Advanced view to see what failed and retry.</p>}
       <Report inv={inv} />
       <Card className="s-card"
-            actions={<>
+            actions={!DEMO && <>
               {["active", "paused", "waiting_user"].includes(inv.status) && <button className="btn btn-sm" onClick={stop}>Stop this research</button>}
               {inv.status !== "active" && <button className="btn btn-sm btn-danger" onClick={remove}>Delete</button>}
             </>}

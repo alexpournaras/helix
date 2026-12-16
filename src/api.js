@@ -89,6 +89,11 @@ export const api = {
     remove: (id) => request(`/chat/conversations/${id}`, { method: "DELETE" }),
     send: (id, body, onEvent, signal) => stream(`/chat/conversations/${id}/messages`, body, onEvent, signal),
   },
+  // Demo replay (`npm run demo`): { action: play | pause | next | report | restart } or { speed }.
+  demo: {
+    state: () => request("/demo"),
+    control: (body) => request("/demo", { method: "POST", body: JSON.stringify(body) }),
+  },
   health: () => request("/health"),
   overview: () => request("/overview"),
   integrations: () => request("/integrations"),

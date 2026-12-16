@@ -22,6 +22,7 @@ const ResearchSettings = lazy(() => import("./views/research/ResearchSettings.js
 const Readiness = lazy(() => import("./views/research/ResearchSettings.jsx").then((m) => ({ default: m.Readiness })));
 const Simple = lazy(() => import("./views/simple/Simple.jsx").then((m) => ({ default: m.Simple })));
 import { NotFound } from "./views/NotFound.jsx";
+import { DEMO, DemoBar } from "./components/DemoBar.jsx";
 import { isSimplePath, useView } from "./mode.js";
 
 function usePath() {
@@ -170,6 +171,7 @@ export default function App() {
             <Suspense fallback={<p className="muted">Loading…</p>}>{view}</Suspense>
           </div>
         </main>
+        {DEMO && <DemoBar navigate={navigate} />}
       </div>
     </div>
   );

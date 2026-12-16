@@ -1,0 +1,9 @@
+/* The bar under the page in a demo replay (npm run demo). */
+.demo-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none;
+  padding: 8px 18px; border-top: 1px solid var(--line); background: var(--surface-2); font-size: 12.5px;
+}
+.demo-tag { color: #fbbf24; }
+.demo-text { color: var(--text-2); min-width: 100px; }
+.demo-progress { flex: 1; min-width: 80px; height: 6px; accent-color: var(--cyan); }
+.demo-time { color: var(--text-3); font-variant-numeric: tabular-nums; }

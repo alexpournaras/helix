@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api.js";
 import { Card, PageIntro } from "../../components/ui.jsx";
+import { useDemoProblem } from "../../components/DemoBar.jsx";
 import { ViewSwitch } from "../../components/ViewSwitch.jsx";
 import { ErrorLine } from "./common.jsx";
 
@@ -23,6 +24,8 @@ export function NewInvestigation({ link, navigate }) {
   const [status, setStatus] = useState(null);
   const [form, setForm] = useState({ problem_text: "", title: "", profile: "", autonomy: "", synthetic: true,
                                      millions: "2", papers: "", usd: "" });
+  const fill = useCallback((problem_text) => setForm((f) => ({ ...f, problem_text })), []);
+  useDemoProblem(fill);
   const [shape, setShape] = useState(null);
   const [state, setState] = useState({ busy: false, error: null });
 

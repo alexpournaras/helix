@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertTriangle, Check, Pause, Play, RotateCcw, Square, Trash2 } from "lucide-react";
 import { api } from "../../api.js";
 import { Card } from "../../components/ui.jsx";
+import { DEMO } from "../../components/DemoBar.jsx";
 import { ViewSwitch } from "../../components/ViewSwitch.jsx";
 import {
   Badge, ErrorLine, Loading, Markdown, OutcomeBadge, PHASES, SAFETY_TONE, StatusBadge, fmtTokens, human, useData,
@@ -81,6 +82,7 @@ function Controls({ inv, onDone, navigate }) {
     const delNotes = window.confirm("Also delete its Notes? (Cancel keeps them, unlinked.)");
     act(async () => { await api.research.remove(inv.id, delNotes); navigate("/investigations"); });
   };
+  if (DEMO) return null;  // the demo bar plays and pauses; nothing can be cancelled or deleted there
   const s = inv.status;
   return (
     <div className="inv-controls">
@@ -121,7 +123,7 @@ function RewritePanel({ inv, onDone }) {
 function AnswersPanel({ inv, onDone }) {
   // Asked now (B4): open, put to the person (qround > 0), this research round; qround 0 waits for a later round.
   const open = (inv.questions ?? []).filter((q) => q.status === "open" && q.qround > 0 && q.research_round === inv.round);
-  const [answers, setAnswers] = useState({});
+  const [answers, setAnswers] = useState(inv.demo?.answers ?? {});
   const [notes, setNotes] = useState({});
   const [state, setState] = useState({ busy: false, error: null });
   const send = async () => {
@@ -254,7 +256,7 @@ function AddHypothesis({ features, taken, onAdd, onCancel }) {
 function PlanPanel({ inv, onDone }) {
   const active = (inv.hypotheses ?? []).filter((h) => h.status === "active");
   const features = inv.brief?.data?.case_features ?? [];
-  const [retire, setRetire] = useState({});
+  const [retire, setRetire] = useState(inv.demo?.retire ?? {});
   const [added, setAdded] = useState([]);
   const [adding, setAdding] = useState(false);
   const [confirmNoRedFlag, setConfirm] = useState(false);

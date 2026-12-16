@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { onDemoSeek } from "../../components/DemoBar.jsx";
 
 // Load once, then reload whenever `deps` change or `every` ms pass (null = no polling).
 export function useData(load, deps = [], every = null) {
@@ -22,6 +23,7 @@ export function useData(load, deps = [], every = null) {
     const t = setInterval(reload, every);
     return () => clearInterval(t);
   }, [...deps, every]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => onDemoSeek(reload), [reload]);
   return { ...state, reload };
 }
 

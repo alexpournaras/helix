@@ -89,9 +89,16 @@ class DemoTests(ResearchTestCase):
             task("verify", f"verify:r{read}", 18, 20, {"read_id": read})
             event(20, "verify", f"r{read}", "verifying", {"read_id": read})
             task("map", f"map:a:h{h}", 20, 21, {"claim_ids": [claim]})
-            event(21, "stage", "synthesis", "synthesis")
+            event(21, "stage", "gaps", "gaps")
+            task("gaps", "gaps:r1", 21, 21.2, {})
+            event(21.2, "round", "r2")
+            event(21.2, "stage", "querying", "querying")
+            late = db.insert(conn, "hypotheses", {"investigation_id": inv, "key": "jaw", "title": "Jaw", "round_added": 2})
+            db.insert(conn, "research_queries", {"investigation_id": inv, "hypothesis_id": late, "round": 2, "origin": "gaps",
+                                                 "source": "pubmed", "query": "y", "status": "done", "hit_count": 3})
+            event(21.5, "stage", "synthesis", "synthesis")
             db.insert(conn, "research_tasks", {"investigation_id": inv, "step": "synthesis", "key": "synthesis:r1",
-                                               "status": "done", "created_at": at(21), "started_at": at(50),
+                                               "status": "done", "created_at": at(21.5), "started_at": at(50),
                                                "finished_at": at(52)})
             event(22, "quota_wait", "synthesis", "synthesis")
             event(50, "status", "active", "synthesis")
@@ -185,6 +192,36 @@ class DemoTests(ResearchTestCase):
         self.assertEqual(self.rows(player, "SELECT status FROM research_tasks WHERE step = 'synthesis'"), [("running",)])
         await self.play_to(player, "finalizing")
         self.assertEqual(self.rows(player, "SELECT status, markdown FROM reports"), [("draft", None)])
+
+    def dump(self, player):
+        return {t: sorted(map(str, self.rows(player, f"SELECT * FROM {t}"))) for t in demo.TABLES}
+
+    async def test_back_restores_every_earlier_stage_through_both_rounds(self):
+        player = self.player()
+        stretches = [(s.stage, s.round) for s in player.stretches]
+        self.assertIn(("gaps", 1), stretches)
+        self.assertEqual(stretches.count(("querying", 1)), 1)
+        self.assertEqual(stretches.count(("querying", 2)), 1)
+        await player.start()
+        seen = [(player.index, self.dump(player))]  # at the beginning of each stage
+        while not player.done:
+            before = player.index
+            await player.next()
+            if player.index != before:
+                seen.append((player.index, self.dump(player)))
+        self.assertEqual(player.state()["round"], 2)
+        seen.pop()  # the last stage: it is where "back" starts from
+        self.assertTrue(player.state()["can_go_back"])
+        for index, rows in reversed(seen):
+            await player.back()
+            self.assertEqual(player.index, index)
+            self.assertFalse(player.done)
+            self.assertEqual(self.dump(player), rows, player.stretch)
+        self.assertFalse(player.state()["can_go_back"])
+        await player.back()
+        self.assertEqual((player.index, player.offset), (0, 0.0))
+        await player.finish()
+        self.assertEqual(self.rows(player, "SELECT status FROM investigations"), [("complete",)])
 
     async def test_the_end_is_the_recording_and_restart_clears_it(self):
         player = self.player()

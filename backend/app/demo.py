@@ -152,6 +152,7 @@ class Stretch:
     seconds: float
     stage: str
     hold: bool  # the run waited for the person here: the replay does too
+    round: int = 1  # research round: the gaps stage can start another one
 
 
 class Recording:
@@ -192,7 +193,9 @@ class Recording:
         shortest = min(MIN_SECONDS, total_seconds / (2 * len(parts)))
         weights = [math.sqrt(end - start) for start, end, _, _ in parts]
         spare = (total_seconds - shortest * len(parts)) / (sum(weights) or 1)
-        return [Stretch(s, e, shortest + spare * w, stage, hold) for (s, e, stage, hold), w in zip(parts, weights)]
+        rounds = [_secs(e["at"]) for e in self.events if e["kind"] == "round"]
+        return [Stretch(s, e, shortest + spare * w, stage, hold, 1 + bisect_right(rounds, s))
+                for (s, e, stage, hold), w in zip(parts, weights)]
 
     def _timeline(self) -> list[Change]:
         out: list[Change] = []
@@ -503,7 +506,9 @@ class Player:
         return {"investigation_id": inv["id"], "problem_text": inv["problem_text"], "started": self.started,
                 "playing": self.playing, "waiting": self.waiting, "done": self.done, "speed": self.speed,
                 "position": round(sum(s.seconds for s in self.stretches[:self.index]) + self.offset, 1),
-                "total": round(sum(s.seconds for s in self.stretches), 1)}
+                "total": round(sum(s.seconds for s in self.stretches), 1),
+                "stage": self.stretch.stage, "round": self.stretch.round, "rounds": self.stretches[-1].round,
+                "can_go_back": self.started and self._first(self.index) > 0}
 
     def saved_input(self) -> dict:
         """What the person answered and removed when it was recorded, to fill in the forms."""
@@ -516,10 +521,14 @@ class Player:
         s = self.stretch
         now = s.end if self.offset >= s.seconds else s.start + (s.end - s.start) * self.offset / s.seconds
         upto = bisect_right(self.times, now)
-        if upto > self.applied:
+        if upto != self.applied:
             conn = _connect(self.path)
             try:
                 conn.execute("BEGIN IMMEDIATE")
+                if upto < self.applied:  # going back: build the earlier state again, in one step for the readers
+                    for table in TABLES:
+                        conn.execute(f"DELETE FROM {table}")
+                    self.applied = 0
                 for change in self.recording.changes[self.applied:upto]:
                     _put(conn, change.table, change.row)
                 conn.execute("COMMIT")
@@ -557,12 +566,44 @@ class Player:
             self.index, self.offset = self.index + 1, 0.0
             await asyncio.to_thread(self._apply)
 
+    def _first(self, index: int) -> int:
+        """Where the stage of this stretch begins (a stage cut by a quota wait has two stretches)."""
+        while index > 0 and self._same_stage(index - 1, index):
+            index -= 1
+        return index
+
+    def _same_stage(self, a: int, b: int) -> bool:
+        first, second = self.stretches[a], self.stretches[b]
+        return (first.stage, first.round) == (second.stage, second.round) and not first.hold
+
     async def next(self) -> None:
-        """Skip to the end of this stage, or past the question it waits on."""
+        """Skip to the next stage, to the question this one ends with, or past it."""
         if self.waiting:
             await self.release()
-        else:
-            await self.advance(self.stretch.seconds - self.offset + 0.001)
+            return
+        async with self.lock:
+            if not self.started or self.done:
+                return
+            last = self.index
+            while last < len(self.stretches) - 1 and self._same_stage(last, last + 1):
+                last += 1
+            if self.stretches[last].hold or last == len(self.stretches) - 1:
+                self.index, self.offset = last, self.stretches[last].seconds
+            else:
+                self.index, self.offset = last + 1, 0.0
+            await asyncio.to_thread(self._apply)
+
+    async def back(self) -> None:
+        """To the beginning of the stage before this one, across rounds too."""
+        async with self.lock:
+            if not self.started:
+                return
+            first = self._first(self.index)
+            self.index, self.offset = self._first(first - 1) if first else 0, 0.0
+            if self.done:
+                self.done = False
+                await asyncio.to_thread(self._write_notes, [])
+            await asyncio.to_thread(self._apply)
 
     async def finish(self) -> None:
         async with self.lock:
@@ -589,7 +630,7 @@ class Player:
 # ---------- API ----------
 
 class Control(BaseModel):
-    action: Literal["play", "pause", "next", "report", "restart"] | None = None
+    action: Literal["play", "pause", "back", "next", "report", "restart"] | None = None
     speed: float | None = Field(default=None, ge=0.25, le=16)
 
 
@@ -624,7 +665,9 @@ def install(app: FastAPI, player: Player) -> None:
             await player.restart()
         elif body.action == "report":
             await player.finish()
-        elif body.action == "next" and player.started and not player.done:
+        elif body.action == "back":
+            await player.back()
+        elif body.action == "next":
             await player.next()
         return player.state()
 

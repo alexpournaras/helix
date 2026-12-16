@@ -474,7 +474,8 @@ export function ReportTab({ inv }) {
   const versions = list.data ?? [];
   const [chosen, setChosen] = useState(null);
   const version = chosen ?? versions.at(-1)?.version;
-  const report = useData(() => (version ? api.research.report(inv.id, version) : Promise.resolve(null)), [inv.id, version]);
+  const report = useData(() => (version ? api.research.report(inv.id, version) : Promise.resolve(null)),
+                         [inv.id, version, inv.status, inv.stage]);  // a version is filled in stage by stage
   if (list.loading && !list.data) return <Loading />;
   if (!versions.length) return <p className="muted pad">No report yet. It is written after the evidence stages.</p>;
   const r = report.data;

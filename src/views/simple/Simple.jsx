@@ -571,7 +571,7 @@ function YourTurn({ inv, onDone }) {
 function Report({ inv }) {
   const list = useData(() => api.research.data(inv.id, "reports"), [inv.id], inv.status === "complete" ? null : 10000);
   const version = (list.data ?? []).filter((v) => v.status === "final").at(-1)?.version ?? (list.data ?? []).at(-1)?.version;
-  const report = useData(() => (version ? api.research.report(inv.id, version) : Promise.resolve(null)), [inv.id, version]);
+  const report = useData(() => (version ? api.research.report(inv.id, version) : Promise.resolve(null)), [inv.id, version, inv.status]);  // the draft has the same version as the finished report
   const md = report.data?.markdown;
   if (!md || inv.status !== "complete") return null;
   return (

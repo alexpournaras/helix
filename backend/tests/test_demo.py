@@ -145,6 +145,32 @@ class DemoTests(ResearchTestCase):
         with self.assertRaisesRegex(ValueError, "made-up"):
             demo.save(self.inv, data_dir=self.tmp, out=self.out)
 
+    def test_wording_changes_the_recording_everywhere_and_not_the_investigation(self):
+        with self.db.tx() as conn:
+            conn.execute("UPDATE investigations SET title = 'ringing m1' WHERE id = ?", (self.inv,))
+            self.db.insert(conn, "user_segments", {"investigation_id": self.inv, "seg_id": "A1", "origin": "answer",
+                                                   "ref_id": str(self.ids["q"]), "text": "Q: Sudden? A: no"})
+        (self.tmp / demo.WORDING).write_text(json.dumps({
+            "title": "Ringing in the ears", "answers": {"k": "No, it was gradual."},
+            "removed": {"wax": "Examined; the ear canals were clear."}}), "utf-8")
+        demo.save(self.inv, data_dir=self.tmp, out=self.out)
+        conn = demo._connect(self.out / demo.RECORDING)
+        conn.execute("INSERT INTO demo_notes VALUES (?)", (json.dumps(
+            {"title": "Plan: Ringing in the ears", "content": "| Sudden? | No, it was gradual. |\nuser: Examined; the ear canals were clear."}),))
+        demo.reword(conn, {"title": "Tinnitus", "answers": {"k": "No."}, "removed": {"wax": "Clear."}})
+        note = json.loads(conn.execute("SELECT row FROM demo_notes").fetchone()["row"])
+        self.assertEqual((note["title"], note["content"]), ("Plan: Tinnitus", "| Sudden? | No. |\nuser: Clear."))
+        with self.assertRaisesRegex(ValueError, "no answered question"):
+            demo.reword(conn, {"answers": {"other": "x"}})
+        conn.close()
+        demo.save(self.inv, data_dir=self.tmp, out=self.out)
+        recording = demo.Recording(self.out / demo.RECORDING)
+        self.assertEqual(recording.investigation["title"], "Ringing in the ears")
+        self.assertEqual(recording.rows["clarifying_questions"][0]["answer"], "No, it was gradual.")
+        self.assertEqual(recording.rows["user_segments"][0]["text"], "Q: Sudden? A: No, it was gradual.")
+        self.assertIn("user: Examined; the ear canals were clear.", [h["retired_reason"] for h in recording.rows["hypotheses"]])
+        self.assertEqual(self.db.investigation(self.inv)["title"], "ringing m1")  # the real one is as it was
+
     def test_schedule_fills_the_time_and_leaves_out_the_waits(self):
         player = self.player(minutes=5)
         self.assertAlmostEqual(sum(s.seconds for s in player.stretches), 300, places=3)

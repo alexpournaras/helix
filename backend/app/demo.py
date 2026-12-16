@@ -8,6 +8,9 @@ saved task, event and vote times, and `Player` writes them into the demo's own r
 normal pages read it. Values that were saved only once (a hypothesis's rating after round 1, the wording of a finding
 before its check) show their last value from the first time they were set. The research worker never starts in a demo.
 
+`backend/data/demo-wording.json` (optional, git-ignored) gives the recording better texts on every save; the
+investigation itself is not changed: {"title": "...", "answers": {question key: text}, "removed": {hypothesis key: text}}.
+
 `HELIX_DEMO=1` turns it on (scripts/demo.mjs sets it, with HELIX_DATA_DIR on the demo folder and the API keys empty).
 """
 
@@ -35,6 +38,7 @@ from pydantic import BaseModel, Field
 from .config import settings
 
 RECORDING = "recording.sqlite3"
+WORDING = "demo-wording.json"
 DEFAULT_MINUTES = 10.0
 MIN_SECONDS = 3.0  # shortest stretch, so that the pages (they poll every 2 s) show every stage
 TICK = 0.25
@@ -87,7 +91,14 @@ def save(investigation_id: int, *, data_dir: Path, out: Path) -> dict[str, int]:
         src.close()
         raise ValueError(problem)
     if out.exists():
-        shutil.rmtree(out)
+        old = out.with_name(out.name + ".old")
+        shutil.rmtree(old, ignore_errors=True)
+        try:
+            out.rename(old)  # all or nothing: a running demo keeps its files open
+        except OSError:
+            src.close()
+            raise ValueError("The demo is running. Stop it first, then save again.")
+        shutil.rmtree(old, ignore_errors=True)
     out.mkdir(parents=True)
     ResearchDB(out / RECORDING).init()
     dst = _connect(out / RECORDING)
@@ -114,6 +125,8 @@ def save(investigation_id: int, *, data_dir: Path, out: Path) -> dict[str, int]:
         for row in notes.execute("SELECT * FROM notes WHERE investigation_id = ?", (investigation_id,)):
             dst.execute("INSERT INTO demo_notes VALUES (?)", (json.dumps(dict(row)),))
         notes.close()
+    if (data_dir / WORDING).exists():
+        reword(dst, json.loads((data_dir / WORDING).read_text("utf-8")))
     dst.execute("COMMIT")
     papers = {r[0] for table in ("candidates", "paper_reads", "evidence_claims") for r in dst.execute(
         f"SELECT DISTINCT literature_id FROM {table} WHERE literature_id IS NOT NULL")}
@@ -133,6 +146,40 @@ def save(investigation_id: int, *, data_dir: Path, out: Path) -> dict[str, int]:
     if (data_dir / "research.json").exists():
         shutil.copyfile(data_dir / "research.json", out / "research.json")
     return counts
+
+
+def reword(conn: sqlite3.Connection, wording: dict) -> None:
+    """Replace the case's title, the person's answers and their reasons for removing an explanation, wherever the
+    recording repeats them (the case text, the plan, the Notes)."""
+    in_notes: list[tuple[str, str]] = []
+    if title := wording.get("title"):
+        old = conn.execute("SELECT title FROM investigations").fetchone()["title"]
+        conn.execute("UPDATE investigations SET title = ?", (title,))
+        if old:
+            in_notes.append((old, title))
+    for key, text in (wording.get("answers") or {}).items():
+        q = conn.execute("SELECT id, text, answer FROM clarifying_questions WHERE key = ? AND answer IS NOT NULL",
+                         (key,)).fetchone()
+        if q is None:
+            raise ValueError(f"{WORDING}: there is no answered question {key!r}.")
+        conn.execute("UPDATE clarifying_questions SET answer = ? WHERE id = ?", (text, q["id"]))
+        conn.execute("UPDATE user_segments SET text = ? WHERE origin = 'answer' AND ref_id = ?",
+                     (f"Q: {q['text']} A: {text}", str(q["id"])))
+        in_notes.append((f"{q['text']} | {q['answer']} |", f"{q['text']} | {text} |"))
+    for key, text in (wording.get("removed") or {}).items():
+        h = conn.execute("SELECT id, retired_reason FROM hypotheses WHERE key = ? AND status = 'retired'", (key,)).fetchone()
+        if h is None:
+            raise ValueError(f"{WORDING}: there is no removed explanation {key!r}.")
+        old = re.sub(r"^user:\s*", "", h["retired_reason"] or "")
+        conn.execute("UPDATE hypotheses SET retired_reason = ? WHERE id = ?", (f"user: {text}", h["id"]))
+        if old:
+            conn.execute("UPDATE knowledge_coverage SET reason = replace(reason, ?, ?)", (old, text))
+            in_notes.append((f"user: {old}", f"user: {text}"))
+    for row in conn.execute("SELECT rowid, row FROM demo_notes").fetchall():
+        note = json.loads(row["row"])
+        for old, new in in_notes:
+            note["title"], note["content"] = note["title"].replace(old, new), note["content"].replace(old, new)
+        conn.execute("UPDATE demo_notes SET row = ? WHERE rowid = ?", (json.dumps(note), row["rowid"]))
 
 
 # ---------- when each row appeared ----------

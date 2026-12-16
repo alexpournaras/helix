@@ -2,7 +2,7 @@
 
 - Single instance: an OS file lock (lock.py). Without the lock the worker does not run.
 - Recovery at startup: re-queue tasks left `running` (restarts += 1, limit 20), then advance every active
-  investigation.
+  investigation, or pause it (`pause_active`, how the app starts: the user resumes it).
 - Loop: claim tasks by priority then ID, at most `max_parallel` at once. Each task's writes and its completion
   happen in one transaction; then `advance` runs.
 - Errors: transient → back off 5 s, 30 s, 2 m, 10 m (4 attempts); format → one more attempt; anything else →
@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from . import budgets
-from .db import ResearchDB, now
+from .db import ResearchDB, now, parse_time
 from .lock import InstanceLock, LockHeld
 from .pipeline import Fail, Machine, Pipeline, _elapsed, status_values
 from .providers.base import ModelError
@@ -72,7 +72,7 @@ class Worker:
 
     # ---------- lifecycle ----------
 
-    async def start(self) -> bool:
+    async def start(self, *, pause_active: bool = False) -> bool:
         if self.lock is not None:
             try:
                 self.lock.acquire()
@@ -80,16 +80,34 @@ class Worker:
                 log.warning("Research worker not started: %s", exc)
                 return False
         self.enabled = True
-        await self.recover()
+        await self.recover(pause_active=pause_active)
         self._loop_task = asyncio.create_task(self._loop())
         return True
 
-    async def recover(self) -> None:
+    async def recover(self, *, pause_active: bool = False) -> None:
+        if pause_active:  # before the re-queue: it clears `started_at`, a sign of when the last run stopped
+            await asyncio.to_thread(self._pause_active)
         requeued = await asyncio.to_thread(self.db.requeue_running, count_restart=True)
         if requeued:
             await asyncio.to_thread(self._enforce_restart_limit)
         for inv in await asyncio.to_thread(self.db.query, "SELECT id FROM investigations WHERE status = 'active'"):
             await self.machine.advance(inv["id"])
+
+    def _pause_active(self) -> None:
+        """Pause what the last run left active. Active time counts up to its last sign of life, not the time the
+        server was off (guards.max_wall_minutes)."""
+        with self.db.tx() as conn:
+            for inv in conn.execute("SELECT * FROM investigations WHERE status = 'active'").fetchall():
+                last = conn.execute(
+                    "SELECT MAX(t) AS t FROM (SELECT MAX(at) AS t FROM events WHERE investigation_id = :id "
+                    "UNION ALL SELECT MAX(started_at) FROM research_tasks WHERE investigation_id = :id "
+                    "UNION ALL SELECT MAX(finished_at) FROM research_tasks WHERE investigation_id = :id)",
+                    {"id": inv["id"]}).fetchone()["t"]
+                since, until = parse_time(inv["active_since"]), parse_time(last)
+                ran = max(0.0, (until - since).total_seconds()) if since and until else 0.0
+                self.db.update_investigation(inv["id"], conn=conn, status="paused", active_since=None,
+                                             active_seconds=float(inv["active_seconds"] or 0) + ran)
+                self.db.event(inv["id"], "status", "paused", stage=inv["stage"], data={"reason": "startup"}, conn=conn)
 
     def _enforce_restart_limit(self) -> None:
         with self.db.tx() as conn:

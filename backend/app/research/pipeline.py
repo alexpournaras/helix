@@ -271,6 +271,15 @@ class Machine:
         return await self.set_status(investigation_id, "paused", expect=("active",))
 
     async def resume(self, investigation_id: int) -> bool:
+        """Tasks held for the daily quota reset try again now. If there is still no room, the ledger refuses the call
+        (no tokens) and they wait again, with the active clock stopped (`Worker._quota_wait`)."""
+        def release() -> None:
+            with self.db.tx() as conn:
+                conn.execute("UPDATE research_tasks SET not_before = NULL WHERE investigation_id = ? AND "
+                             "status = 'queued' AND error_kind = 'quota' AND EXISTS "
+                             "(SELECT 1 FROM investigations WHERE id = ? AND status = 'paused')",
+                             (investigation_id, investigation_id))
+        await asyncio.to_thread(release)
         return await self.set_status(investigation_id, "active", expect=("paused",))
 
     async def cancel(self, investigation_id: int) -> bool:

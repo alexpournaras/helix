@@ -70,15 +70,15 @@ async function restartApi(file) {
   restarting = true;
   console.log(`[helix] ${file} changed, restarting API`);
   await kill(children.api);
-  children.api = start("api");
+  children.api = start("api", { HELIX_API_RESTART: "1" }); // a running investigation goes on (a fresh start pauses it)
   restarting = false;
 }
 
-function start(name) {
+function start(name, extraEnv = {}) {
   const def = defs[name];
   const child = spawn(def.command, def.args, {
     cwd: def.cwd,
-    env: { ...process.env, ...def.env },
+    env: { ...process.env, ...def.env, ...extraEnv },
     stdio: ["ignore", "pipe", "pipe"],
     shell: def.shell ?? false,
   });

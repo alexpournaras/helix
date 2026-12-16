@@ -32,7 +32,8 @@ async def lifespan(_: FastAPI):
     literature_db.interrupt_stale_runs()
     worker_on = os.environ.get("HELIX_RESEARCH_WORKER", "1") != "0"
     if worker_on:
-        await research_service().start()
+        # The dev launcher's restart after a code edit is not a new start: a running investigation goes on.
+        await research_service().start(pause_active=os.environ.get("HELIX_API_RESTART") != "1")
     yield
     if worker_on:
         await research_service().stop()

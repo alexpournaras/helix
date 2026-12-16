@@ -124,6 +124,35 @@ class WorkerTests(ResearchTestCase):
         self.assertEqual(len(done), 1)
         self.assertEqual(self.db.investigation(inv)["status"], "complete")
 
+    async def test_start_can_pause_what_was_left_active(self):
+        inv = self.new()
+        await self.worker.machine.advance(inv)
+        killed = self.db.claim_task()
+        stopped = datetime.now(timezone.utc) - timedelta(hours=10)  # the server was off for 10 hours
+        with self.db.tx() as conn:
+            conn.execute("UPDATE investigations SET active_seconds = 100, active_since = ? WHERE id = ?",
+                         (iso(stopped - timedelta(seconds=60)), inv))
+            conn.execute("UPDATE events SET at = ? WHERE investigation_id = ?", (iso(stopped), inv))
+            conn.execute("UPDATE research_tasks SET started_at = ? WHERE id = ?", (iso(stopped), killed["id"]))
+        worker = Worker(self.db, self.dummy.pipeline(), poll_seconds=0.02)
+        self.assertTrue(await worker.start(pause_active=True))
+        try:
+            await asyncio.sleep(0.2)
+            row = self.db.investigation(inv)
+            self.assertEqual((row["status"], row["stage"], row["active_since"]), ("paused", "work", None))
+            self.assertAlmostEqual(row["active_seconds"], 160, delta=1)
+            self.assertEqual(self.db.task(killed["id"])["status"], "queued")
+            self.assertEqual(self.dummy.runs, {})
+            self.assertTrue(await worker.machine.resume(inv))
+            for _ in range(200):
+                if self.db.investigation(inv)["status"] == "complete":
+                    break
+                await asyncio.sleep(0.02)
+        finally:
+            await worker.stop()
+        self.assertEqual(self.db.investigation(inv)["status"], "complete")
+        self.assertEqual(self.dummy.runs[killed["key"]], 1)
+
     async def test_restart_limit(self):
         inv = self.new()
         await self.worker.machine.advance(inv)

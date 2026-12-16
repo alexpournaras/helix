@@ -485,6 +485,13 @@ class LifecycleTests(ResearchTestCase):
         finally:
             await third.stop()
 
+    async def test_starting_the_app_pauses_what_was_left_active(self):
+        svc = ResearchService(self.tmp, providers={"openai": FakeProvider("openai")}, use_lock=False)
+        inv = svc.db.create_investigation("Synthetic.", profile="budget", settings_snapshot={}, synthetic=True)
+        await svc.start()
+        await svc.stop()
+        self.assertEqual(svc.db.investigation(inv)["status"], "paused")
+
 
 class InvestigationSettingsTests(ApiBase):
     async def test_model_calls_use_the_investigation_settings_not_the_saved_ones(self):

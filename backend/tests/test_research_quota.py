@@ -262,6 +262,30 @@ class WorkerQuotaTests(ResearchTestCase):
         await worker.run_until_idle()
         self.assertEqual(self.db.investigation(inv)["status"], "complete")
 
+    async def test_resume_before_the_reset_tries_again_and_waits_again(self):
+        dummy = Dummy()
+        worker = Worker(self.db, dummy.pipeline(), max_parallel=4)
+        inv = self.db.create_investigation("Synthetic.", profile="quality",
+                                           settings_snapshot={"review": {"max_iterations": 1}, "guards": {}},
+                                           synthetic=True)
+        dummy.fail_first["a:1"] = QuotaExceeded("ceiling", retry_after=3 * 3600, reset_at="2026-11-29T00:00:00Z")
+        await worker.machine.advance(inv)
+        await worker.run_until_idle()
+        await worker.recover(pause_active=True)  # the app starts again before the reset
+        row = self.db.investigation(inv)
+        self.assertEqual((row["status"], row["active_since"]), ("paused", None))
+        self.assertLess(row["active_seconds"], 60)
+        dummy.fail_first["a:1"] = QuotaExceeded("ceiling", retry_after=3 * 3600, reset_at="2026-11-29T00:00:00Z")
+        self.assertTrue(await worker.machine.resume(inv))
+        await worker.run_until_idle()
+        task = [t for t in self.db.tasks(inv) if t["key"] == "a:1"][0]
+        self.assertEqual((task["status"], task["attempts"], task["error_kind"]), ("queued", 0, "quota"))
+        self.assertEqual(self.db.investigation(inv)["active_since"], task["not_before"])  # the wait isn't active time
+        self.assertTrue(await worker.machine.pause(inv))
+        self.assertTrue(await worker.machine.resume(inv))  # now there is room
+        await worker.run_until_idle()
+        self.assertEqual(self.db.investigation(inv)["status"], "complete")
+
 
 if __name__ == "__main__":
     import unittest

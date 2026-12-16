@@ -91,8 +91,9 @@ class ResearchService:
 
     # ---------- lifecycle ----------
 
-    async def start(self) -> bool:
-        started = await self.worker.start()
+    async def start(self, *, pause_active: bool = True) -> bool:
+        """Starting the app never spends tokens on its own: investigations left active are paused until resumed."""
+        started = await self.worker.start(pause_active=pause_active)
         if not started:
             log.warning("Research worker not running in this process (another one holds the lock).")
         else:

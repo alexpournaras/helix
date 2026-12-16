@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, Download, FileText, Microscope, Plus } from "lucide-react";
+import { AlertTriangle, Download, FileText, Microscope, Play, Plus } from "lucide-react";
 import { api } from "../../api.js";
 import { Card, Empty, PageIntro } from "../../components/ui.jsx";
 import { ViewSwitch } from "../../components/ViewSwitch.jsx";
@@ -583,6 +583,22 @@ function Report({ inv }) {
   );
 }
 
+function Paused({ inv, onDone }) {
+  const [state, setState] = useState({ busy: false, error: null });
+  const go = async () => {
+    setState({ busy: true, error: null });
+    try { await api.research.control(inv.id, "resume"); onDone(); } catch (e) { setState({ busy: false, error: e.message }); }
+  };
+  return (
+    <Card title="This research is paused" description="Nothing runs until you continue. Helix goes on from where it stopped." className="s-card s-turn">
+      <div className="s-actions">
+        <ErrorLine error={state.error} />
+        <button className="btn btn-primary" disabled={state.busy} onClick={go}><Play size={14} /> Continue</button>
+      </div>
+    </Card>
+  );
+}
+
 function Case({ id, link, navigate }) {
   const [poll, setPoll] = useState(2000);
   const { data: inv, error, reload } = useData(async () => {
@@ -620,11 +636,12 @@ function Case({ id, link, navigate }) {
       </Card>
       <Safety inv={inv} place="first" />
       <YourTurn inv={inv} onDone={reload} />
+      {inv.status === "paused" && <Paused inv={inv} onDone={reload} />}
       <Safety inv={inv} place="after" />
       {inv.status === "active" && !inv.quota_wait_until && (
         <p className="s-note">This takes a while: Helix reads each study itself. You can close this page and come back.</p>
       )}
-      {inv.quota_wait_until && ["active", "paused"].includes(inv.status) && (
+      {inv.quota_wait_until && inv.status === "active" && (
         <p className="s-note">
           Today's research limit is used up. Helix goes on by itself at{" "}
           {new Date(inv.quota_wait_until).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}.

@@ -55,7 +55,8 @@ function Banners({ inv }) {
     out.push(["info", `Special populations: ${inv.special_populations.map(human).join(", ")}. Much of the evidence comes from other groups.`]);
   }
   if (inv.error) out.push(["bad", `Failed: ${inv.error}`]);
-  if (inv.quota_wait_until && ["active", "paused"].includes(inv.status)) {
+  if (inv.status === "paused") out.unshift(["warn", "Paused. Nothing runs until you press Resume; it goes on from where it stopped."]);
+  if (inv.quota_wait_until && inv.status === "active") {
     const at = new Date(inv.quota_wait_until);
     out.unshift(["warn", `Today's token quota is used up. The research waits and goes on by itself after the reset, at ${at.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}.`]);
   }

@@ -56,7 +56,7 @@ export function DemoBar({ navigate }) {
       </button>
       <button className="btn btn-sm" onClick={() => send({ speed: SPEEDS[(SPEEDS.indexOf(demo.speed) + 1) % SPEEDS.length] })}
               aria-label={`Speed ${demo.speed}x, change`}>{demo.speed}×</button>
-      <button className="btn btn-sm" disabled={!demo.can_go_back} onClick={() => send({ action: "back" })}><SkipBack size={13} /> Back a stage</button>
+      <button className="btn btn-sm" disabled={!demo.can_go_back} onClick={() => send({ action: "back" })}><SkipBack size={13} /> Previous stage</button>
       <button className="btn btn-sm" disabled={!running} onClick={() => send({ action: "next" })}><SkipForward size={13} /> Next stage</button>
       <button className="btn btn-sm" disabled={demo.done} onClick={() => send({ action: "report" }, `/investigations/${demo.investigation_id}`)}>
         <FileText size={13} /> Report

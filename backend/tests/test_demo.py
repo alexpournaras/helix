@@ -21,7 +21,7 @@ class DemoTests(ResearchTestCase):
     def setUp(self):
         super().setUp()
         self.inv = self.seed()
-        self.out = self.tmp / "demo"
+        self.out = self.tmp / "demo" / str(self.inv)
         # Notes are written through the app's own data folder; the demo process points it at the demo folder.
         from unittest.mock import patch
         from app.config import settings
@@ -113,8 +113,10 @@ class DemoTests(ResearchTestCase):
         return inv
 
     def player(self, minutes=1.0) -> demo.Player:
-        demo.save(self.inv, data_dir=self.tmp, out=self.out)
-        return demo.Player(self.out, minutes=minutes)
+        demo.save(self.inv, data_dir=self.tmp)
+        player = demo.Player(self.out, minutes=minutes)
+        self.addCleanup(player.close)
+        return player
 
     def rows(self, player, sql):
         conn = sqlite3.connect(player.path)
@@ -132,10 +134,10 @@ class DemoTests(ResearchTestCase):
 
     def test_only_a_finished_made_up_case_is_saved_and_only_its_own_rows(self):
         with self.assertRaisesRegex(ValueError, "isn't finished"):
-            demo.save(self.other, data_dir=self.tmp, out=self.out)
+            demo.save(self.other, data_dir=self.tmp)
         with self.assertRaisesRegex(ValueError, "no investigation"):
-            demo.save(99, data_dir=self.tmp, out=self.out)
-        demo.save(self.inv, data_dir=self.tmp, out=self.out)
+            demo.save(99, data_dir=self.tmp)
+        demo.save(self.inv, data_dir=self.tmp)
         conn = sqlite3.connect(self.out / demo.RECORDING)
         self.assertEqual(conn.execute("SELECT id FROM investigations").fetchall(), [(self.inv,)])
         self.assertEqual(conn.execute("SELECT response FROM llm_calls").fetchall(), [(None,)])
@@ -143,17 +145,18 @@ class DemoTests(ResearchTestCase):
         with self.db.tx() as tx:
             tx.execute("UPDATE investigations SET synthetic = 0 WHERE id = ?", (self.inv,))
         with self.assertRaisesRegex(ValueError, "made-up"):
-            demo.save(self.inv, data_dir=self.tmp, out=self.out)
+            demo.save(self.inv, data_dir=self.tmp)
 
     def test_wording_changes_the_recording_everywhere_and_not_the_investigation(self):
         with self.db.tx() as conn:
             conn.execute("UPDATE investigations SET title = 'ringing m1' WHERE id = ?", (self.inv,))
             self.db.insert(conn, "user_segments", {"investigation_id": self.inv, "seg_id": "A1", "origin": "answer",
                                                    "ref_id": str(self.ids["q"]), "text": "Q: Sudden? A: no"})
-        (self.tmp / demo.WORDING).write_text(json.dumps({
+        (self.tmp / "demo").mkdir()
+        demo.wording_path(self.tmp, self.inv).write_text(json.dumps({
             "title": "Ringing in the ears", "answers": {"k": "No, it was gradual."},
             "removed": {"wax": "Examined; the ear canals were clear."}}), "utf-8")
-        demo.save(self.inv, data_dir=self.tmp, out=self.out)
+        demo.save(self.inv, data_dir=self.tmp)
         conn = demo._connect(self.out / demo.RECORDING)
         conn.execute("INSERT INTO demo_notes VALUES (?)", (json.dumps(
             {"title": "Plan: Ringing in the ears", "content": "| Sudden? | No, it was gradual. |\nuser: Examined; the ear canals were clear."}),))
@@ -163,13 +166,39 @@ class DemoTests(ResearchTestCase):
         with self.assertRaisesRegex(ValueError, "no answered question"):
             demo.reword(conn, {"answers": {"other": "x"}})
         conn.close()
-        demo.save(self.inv, data_dir=self.tmp, out=self.out)
+        demo.save(self.inv, data_dir=self.tmp)
         recording = demo.Recording(self.out / demo.RECORDING)
         self.assertEqual(recording.investigation["title"], "Ringing in the ears")
         self.assertEqual(recording.rows["clarifying_questions"][0]["answer"], "No, it was gradual.")
         self.assertEqual(recording.rows["user_segments"][0]["text"], "Q: Sudden? A: No, it was gradual.")
         self.assertIn("user: Examined; the ear canals were clear.", [h["retired_reason"] for h in recording.rows["hypotheses"]])
         self.assertEqual(self.db.investigation(self.inv)["title"], "ringing m1")  # the real one is as it was
+
+    def test_first_save_writes_the_texts_to_edit(self):
+        demo.save(self.inv, data_dir=self.tmp)
+        path = demo.wording_path(self.tmp, self.inv)
+        wording = json.loads(path.read_text("utf-8"))
+        self.assertEqual((wording["answers"], wording["removed"]), ({"k": "no"}, {"wax": "checked"}))
+        wording["answers"]["k"] = "No."
+        path.write_text(json.dumps(wording), "utf-8")
+        demo.save(self.inv, data_dir=self.tmp)
+        self.assertEqual(demo.Recording(self.out / demo.RECORDING).rows["clarifying_questions"][0]["answer"], "No.")
+
+    def test_a_failed_save_keeps_the_demo_there_was_and_a_playing_one_is_not_replaced(self):
+        player = self.player()
+        with self.assertRaisesRegex(ValueError, "is running"):
+            demo.save(self.inv, data_dir=self.tmp)
+        with self.assertRaises(demo.LockHeld):
+            demo.Player(self.out)
+        player.close()
+        before = (self.out / demo.RECORDING).read_bytes()
+        path = demo.wording_path(self.tmp, self.inv)
+        for text, message in (("{", "isn't valid JSON"), ('{"answers": {"other": "x"}}', "no answered question")):
+            path.write_text(text, "utf-8")
+            with self.assertRaisesRegex(ValueError, message):
+                demo.save(self.inv, data_dir=self.tmp)
+            self.assertEqual((self.out / demo.RECORDING).read_bytes(), before)
+        self.assertEqual(sorted(x.name for x in (self.tmp / "demo").iterdir()), [str(self.inv), path.name])
 
     def test_schedule_fills_the_time_and_leaves_out_the_waits(self):
         player = self.player(minutes=5)

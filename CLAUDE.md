@@ -17,8 +17,8 @@ complimentary project; real cases need `private_real` (B17.1).
 | `npm run dev` | API on :8000, web on :5173 |
 | `npm test` | All backend tests (`backend/tests/test_*.py`, unittest) |
 | `npm run build` | Build the frontend |
-| `npm run demo:save -- 5` | Save a finished investigation as the demo (`backend/data/demo/`, git-ignored) |
-| `npm run demo -- --minutes 10` | Replay the saved demo in the app: no model calls, no tokens |
+| `npm run demo:save -- 5` | Save a finished investigation as a demo (`backend/data/demo/5/`, git-ignored); see `docs/demo.md` |
+| `npm run demo -- 5 --minutes 10` | Replay a saved demo in the app: no model calls, no tokens |
 | `npm run research:doctor` | Research health check (keys, models, privacy, DB) |
 
 A single test module: `cd backend && .venv/Scripts/python -m unittest tests.test_research_db -v`.

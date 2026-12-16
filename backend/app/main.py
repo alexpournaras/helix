@@ -41,6 +41,7 @@ async def lifespan(_: FastAPI):
     yield
     if playing:
         playing.cancel()
+        demo_player.close()
     if worker_on:
         await research_service().stop()
     await runner.shutdown()

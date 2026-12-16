@@ -1,17 +1,19 @@
 """Demo replay: show a finished investigation again as if it were running, with no model calls and no network.
 
-    npm run demo:save -- 5        copy investigation 5 into backend/data/demo/ (git-ignored)
-    npm run demo -- --minutes 10  the app on that copy; the research plays from the start in about 10 minutes
+    npm run demo:save -- 5          copy investigation 5 into backend/data/demo/5/ (git-ignored)
+    npm run demo -- 5 --minutes 10  the app on that copy; the research plays from the start in about 10 minutes
+
+How to use it, and how it works: docs/demo.md.
 
 The recording holds the investigation's final rows. `Recording` works out when each row appeared or changed from the
 saved task, event and vote times, and `Player` writes them into the demo's own research.sqlite3 in that order; the
 normal pages read it. Values that were saved only once (a hypothesis's rating after round 1, the wording of a finding
 before its check) show their last value from the first time they were set. The research worker never starts in a demo.
 
-`backend/data/demo-wording.json` (optional, git-ignored) gives the recording better texts on every save; the
-investigation itself is not changed: {"title": "...", "answers": {question key: text}, "removed": {hypothesis key: text}}.
+`backend/data/demo/5.wording.json` holds the title, the answers and the removal reasons the demo shows; every save
+applies it, and the investigation itself is not changed.
 
-`HELIX_DEMO=1` turns it on (scripts/demo.mjs sets it, with HELIX_DATA_DIR on the demo folder and the API keys empty).
+`HELIX_DEMO=1` turns it on (scripts/demo.mjs sets it, with HELIX_DATA_DIR on the demo's folder and the API keys empty).
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ import shutil
 import sqlite3
 import sys
 from bisect import bisect_right
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -36,9 +39,11 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .config import settings
+from .research.lock import InstanceLock, LockHeld
 
 RECORDING = "recording.sqlite3"
-WORDING = "demo-wording.json"
+FOLDER = "demo"  # in the data folder: one folder and one wording file per demo
+LOCK = "demo.lock"  # held while the demo plays
 DEFAULT_MINUTES = 10.0
 MIN_SECONDS = 3.0  # shortest stretch, so that the pages (they poll every 2 s) show every stage
 TICK = 0.25
@@ -76,76 +81,111 @@ def _json(value: Any, default: Any) -> Any:
 
 # ---------- saving ----------
 
-def save(investigation_id: int, *, data_dir: Path, out: Path) -> dict[str, int]:
-    """Copy one finished investigation, its library articles and its Notes to `out`. The source is only read."""
+def save(investigation_id: int, *, data_dir: Path) -> dict[str, int]:
+    """Copy one finished investigation, its library articles and its Notes to `demo/<id>`. The source is only read. An
+    earlier copy is replaced only when the new one is complete."""
+    out = data_dir / FOLDER / str(investigation_id)
+    new, old = out.with_name(f"{out.name}.new"), out.with_name(f"{out.name}.old")
+    with closing(sqlite3.connect(f"{(data_dir / 'research.sqlite3').resolve().as_uri()}?mode=ro", uri=True)) as src:
+        src.row_factory = sqlite3.Row
+        inv = src.execute("SELECT * FROM investigations WHERE id = ?", (investigation_id,)).fetchone()
+        if inv is None:
+            raise ValueError(f"There is no investigation {investigation_id}.")
+        if inv["status"] != "complete":
+            raise ValueError(f"Investigation {investigation_id} isn't finished (it is {inv['status']}).")
+        if not inv["synthetic"]:
+            raise ValueError(f"Investigation {investigation_id} isn't marked as a made-up case, so it can't be a demo.")
+        if out.exists():
+            lock = InstanceLock(out / LOCK)
+            try:
+                lock.acquire()
+            except LockHeld:
+                raise ValueError(f"Demo {investigation_id} is running. Stop it first, then save again.")
+            lock.release()
+        shutil.rmtree(new, ignore_errors=True)
+        try:
+            counts = _copy(src, dict(inv), data_dir, new)
+        except BaseException:
+            shutil.rmtree(new, ignore_errors=True)
+            raise
+    shutil.rmtree(old, ignore_errors=True)
+    if out.exists():
+        out.rename(old)
+    new.rename(out)
+    shutil.rmtree(old, ignore_errors=True)
+    return counts
+
+
+def _copy(src: sqlite3.Connection, inv: dict, data_dir: Path, out: Path) -> dict[str, int]:
     from .research.db import ResearchDB
 
-    src = sqlite3.connect(f"{(data_dir / 'research.sqlite3').resolve().as_uri()}?mode=ro", uri=True)
-    src.row_factory = sqlite3.Row
-    inv = src.execute("SELECT * FROM investigations WHERE id = ?", (investigation_id,)).fetchone()
-    problem = (f"There is no investigation {investigation_id}." if inv is None
-               else f"Investigation {investigation_id} isn't finished (it is {inv['status']})." if inv["status"] != "complete"
-               else f"Investigation {investigation_id} isn't marked as a made-up case, so it can't be a demo."
-               if not inv["synthetic"] else None)
-    if problem:
-        src.close()
-        raise ValueError(problem)
-    if out.exists():
-        old = out.with_name(out.name + ".old")
-        shutil.rmtree(old, ignore_errors=True)
-        try:
-            out.rename(old)  # all or nothing: a running demo keeps its files open
-        except OSError:
-            src.close()
-            raise ValueError("The demo is running. Stop it first, then save again.")
-        shutil.rmtree(old, ignore_errors=True)
     out.mkdir(parents=True)
     ResearchDB(out / RECORDING).init()
-    dst = _connect(out / RECORDING)
     counts = {}
-    dst.execute("BEGIN")
-    _put(dst, "investigations", dict(inv))
-    for table in OWN:
-        rows = [dict(r) for r in src.execute(f"SELECT * FROM {table} WHERE investigation_id = ?", (investigation_id,))]
-        for row in rows:
-            if table == "llm_calls":  # the pages show call metadata only
-                row.update(request_excerpt=None, response=None, cache_key=None)
-            _put(dst, table, row)
-        counts[table] = len(rows)
-    for table, (column, parent) in CHILDREN.items():
-        rows = src.execute(f"SELECT * FROM {table} WHERE {column} IN (SELECT id FROM {parent} "
-                           "WHERE investigation_id = ?)", (investigation_id,)).fetchall()
-        for row in rows:
-            _put(dst, table, dict(row))
-        counts[table] = len(rows)
-    src.close()
-    dst.execute("CREATE TABLE demo_notes (row TEXT NOT NULL)")
-    if (data_dir / "notes.sqlite3").exists():
-        notes = _connect(data_dir / "notes.sqlite3")
-        for row in notes.execute("SELECT * FROM notes WHERE investigation_id = ?", (investigation_id,)):
-            dst.execute("INSERT INTO demo_notes VALUES (?)", (json.dumps(dict(row)),))
-        notes.close()
-    if (data_dir / WORDING).exists():
-        reword(dst, json.loads((data_dir / WORDING).read_text("utf-8")))
-    dst.execute("COMMIT")
-    papers = {r[0] for table in ("candidates", "paper_reads", "evidence_claims") for r in dst.execute(
-        f"SELECT DISTINCT literature_id FROM {table} WHERE literature_id IS NOT NULL")}
-    dst.close()
+    with closing(_connect(out / RECORDING)) as dst:
+        dst.execute("BEGIN")
+        _put(dst, "investigations", inv)
+        for table in OWN:
+            rows = [dict(r) for r in src.execute(f"SELECT * FROM {table} WHERE investigation_id = ?", (inv["id"],))]
+            for row in rows:
+                if table == "llm_calls":  # the pages show call metadata only
+                    row.update(request_excerpt=None, response=None, cache_key=None)
+                _put(dst, table, row)
+            counts[table] = len(rows)
+        for table, (column, parent) in CHILDREN.items():
+            rows = src.execute(f"SELECT * FROM {table} WHERE {column} IN (SELECT id FROM {parent} "
+                               "WHERE investigation_id = ?)", (inv["id"],)).fetchall()
+            for row in rows:
+                _put(dst, table, dict(row))
+            counts[table] = len(rows)
+        dst.execute("CREATE TABLE demo_notes (row TEXT NOT NULL)")
+        if (data_dir / "notes.sqlite3").exists():
+            with closing(_connect(data_dir / "notes.sqlite3")) as notes:
+                for row in notes.execute("SELECT * FROM notes WHERE investigation_id = ?", (inv["id"],)):
+                    dst.execute("INSERT INTO demo_notes VALUES (?)", (json.dumps(dict(row)),))
+        _wording(dst, wording_path(data_dir, inv["id"]))
+        dst.execute("COMMIT")
+        papers = {r[0] for table in ("candidates", "paper_reads", "evidence_claims") for r in dst.execute(
+            f"SELECT DISTINCT literature_id FROM {table} WHERE literature_id IS NOT NULL")}
     if (data_dir / "literature.db").exists():
-        source, library = _connect(data_dir / "literature.db"), _connect(out / "literature.db")
-        source.backup(library)
-        source.close()
-        keep = ",".join(str(int(p)) for p in papers) or "0"
-        for table, column in (("literature_tags", "literature_id"), ("literature_details", "literature_id"),
-                              ("literature", "id")):
-            library.execute(f"DELETE FROM {table} WHERE {column} NOT IN ({keep})")
-        library.execute("DELETE FROM fetch_hits")
-        library.execute("DELETE FROM fetch_runs")
-        library.execute("VACUUM")
-        library.close()
+        with closing(_connect(data_dir / "literature.db")) as source, closing(_connect(out / "literature.db")) as library:
+            source.backup(library)
+            keep = ",".join(str(int(p)) for p in papers) or "0"
+            for table, column in (("literature_tags", "literature_id"), ("literature_details", "literature_id"),
+                                  ("literature", "id")):
+                library.execute(f"DELETE FROM {table} WHERE {column} NOT IN ({keep})")
+            library.execute("DELETE FROM fetch_hits")
+            library.execute("DELETE FROM fetch_runs")
+            library.execute("VACUUM")
     if (data_dir / "research.json").exists():
         shutil.copyfile(data_dir / "research.json", out / "research.json")
     return counts
+
+
+def wording_path(data_dir: Path, investigation_id: int) -> Path:
+    return data_dir / FOLDER / f"{investigation_id}.wording.json"
+
+
+def _wording(conn: sqlite3.Connection, path: Path) -> None:
+    """Apply the demo's wording file; the first save writes one with the texts as they are, ready to edit."""
+    if path.exists():
+        try:
+            wording = json.loads(path.read_text("utf-8"))
+        except ValueError as exc:
+            raise ValueError(f"{path.name} isn't valid JSON: {exc}")
+        try:
+            reword(conn, wording)
+        except ValueError as exc:
+            raise ValueError(f"{path.name}: {exc}")
+        return
+    asked = conn.execute("SELECT key, text, answer FROM clarifying_questions WHERE answer IS NOT NULL ORDER BY id").fetchall()
+    removed = conn.execute("SELECT key, retired_reason FROM hypotheses WHERE status = 'retired' ORDER BY id").fetchall()
+    path.write_text(json.dumps({
+        "title": conn.execute("SELECT title FROM investigations").fetchone()["title"],
+        "questions (for reference)": {q["key"]: q["text"] for q in asked},
+        "answers": {q["key"]: q["answer"] for q in asked},
+        "removed": {h["key"]: re.sub(r"^user:\s*", "", h["retired_reason"] or "") for h in removed},
+    }, indent=2, ensure_ascii=False), "utf-8")
 
 
 def reword(conn: sqlite3.Connection, wording: dict) -> None:
@@ -161,7 +201,7 @@ def reword(conn: sqlite3.Connection, wording: dict) -> None:
         q = conn.execute("SELECT id, text, answer FROM clarifying_questions WHERE key = ? AND answer IS NOT NULL",
                          (key,)).fetchone()
         if q is None:
-            raise ValueError(f"{WORDING}: there is no answered question {key!r}.")
+            raise ValueError(f"there is no answered question {key!r}.")
         conn.execute("UPDATE clarifying_questions SET answer = ? WHERE id = ?", (text, q["id"]))
         conn.execute("UPDATE user_segments SET text = ? WHERE origin = 'answer' AND ref_id = ?",
                      (f"Q: {q['text']} A: {text}", str(q["id"])))
@@ -169,7 +209,7 @@ def reword(conn: sqlite3.Connection, wording: dict) -> None:
     for key, text in (wording.get("removed") or {}).items():
         h = conn.execute("SELECT id, retired_reason FROM hypotheses WHERE key = ? AND status = 'retired'", (key,)).fetchone()
         if h is None:
-            raise ValueError(f"{WORDING}: there is no removed explanation {key!r}.")
+            raise ValueError(f"there is no removed explanation {key!r}.")
         old = re.sub(r"^user:\s*", "", h["retired_reason"] or "")
         conn.execute("UPDATE hypotheses SET retired_reason = ? WHERE id = ?", (f"user: {text}", h["id"]))
         if old:
@@ -504,6 +544,8 @@ class Player:
     def __init__(self, data_dir: Path, *, minutes: float = DEFAULT_MINUTES):
         from .research.db import ResearchDB
 
+        self.running = InstanceLock(data_dir / LOCK)  # two players would write into the same database
+        self.running.acquire()
         self.recording = Recording(data_dir / RECORDING)
         self.data_dir = data_dir
         self.path = data_dir / "research.sqlite3"
@@ -513,6 +555,9 @@ class Player:
         self.lock = asyncio.Lock()
         self.speed = 1.0
         self._reset()
+
+    def close(self) -> None:
+        self.running.release()
 
     def _reset(self) -> None:
         self.index, self.offset, self.applied = 0, 0.0, 0
@@ -739,21 +784,26 @@ def install(app: FastAPI, player: Player) -> None:
 def from_env() -> Player | None:
     if os.environ.get("HELIX_DEMO") != "1":
         return None
-    return Player(Path(settings.data_dir), minutes=float(os.environ.get("HELIX_DEMO_MINUTES") or DEFAULT_MINUTES))
+    try:
+        return Player(Path(settings.data_dir), minutes=float(os.environ.get("HELIX_DEMO_MINUTES") or DEFAULT_MINUTES))
+    except LockHeld:
+        raise SystemExit("This demo is already playing in another window. Stop it there first.")
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="npm run demo:save --", description="Save a finished investigation as the demo.")
+    parser = argparse.ArgumentParser(prog="npm run demo:save --", description="Save a finished investigation as a demo.")
     parser.add_argument("investigation", type=int, help="its number, e.g. 5")
     args = parser.parse_args(argv)
-    out = Path(settings.data_dir) / "demo"
+    data_dir = Path(settings.data_dir)
     try:
-        counts = save(args.investigation, data_dir=Path(settings.data_dir), out=out)
+        counts = save(args.investigation, data_dir=data_dir)
     except ValueError as exc:
         print(exc)
         return 1
-    print(f"Saved investigation {args.investigation} to {out}: {counts['research_tasks']} tasks, {counts['events']} "
-          f"events, {counts['paper_reads']} papers, {counts['evidence_claims']} findings. Start it with: npm run demo")
+    print(f"Saved demo {args.investigation}: {counts['research_tasks']} tasks, {counts['events']} events, "
+          f"{counts['paper_reads']} papers, {counts['evidence_claims']} findings.\n"
+          f"Play it:          npm run demo -- {args.investigation}\n"
+          f"Change the texts: edit {wording_path(data_dir, args.investigation)}, then save again.")
     return 0
 
 
